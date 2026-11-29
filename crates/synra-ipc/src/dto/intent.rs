@@ -157,9 +157,19 @@ pub struct IntentPrompt {
 #[serde(rename_all = "camelCase", tag = "decision")]
 #[non_exhaustive]
 pub enum IntentDecisionDto {
+    /// Select a handler before deciding where to run it.
+    ChoosePlugin {
+        /// Plugin offered by the intent's matching phase.
+        #[serde(rename = "pluginId")]
+        plugin_id: PluginId,
+        /// The offered action, for plugins that offered multiple actions.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        action: Option<String>,
+    },
     /// Let it proceed, on the given device.
     Accept {
         /// The device to run it on.
+        #[serde(rename = "deviceId", alias = "device_id")]
         device_id: DeviceId,
     },
     /// Let it proceed on whichever device the kernel chose.
@@ -177,6 +187,7 @@ impl IntentDecisionDto {
     #[must_use]
     pub const fn kind(&self) -> &'static str {
         match self {
+            Self::ChoosePlugin { .. } => "choosePlugin",
             Self::Accept { .. } => "accept",
             Self::AcceptDefault => "acceptDefault",
             Self::Decline { .. } => "decline",

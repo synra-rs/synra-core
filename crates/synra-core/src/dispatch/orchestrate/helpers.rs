@@ -40,17 +40,16 @@ pub(super) fn candidates_of(
     let Some(intent) = board.get(id) else {
         return Vec::new();
     };
-    let one;
-    let candidates: &[crate::intent::IntentCandidate] = match &intent.state {
+    let (candidates, target) = match &intent.state {
         IntentState::Matching { candidates, .. } | IntentState::Choosing { candidates } => {
-            candidates
+            (candidates.as_slice(), None)
         }
-        IntentState::Confirming { candidate, .. } | IntentState::Dispatching { candidate, .. } => {
-            one = std::slice::from_ref(candidate);
-            one
-        }
+        IntentState::Confirming { candidate, target }
+        | IntentState::Dispatching {
+            candidate, target, ..
+        } => (std::slice::from_ref(candidate), Some(*target)),
         // Over, one way or another, and there is nothing left to offer.
-        _ => &[],
+        _ => (&[][..], None),
     };
     candidates
         .iter()
@@ -62,7 +61,7 @@ pub(super) fn candidates_of(
             title: candidate.title.clone(),
             detail: candidate.detail.clone(),
             required_caps: candidate.required_caps.clone(),
-            suggested_target: candidate.suggested_target,
+            suggested_target: target.or(candidate.suggested_target),
         })
         .collect()
 }

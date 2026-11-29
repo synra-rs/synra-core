@@ -79,6 +79,30 @@ fn a_decision_is_tagged_on_the_wire() {
 }
 
 #[test]
+fn device_and_plugin_decisions_read_the_desktop_field_names() {
+    let device = DeviceId::new();
+    let selection = serde_json::json!({"decision": "accept", "deviceId": device});
+    let accept = serde_json::from_value::<IntentDecisionDto>(selection).expect("device selection");
+    assert_eq!(accept, IntentDecisionDto::Accept { device_id: device });
+
+    let plugin = plugin_id();
+    let selection =
+        serde_json::json!({"decision": "choosePlugin", "pluginId": plugin, "action": "open"});
+    let choose = serde_json::from_value::<IntentDecisionDto>(selection).expect("plugin selection");
+    assert_eq!(
+        choose,
+        IntentDecisionDto::ChoosePlugin {
+            plugin_id: plugin,
+            action: Some("open".to_owned()),
+        }
+    );
+    assert!(
+        !choose.is_accepting(),
+        "selecting a handler leaves approval pending"
+    );
+}
+
+#[test]
 fn an_intent_snapshot_round_trips() {
     let snapshot = IntentSnapshot {
         intent_id: intent_id(),
