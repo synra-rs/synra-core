@@ -10,8 +10,8 @@ use crate::link::PeerLink;
 use super::connection::handle_with;
 use super::types::no_cancel;
 use super::{
-    CancelCallback, FinishedCallback, InboundProgressEvent, KernelEventCallback, POLL_INTERVAL,
-    ProgressCallback,
+    ACCEPT_ERROR_BACKOFF, CancelCallback, FinishedCallback, InboundProgressEvent, Incoming,
+    KernelEventCallback, ProgressCallback,
 };
 
 /// Serves inbound connections until asked to stop.
@@ -75,28 +75,17 @@ pub fn serve_with(
     let shared_router = Arc::clone(router);
     let shared_cancel = Arc::clone(should_cancel);
     let shared_kernel_events = Arc::clone(on_kernel_events);
-    // ★ Non-blocking, so the loop comes round often enough to notice the stop flag. Set once rather than per iteration:
-    // it is a property of the socket, and re-setting it fifty times a second would be a syscall per poll for nothing.
-    match host.lock().listen_nonblocking() {
-        Ok(()) => {}
+    let incoming = { Incoming::new(&host.lock(), cancel) };
+    let mut incoming = match incoming {
+        Ok(incoming) => incoming,
         Err(error) => {
-            eprintln!(
-                "synra-daemon: the transport listener could not become non-blocking: {error}"
-            );
+            eprintln!("synra-daemon: could not start the TCP listener: {error}");
             return;
         }
-    }
+    };
 
-    // ★ This was an `Arc<AtomicBool>` named `stop` that meant "keep running", and the name cost a round: the first
-    // version wrote `while !stop.load(..)`, so the loop exited on its first check and never accepted anything — a device
-    // that bound its port, announced it, and silently refused every connection. It is a token now, and a token is one-way,
-    // so the polarity cannot be got wrong: `is_cancelled` is `false` until somebody asks.
-    while !cancel.is_cancelled() {
-        // ★ One critical section, and it is a queue pop. The guard is dropped before the thread is spawned, because the
-        // handshake happens there — see the module docs for why the two cannot be one step.
-        let taken = { host.lock().try_accept() };
-
-        match taken {
+    loop {
+        match incoming.accept(None) {
             // ★ An accepted socket is answered on its own thread: a handshake is IO, and the loop that accepts must
             // not be one handshake behind. Nothing about identity is checked here any more — the link is plaintext.
             Ok(Some(stream)) => {
@@ -140,11 +129,12 @@ pub fn serve_with(
                     }
                 });
             }
-            // Nothing waiting, which is the ordinary case for a device on a quiet network.
-            Ok(None) => std::thread::sleep(POLL_INTERVAL),
+            Ok(None) => break,
             Err(error) => {
                 eprintln!("synra-daemon: the transport listener could not accept: {error}");
-                std::thread::sleep(POLL_INTERVAL);
+                if cancel.wait(ACCEPT_ERROR_BACKOFF) {
+                    break;
+                }
             }
         }
     }

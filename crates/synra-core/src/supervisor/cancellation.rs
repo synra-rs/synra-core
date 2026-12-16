@@ -15,7 +15,7 @@ pub struct Cancellation {
 #[derive(Debug, Default)]
 struct State {
     cancelled: AtomicBool,
-    waiting: Mutex<()>,
+    waiting: Mutex<Vec<std::sync::Weak<mio::Waker>>>,
     changed: Condvar,
 }
 
@@ -30,9 +30,22 @@ impl Cancellation {
     pub fn cancel(&self) {
         // The same mutex protects the predicate check and the transition into sleep. Without it, cancellation between
         // those operations could notify before the thread waits and leave it asleep until its timeout.
-        let _waiting = self.state.waiting.lock();
+        let mut waiting = self.state.waiting.lock();
         self.state.cancelled.store(true, Ordering::Release);
+        let pollers = std::mem::take(&mut *waiting);
+        drop(waiting);
         self.state.changed.notify_all();
+        for waker in pollers.into_iter().filter_map(|entry| entry.upgrade()) {
+            let _ = waker.wake();
+        }
+    }
+
+    /// Register before checking the stop flag and entering a socket wait. A dropped poller
+    /// must not keep its socket open through a long-lived supervisor token.
+    pub(crate) fn wake_on_cancel(&self, waker: &Arc<mio::Waker>) {
+        let mut waiting = self.state.waiting.lock();
+        waiting.retain(|entry| entry.strong_count() != 0);
+        waiting.push(Arc::downgrade(waker));
     }
 
     /// Whether a stop has been requested.

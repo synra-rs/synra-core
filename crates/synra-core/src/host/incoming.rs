@@ -4,6 +4,16 @@ use crate::sessions::RegistryEvent;
 use std::net::{SocketAddr, TcpStream};
 
 impl Host {
+    /// Clone only the listening socket so the accept loop can sleep outside the host lock.
+    pub(crate) fn clone_listener(&self) -> std::io::Result<std::net::TcpListener> {
+        self.listener
+            .as_ref()
+            .ok_or_else(|| {
+                std::io::Error::new(std::io::ErrorKind::NotConnected, "no TCP listener")
+            })?
+            .try_clone()
+    }
+
     /// Takes a connection if one is waiting, without handshaking on it.
     ///
     /// # Why this is separate from [`Host::accept`]
@@ -77,9 +87,9 @@ impl Host {
             })
     }
 
-    /// Authenticates and records an accepted connection; callers holding a host mutex must use the split API.
+    /// Negotiates and records a plaintext connection. Callers holding the host mutex use the split API.
     /// # Errors
-    /// Refuses uninitialized credentials, unapproved peers and failed authentication.
+    /// Reports handshake or session registration errors.
     pub fn complete_handshake(
         &mut self,
         stream: TcpStream,
@@ -90,9 +100,9 @@ impl Host {
         self.adopt_with_events(accepted, now_ms)
     }
 
-    /// Accepts and authenticates one connection on an owned host.
+    /// Accepts and negotiates one connection on an owned host.
     /// # Errors
-    /// Refuses an absent listener, failed IO and failed authentication.
+    /// Reports an absent listener, failed IO or negotiation errors.
     pub fn accept(&mut self, now_ms: u64) -> Result<(PeerLink, Vec<RegistryEvent>), HostError> {
         let listener = self.listener.as_ref().ok_or_else(|| HostError::Bind {
             address: SocketAddr::from(([0, 0, 0, 0], 0)),

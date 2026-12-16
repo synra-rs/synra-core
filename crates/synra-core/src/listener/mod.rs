@@ -9,8 +9,8 @@
 //! # The shape of the loop, and why it is two phases
 //!
 //! Taking a connection and handshaking on it are wildly different lengths — a queue pop against a read with a six-second
-//! timeout. So the loop **pops** under the host's lock, which is cheap, and hands the socket to a thread that handshakes on
-//! it. A loop that did both would hold the host for as long as a peer took to say `Hello`, and a peer that connected and
+//! timeout. The loop waits on a clone of the listener outside the host lock and hands each socket to a handshake
+//! thread. A loop that did both under the lock would hold the host until a peer said `Hello`, and a peer that connected and
 //! then went silent would freeze `devices` for six seconds — the report a user runs *while* something is wrong.
 //!
 //! # Why an inbound message is only reported
@@ -29,6 +29,7 @@ mod accept;
 mod connection;
 mod delivered;
 mod events;
+mod incoming;
 mod late;
 mod messages;
 mod pairing;
@@ -38,6 +39,7 @@ mod types;
 pub use crate::inbound::{Decision, Inbox};
 pub use accept::{bind, is_open, serve, serve_with};
 pub use connection::{handle, handle_with, handle_within, handle_within_with};
+pub use incoming::Incoming;
 pub use late::retry_late;
 pub use types::{
     CancelCallback, FinishedCallback, FinishedTransfer, InboundProgressEvent, KernelEventCallback,
@@ -46,7 +48,7 @@ pub use types::{
 
 use std::time::Duration;
 
-const POLL_INTERVAL: Duration = Duration::from_millis(50);
+const ACCEPT_ERROR_BACKOFF: Duration = Duration::from_millis(50);
 const PATIENCE: Duration = synra_protocol::limits::HELLO_TIMEOUT;
 
 /// Why a connection ended, as the label of `links_closed_total`.
