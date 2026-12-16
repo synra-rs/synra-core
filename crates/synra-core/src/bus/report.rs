@@ -6,8 +6,12 @@ impl<E: Clone> EventBus<E> {
     #[must_use]
     pub fn report(&self, id: SubscriberId) -> Option<SubscriberReport> {
         let (dropped, delivered, queued, overflowed) = {
-            let subscribers = self.inner.subscribers.lock();
-            match subscribers.iter().find(|(existing, _)| *existing == id) {
+            let stream = self.stream.lock();
+            match stream
+                .subscribers
+                .iter()
+                .find(|(existing, _)| *existing == id)
+            {
                 Some((_, subscriber)) => (
                     subscriber.dropped,
                     subscriber.delivered,
@@ -28,8 +32,9 @@ impl<E: Clone> EventBus<E> {
     /// What every subscriber has to say, for a diagnostic bundle.
     #[must_use]
     pub fn reports(&self) -> Vec<(SubscriberId, SubscriberReport)> {
-        let subscribers = self.inner.subscribers.lock();
-        let reports: Vec<(SubscriberId, SubscriberReport)> = subscribers
+        let stream = self.stream.lock();
+        let reports: Vec<(SubscriberId, SubscriberReport)> = stream
+            .subscribers
             .iter()
             .map(|(id, subscriber)| {
                 (
@@ -43,7 +48,7 @@ impl<E: Clone> EventBus<E> {
                 )
             })
             .collect();
-        drop(subscribers);
+        drop(stream);
         reports
     }
 
@@ -55,8 +60,9 @@ impl<E: Clone> EventBus<E> {
     pub fn reset_counters(&self, id: SubscriberId) -> bool {
         // The whole function is the critical section, and the answer is computed inside it. A guard whose lifetime is a
         // function body with no early exits is the shape `significant_drop_in_scrutinee` asks for.
-        let mut subscribers = self.inner.subscribers.lock();
-        subscribers
+        let mut stream = self.stream.lock();
+        stream
+            .subscribers
             .iter_mut()
             .find(|(existing, _)| *existing == id)
             .is_some_and(|(_, subscriber)| {

@@ -1,12 +1,13 @@
 //! The bus itself, and the one lock it publishes under.
 
 use std::sync::atomic::{AtomicU64, Ordering};
-use std::sync::Arc;
+use std::sync::mpsc::RecvTimeoutError;
+use std::time::Instant;
 
-use parking_lot::Mutex;
+use parking_lot::{Condvar, Mutex};
 
 use super::queue::Subscriber;
-use super::subscription::{Delivery, SubscriberId, SUBSCRIBER_QUEUE_CAPACITY};
+use super::subscription::{Delivery, SUBSCRIBER_QUEUE_CAPACITY, SubscriberId};
 
 /// What a drain leaves behind: the numbered events still queued, whether the queue overflowed, and how many were
 /// dropped.
@@ -29,13 +30,14 @@ type Drained<E> = (Vec<(u64, E)>, bool, u64);
 /// repeat. The numbering is part of the wire contract, so it is asserted by a test rather than left to `0` being the
 /// natural default.
 pub struct EventBus<E> {
-    pub(in crate::bus) inner: Arc<Inner<E>>,
+    pub(super) stream: Mutex<Stream<E>>,
+    ready: Condvar,
     next_id: AtomicU64,
 }
 
-pub(in crate::bus) struct Inner<E> {
-    pub(in crate::bus) next_seq: Mutex<u64>,
-    pub(in crate::bus) subscribers: Mutex<Vec<(SubscriberId, Subscriber<E>)>>,
+pub(super) struct Stream<E> {
+    next_seq: u64,
+    pub(super) subscribers: Vec<(SubscriberId, Subscriber<E>)>,
 }
 
 impl<E> Default for EventBus<E> {
@@ -62,12 +64,13 @@ impl<E> std::fmt::Debug for EventBus<E> {
 impl<E> EventBus<E> {
     /// A bus with no subscribers.
     #[must_use]
-    pub fn new() -> Self {
+    pub const fn new() -> Self {
         Self {
-            inner: Arc::new(Inner {
-                next_seq: Mutex::new(1),
-                subscribers: Mutex::new(Vec::new()),
+            stream: Mutex::new(Stream {
+                next_seq: 1,
+                subscribers: Vec::new(),
             }),
+            ready: Condvar::new(),
             next_id: AtomicU64::new(1),
         }
     }
@@ -75,13 +78,13 @@ impl<E> EventBus<E> {
     /// How many subscribers there are.
     #[must_use]
     pub fn subscriber_count(&self) -> usize {
-        self.inner.subscribers.lock().len()
+        self.stream.lock().subscribers.len()
     }
 
     /// The sequence number the next event will carry.
     #[must_use]
     pub fn next_sequence(&self) -> u64 {
-        *self.inner.next_seq.lock()
+        self.stream.lock().next_seq
     }
 
     /// The last sequence number handed out, if any.
@@ -101,7 +104,7 @@ impl<E: Clone> EventBus<E> {
     /// the counterpart, and the interface's teardown calls it.
     pub fn subscribe(&self) -> SubscriberId {
         let id = SubscriberId(self.next_id.fetch_add(1, Ordering::Relaxed));
-        self.inner.subscribers.lock().push((id, Subscriber::new()));
+        self.stream.lock().subscribers.push((id, Subscriber::new()));
         id
     }
 
@@ -110,19 +113,23 @@ impl<E: Clone> EventBus<E> {
     /// Returns whether it was there, so a caller that unsubscribed twice can tell a second call from a subscriber it
     /// never had — the two are different mistakes and a `bool` is what distinguishes them.
     pub fn unsubscribe(&self, id: SubscriberId) -> bool {
-        let mut subscribers = self.inner.subscribers.lock();
-        let before = subscribers.len();
-        subscribers.retain(|(existing, _)| *existing != id);
-        subscribers.len() != before
+        let mut stream = self.stream.lock();
+        let before = stream.subscribers.len();
+        stream.subscribers.retain(|(existing, _)| *existing != id);
+        let removed = stream.subscribers.len() != before;
+        drop(stream);
+        if removed {
+            self.ready.notify_all();
+        }
+        removed
     }
 
     /// Emits an event to every subscriber.
     ///
-    /// # The two locks are taken one at a time
+    /// # Sequence numbers follow publication order
     ///
-    /// The sequence and the queues are separate, and the sequence is taken and released before the queues are touched.
-    /// Holding both at once would make emitting an event wait on a subscriber's queue, and while the queue operations
-    /// are bounded, a lock ordering that two paths disagree about is a deadlock waiting for a third path to be added.
+    /// Assign the number while holding the same lock as the queues. Otherwise a second producer can publish its
+    /// event first and wake the bridge with an apparent gap. Building deliveries stays outside this lock.
     ///
     /// # What happens to a full queue
     ///
@@ -132,31 +139,12 @@ impl<E: Clone> EventBus<E> {
     ///
     /// Returns the sequence number the event was given.
     pub fn emit(&self, event: E) -> u64 {
-        let seq = self.allocate_sequence();
-        self.fan_out(seq, &event);
-        seq
-    }
-
-    /// Takes the next sequence number.
-    ///
-    /// Its own method, so the guard's lifetime is the whole of a three-statement function. That is what
-    /// `significant_drop_in_scrutinee` is about: a guard in a larger function is one whose critical section a reader has
-    /// to work out, and here there is nothing to work out.
-    fn allocate_sequence(&self) -> u64 {
-        let mut next = self.inner.next_seq.lock();
-        let seq = *next;
-        *next = next.saturating_add(1);
-        seq
-    }
-
-    /// Pushes an event onto every subscriber's queue, dropping the oldest where one is full.
-    ///
-    /// Its own method for the same reason as [`Self::allocate_sequence`], and separately so that the two locks are
-    /// visibly not held at once: `allocate_sequence` has returned before this is called, and a deadlock needs two
-    /// guards.
-    fn fan_out(&self, seq: u64, event: &E) {
-        let mut subscribers = self.inner.subscribers.lock();
-        for (_, subscriber) in subscribers.iter_mut() {
+        let mut stream = self.stream.lock();
+        let seq = stream.next_seq;
+        stream.next_seq = seq.saturating_add(1);
+        let mut wake = false;
+        for (_, subscriber) in &mut stream.subscribers {
+            wake |= subscriber.queue.is_empty();
             if subscriber.queue.len() >= SUBSCRIBER_QUEUE_CAPACITY {
                 // The oldest, because the newest describes the world as it is now.
                 subscriber.queue.pop_front();
@@ -166,6 +154,11 @@ impl<E: Clone> EventBus<E> {
             subscriber.queue.push_back((seq, event.clone()));
             subscriber.delivered = subscriber.delivered.saturating_add(1);
         }
+        drop(stream);
+        if wake {
+            self.ready.notify_all();
+        }
+        seq
     }
 
     /// Takes everything waiting for a subscriber.
@@ -178,10 +171,30 @@ impl<E: Clone> EventBus<E> {
     /// [`Delivery::Behind`] is returned even when no events survived, because the **loss** is the thing being handed
     /// over: a subscriber told nothing after an overflow would go on drawing a picture with a hole in it.
     pub fn take(&self, id: SubscriberId) -> Option<Delivery<E>> {
+        self.drain(id, None).and_then(Self::delivery)
+    }
+
+    /// Drains immediately if ready. Otherwise blocks until publication, removal or the deadline.
+    ///
+    /// # Errors
+    ///
+    /// [`RecvTimeoutError::Disconnected`] means the subscription is gone. [`RecvTimeoutError::Timeout`]
+    /// leaves it active so a worker can perform scheduled maintenance before waiting again.
+    pub fn take_until(
+        &self,
+        id: SubscriberId,
+        deadline: Instant,
+    ) -> Result<Delivery<E>, RecvTimeoutError> {
+        let batch = self
+            .drain(id, Some(deadline))
+            .ok_or(RecvTimeoutError::Disconnected)?;
+        Self::delivery(batch).ok_or(RecvTimeoutError::Timeout)
+    }
+
+    fn delivery((drained, overflowed, missed): Drained<E>) -> Option<Delivery<E>> {
         // ★ The lock is released before the `Delivery` is built. Clippy's `significant_drop_in_scrutinee` is about
         // resource contention rather than about correctness, and it is right here: a guard held while a `Vec` is moved
         // into an enum keeps every other emitter waiting for a construction that does not touch the guarded data.
-        let (drained, overflowed, missed) = self.drain(id)?;
         // The number of the **first** event survives into the delivery, and the rest follow from it: the queue is in
         // emit order and contiguous except after an overflow, which is what `missed` reports. A subscriber can then
         // say `first_seq + index` for each event and know exactly where the gap is.
@@ -206,22 +219,37 @@ impl<E: Clone> EventBus<E> {
     /// subscriber: telling it again on the next read would report the same loss twice, and a caller that reacted to each
     /// report would re-read a snapshot per read. The *count* is not cleared, because a diagnostic wants the total rather
     /// than the per-read figure.
-    fn drain(&self, id: SubscriberId) -> Option<Drained<E>> {
-        let mut subscribers = self.inner.subscribers.lock();
+    fn drain(&self, id: SubscriberId, deadline: Option<Instant>) -> Option<Drained<E>> {
+        let mut stream = self.stream.lock();
+        if let Some(deadline) = deadline {
+            self.ready.wait_while_until(
+                &mut stream,
+                |state| {
+                    state
+                        .subscribers
+                        .iter()
+                        .any(|(key, sub)| *key == id && sub.queue.is_empty() && !sub.overflowed)
+                },
+                deadline,
+            );
+        }
         // ★ `match` rather than `?`, and the reason is a lint rather than taste: `significant_drop_in_scrutinee` reads
         // an early `return` as "the guard can be dropped here", which is true of this one and is the point — the guard
         // is released on the way out, and a caller that passed an identity the bus never issued is not a case worth
         // holding a lock for. What matters is that the *contains* path releases it too, which a block scope does.
-        let Some((_, subscriber)) = subscribers.iter_mut().find(|(existing, _)| *existing == id)
+        let Some((_, subscriber)) = stream
+            .subscribers
+            .iter_mut()
+            .find(|(existing, _)| *existing == id)
         else {
-            drop(subscribers);
+            drop(stream);
             return None;
         };
         let events: Vec<(u64, E)> = subscriber.queue.drain(..).collect();
         let missed = subscriber.dropped;
         let overflowed = subscriber.overflowed;
         subscriber.overflowed = false;
-        drop(subscribers);
+        drop(stream);
         Some((events, overflowed, missed))
     }
 
@@ -233,8 +261,12 @@ impl<E: Clone> EventBus<E> {
     pub fn peek(&self, id: SubscriberId) -> Option<Delivery<E>> {
         // Read under the lock, decide, and release before building the delivery — the same reasoning as `take`.
         let (queued, overflowed, missed) = {
-            let subscribers = self.inner.subscribers.lock();
-            match subscribers.iter().find(|(existing, _)| *existing == id) {
+            let stream = self.stream.lock();
+            match stream
+                .subscribers
+                .iter()
+                .find(|(existing, _)| *existing == id)
+            {
                 Some((_, subscriber)) => (
                     subscriber.queue.iter().cloned().collect::<Vec<(u64, E)>>(),
                     subscriber.overflowed,
