@@ -6,6 +6,8 @@ use std::time::Instant;
 pub(super) struct Sample {
     pub(super) commands: Vec<Command>,
     pub(super) at: Instant,
+    /// Only local diagnostics need the page's first and last contributing sample ids.
+    pub(super) ids: Option<(u64, u64)>,
 }
 
 #[derive(Default)]
@@ -21,7 +23,11 @@ struct Pending {
 }
 
 impl Queue {
-    pub(super) fn push(&self, commands: Vec<Command>) -> Result<(), String> {
+    pub(super) fn push(
+        &self,
+        commands: Vec<Command>,
+        sample_id: Option<u64>,
+    ) -> Result<(), String> {
         if commands.len() > 16 || !commands.iter().all(|command| command.valid()) {
             return Err("invalid pointer commands".to_owned());
         }
@@ -53,6 +59,9 @@ impl Queue {
             };
             if let Some(merged) = merged.filter(|command| command.valid()) {
                 *previous = merged;
+                if let Some(id) = sample_id {
+                    last.ids = Some((last.ids.map_or(id, |(first, _)| first), id));
+                }
                 return Ok(());
             }
         }
@@ -62,6 +71,7 @@ impl Queue {
         queue.push_back(Sample {
             commands,
             at: Instant::now(),
+            ids: sample_id.map(|id| (id, id)),
         });
         let wake = queue.len() == 1;
         drop(pending);
@@ -97,6 +107,7 @@ impl Queue {
         Some(pending.samples.pop_front().unwrap_or_else(|| Sample {
             commands: Vec::new(),
             at: Instant::now(),
+            ids: None,
         }))
     }
 }
@@ -108,21 +119,31 @@ mod tests {
     fn motion_accumulates_without_crossing_a_button_boundary() {
         let queue = Queue::default();
         queue
-            .push(vec![Command::Move { dx: 2.0, dy: -1.0 }])
+            .push(vec![Command::Move { dx: 2.0, dy: -1.0 }], Some(8))
             .unwrap();
         queue
-            .push(vec![Command::Move { dx: 3.0, dy: -2.0 }])
+            .push(vec![Command::Move { dx: 3.0, dy: -2.0 }], Some(10))
             .unwrap();
-        queue.push(vec![Command::LeftDown]).unwrap();
+        queue.push(vec![Command::LeftDown], Some(11)).unwrap();
         queue
-            .push(vec![Command::Move { dx: 4.0, dy: 0.0 }])
+            .push(vec![Command::Move { dx: 4.0, dy: 0.0 }], Some(12))
             .unwrap();
-        queue.push(vec![Command::LeftUp]).unwrap();
-        let pop = || queue.next(Instant::now()).unwrap().commands;
-        assert_eq!(pop(), vec![Command::Move { dx: 5.0, dy: -3.0 }]);
-        assert_eq!(pop(), vec![Command::LeftDown]);
-        assert_eq!(pop(), vec![Command::Move { dx: 4.0, dy: 0.0 }]);
-        assert_eq!(pop(), vec![Command::LeftUp]);
+        queue.push(vec![Command::LeftUp], None).unwrap();
+        let pop = |ids| {
+            let sample = queue.next(Instant::now()).unwrap();
+            assert_eq!(sample.ids, ids);
+            sample.commands
+        };
+        assert_eq!(
+            pop(Some((8, 10))),
+            vec![Command::Move { dx: 5.0, dy: -3.0 }]
+        );
+        assert_eq!(pop(Some((11, 11))), vec![Command::LeftDown]);
+        assert_eq!(
+            pop(Some((12, 12))),
+            vec![Command::Move { dx: 4.0, dy: 0.0 }]
+        );
+        assert_eq!(pop(None), vec![Command::LeftUp]);
     }
 
     #[test]
@@ -130,17 +151,17 @@ mod tests {
         let queue = Queue::default();
         let now = Instant::now();
         assert!(queue.next(now).unwrap().commands.is_empty());
-        queue.push(vec![Command::LeftDown]).unwrap();
+        queue.push(vec![Command::LeftDown], None).unwrap();
         assert_eq!(queue.next(now).unwrap().commands, vec![Command::LeftDown]);
     }
 
     #[test]
     fn close_discards_pending_input_and_rejects_new_commands() {
         let queue = Queue::default();
-        queue.push(vec![Command::LeftClick]).unwrap();
+        queue.push(vec![Command::LeftClick], None).unwrap();
         queue.close();
         let now = Instant::now();
         assert!(queue.next(now).is_none());
-        assert!(queue.push(vec![Command::LeftClick]).is_err());
+        assert!(queue.push(vec![Command::LeftClick], None).is_err());
     }
 }

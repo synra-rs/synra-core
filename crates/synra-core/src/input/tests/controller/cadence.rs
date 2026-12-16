@@ -1,4 +1,34 @@
 use super::{Command, Duration, Effect, json, with_session};
+use std::time::Instant;
+
+#[test]
+fn page_receives_the_sample_id_once_after_the_execution_ack() {
+    with_session(Duration::ZERO, |request, session, events, _| {
+        let started = Instant::now();
+        let mut snapshot = request(json!({
+            "op":"frame", "session":session, "commands":[Command::LeftClick], "sampleId":17
+        }));
+        assert_eq!(
+            events.recv_timeout(Duration::from_secs(2)).unwrap().0,
+            Effect::Apply(Command::LeftClick)
+        );
+        let status = || request(json!({"op":"status", "session":session}));
+        while snapshot.get("receipts").is_none() {
+            assert!(started.elapsed() < Duration::from_secs(2));
+            std::thread::yield_now();
+            snapshot = status();
+        }
+        let records = snapshot["receipts"].as_array().unwrap();
+        assert_eq!(records.len(), 1);
+        assert_eq!(records[0]["first"], 17);
+        assert_eq!(records[0]["last"], 17);
+        assert_eq!(records[0]["kind"], "click");
+        let age = Duration::from_micros(records[0]["ageUs"].as_u64().unwrap());
+        assert!(age <= started.elapsed());
+        assert!(status().get("receipts").is_none());
+        request(json!({"op":"close", "session":session}));
+    });
+}
 
 /// Run explicitly with --ignored --nocapture. Report observed intervals, never gate on OS timing.
 #[test]

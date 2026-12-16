@@ -1,7 +1,7 @@
 use super::{CONSENT_TIMEOUT, Command, Phase, Policy, queue::Queue};
 use parking_lot::Mutex;
 use serde::{Deserialize, Serialize};
-use std::collections::{HashMap, VecDeque};
+use std::collections::HashMap;
 use std::sync::{
     Arc,
     atomic::{AtomicBool, Ordering},
@@ -10,6 +10,7 @@ use std::time::{Duration, Instant};
 use synra_protocol::ids::SessionId;
 use synra_protocol::{DeviceId, PluginId};
 
+mod timing;
 mod transport;
 
 const UI_LEASE: Duration = Duration::from_millis(750);
@@ -34,6 +35,8 @@ pub struct ClientSnapshot {
     pub p95_ms: u64,
     /// 99th percentile of the most recent 120 acknowledged samples.
     pub p99_ms: u64,
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    receipts: Vec<timing::Receipt>,
 }
 
 #[derive(Deserialize)]
@@ -45,6 +48,8 @@ enum Request {
     Frame {
         session: SessionId,
         commands: Vec<Command>,
+        #[serde(rename = "sampleId")]
+        sample_id: Option<u64>,
     },
     Status {
         session: SessionId,
@@ -60,7 +65,6 @@ struct Client {
     state: Mutex<ClientSnapshot>,
     ui_seen: Mutex<Instant>,
     queue: Queue,
-    samples: Mutex<VecDeque<u64>>,
 }
 
 impl Client {
@@ -101,33 +105,14 @@ impl Client {
         self.queue.next(heartbeat.min(expires))
     }
 
-    fn acknowledge(&self, sequence: u64, sampled: Instant, measured: bool) {
-        if !measured {
-            self.state.lock().acknowledged = sequence;
-            return;
-        }
-        let values = {
-            let mut samples = self.samples.lock();
-            samples.push_back(u64::try_from(sampled.elapsed().as_millis()).unwrap_or(u64::MAX));
-            if samples.len() > 120 {
-                samples.pop_front();
-            }
-            let mut values: Vec<_> = samples.iter().copied().collect();
-            drop(samples);
-            values.sort_unstable();
-            values
-        };
-        let percentile = |percent: usize| {
-            values
-                .get((values.len().saturating_sub(1) * percent) / 100)
-                .copied()
-                .unwrap_or(0)
-        };
+    /// Deliver each batch of local timing records once, even when the page was idle for several ACKs.
+    fn snapshot(&self) -> ClientSnapshot {
         let mut state = self.state.lock();
-        state.acknowledged = sequence;
-        state.p50_ms = percentile(50);
-        state.p95_ms = percentile(95);
-        state.p99_ms = percentile(99);
+        let receipts = std::mem::take(&mut state.receipts);
+        let mut snapshot = state.clone();
+        drop(state);
+        snapshot.receipts = receipts;
+        snapshot
     }
 }
 
@@ -161,12 +146,19 @@ impl Controller {
         let request: Request = serde_json::from_str(json).map_err(|error| error.to_string())?;
         let client = match request {
             Request::Open { target } => self.open(plugin, target)?,
-            Request::Frame { session, commands } => {
+            Request::Frame {
+                session,
+                commands,
+                sample_id,
+            } => {
                 let client = self.owned(plugin, session)?;
                 if client.state.lock().phase != Phase::Active {
                     return Err("input session is not active".to_owned());
                 }
-                if let Err(reason) = client.renew().and_then(|()| client.queue.push(commands)) {
+                if let Err(reason) = client
+                    .renew()
+                    .and_then(|()| client.queue.push(commands, sample_id))
+                {
                     client.end(&reason);
                     return Err(reason);
                 }
@@ -190,7 +182,7 @@ impl Controller {
                 client
             }
         };
-        let snapshot = client.state.lock().clone();
+        let snapshot = client.snapshot();
         serde_json::to_string(&snapshot).map_err(|error| error.to_string())
     }
 
@@ -228,7 +220,6 @@ impl Controller {
             generation,
             ui_seen: Mutex::new(Instant::now()),
             queue: Queue::default(),
-            samples: Mutex::new(VecDeque::new()),
             state: Mutex::new(ClientSnapshot {
                 session: SessionId::new(),
                 target,
@@ -238,6 +229,7 @@ impl Controller {
                 p50_ms: 0,
                 p95_ms: 0,
                 p99_ms: 0,
+                receipts: Vec::new(),
             }),
         });
         let mut clients = self.clients.lock();

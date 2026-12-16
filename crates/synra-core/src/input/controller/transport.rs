@@ -1,4 +1,4 @@
-use super::{CONSENT_TIMEOUT, Client, Duration, Instant, Phase, Policy};
+use super::{CONSENT_TIMEOUT, Client, Duration, Instant, Phase, Policy, timing::Timings};
 use crate::input::{LEASE, wire};
 use crate::{LinkError, PeerLink};
 
@@ -51,6 +51,7 @@ fn exchange(client: &Client, policy: &dyn Policy, link: &mut PeerLink) -> Result
         state.phase = Phase::Active;
     }
     let mut sequence = 0_u64;
+    let mut timings = Timings::default();
     let mut heartbeat = Instant::now() + HEARTBEAT;
     while let Some(sample) = client.next_sample(heartbeat) {
         // Recheck the UI lease and authorization after every wait, before sending anything.
@@ -62,7 +63,6 @@ fn exchange(client: &Client, policy: &dyn Policy, link: &mut PeerLink) -> Result
         sequence = sequence
             .checked_add(1)
             .ok_or_else(|| "input sequence exhausted".to_owned())?;
-        let measured = !sample.commands.is_empty();
         let packet = wire::Packet {
             session: accepted.session,
             generation: accepted.generation,
@@ -93,7 +93,7 @@ fn exchange(client: &Client, policy: &dyn Policy, link: &mut PeerLink) -> Result
                 Ok(_) => return Err("unexpected input acknowledgement".to_owned()),
             }
         }
-        client.acknowledge(sequence, sample.at, measured);
+        timings.acknowledge(client, sequence, sample.at, sample.ids, &packet.commands);
         heartbeat = Instant::now() + HEARTBEAT;
         // Short frame deadlines need the precision of thread sleep on Windows. Only idle
         // waits use the condition variable, which can round a 17 ms wait up to 31 ms.
