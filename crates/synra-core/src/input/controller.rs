@@ -12,6 +12,8 @@ use synra_protocol::{DeviceId, PluginId};
 
 mod transport;
 
+const UI_LEASE: Duration = Duration::from_millis(750);
+
 /// Controller state returned only to its owning plugin.
 #[derive(Debug, Clone, Serialize)]
 #[serde(rename_all = "camelCase")]
@@ -56,7 +58,6 @@ struct Client {
     plugin: PluginId,
     generation: i64,
     state: Mutex<ClientSnapshot>,
-    closed: AtomicBool,
     ui_seen: Mutex<Instant>,
     queue: Queue,
     samples: Mutex<VecDeque<u64>>,
@@ -64,17 +65,40 @@ struct Client {
 
 impl Client {
     fn end(&self, reason: &str) {
-        self.closed.store(true, Ordering::Release);
         let mut state = self.state.lock();
         state.phase = Phase::Ended;
         if state.reason.is_none() {
             state.reason = Some(reason.to_owned());
         }
+        drop(state);
+        self.queue.close();
     }
 
-    fn active(&self) -> bool {
-        !self.closed.load(Ordering::Acquire)
-            && self.ui_seen.lock().elapsed() < Duration::from_millis(750)
+    fn current(&self, policy: &dyn Policy) -> Result<(), String> {
+        if self.queue.closed() || self.ui_seen.lock().elapsed() >= UI_LEASE {
+            return Err("controller closed or hidden".to_owned());
+        }
+        let target = self.state.lock().target;
+        if policy.authorize(target, &self.plugin, false)? != self.generation {
+            return Err("permission changed".to_owned());
+        }
+        Ok(())
+    }
+
+    fn renew(&self) -> Result<(), String> {
+        let mut last = self.ui_seen.lock();
+        let now = Instant::now();
+        if now.duration_since(*last) >= UI_LEASE {
+            return Err("controller closed or hidden".to_owned());
+        }
+        *last = now;
+        drop(last);
+        Ok(())
+    }
+
+    fn next_sample(&self, heartbeat: Instant) -> Option<super::queue::Sample> {
+        let expires = *self.ui_seen.lock() + UI_LEASE;
+        self.queue.next(heartbeat.min(expires))
     }
 
     fn acknowledge(&self, sequence: u64, sampled: Instant, measured: bool) {
@@ -142,8 +166,7 @@ impl Controller {
                 if client.state.lock().phase != Phase::Active {
                     return Err("input session is not active".to_owned());
                 }
-                *client.ui_seen.lock() = Instant::now();
-                if let Err(reason) = client.queue.push(commands) {
+                if let Err(reason) = client.renew().and_then(|()| client.queue.push(commands)) {
                     client.end(&reason);
                     return Err(reason);
                 }
@@ -151,7 +174,14 @@ impl Controller {
             }
             Request::Status { session } => {
                 let client = self.owned(plugin, session)?;
-                *client.ui_seen.lock() = Instant::now();
+                // A quiet sender can be asleep until its heartbeat. Never renew a revoked
+                // session or report it as active while waiting for that check.
+                if let Err(reason) = client
+                    .current(self.policy.as_ref())
+                    .and_then(|()| client.renew())
+                {
+                    client.end(&reason);
+                }
                 client
             }
             Request::Close { session } => {
@@ -196,7 +226,6 @@ impl Controller {
         let client = Arc::new(Client {
             plugin: plugin.clone(),
             generation,
-            closed: AtomicBool::new(false),
             ui_seen: Mutex::new(Instant::now()),
             queue: Queue::default(),
             samples: Mutex::new(VecDeque::new()),

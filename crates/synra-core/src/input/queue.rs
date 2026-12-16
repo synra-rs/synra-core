@@ -1,5 +1,5 @@
 use super::Command;
-use parking_lot::Mutex;
+use parking_lot::{Condvar, Mutex};
 use std::collections::VecDeque;
 use std::time::Instant;
 
@@ -9,7 +9,16 @@ pub(super) struct Sample {
 }
 
 #[derive(Default)]
-pub(super) struct Queue(Mutex<VecDeque<Sample>>);
+pub(super) struct Queue {
+    pending: Mutex<Pending>,
+    ready: Condvar,
+}
+
+#[derive(Default)]
+struct Pending {
+    samples: VecDeque<Sample>,
+    closed: bool,
+}
 
 impl Queue {
     pub(super) fn push(&self, commands: Vec<Command>) -> Result<(), String> {
@@ -19,7 +28,11 @@ impl Queue {
         if commands.is_empty() {
             return Ok(());
         }
-        let mut queue = self.0.lock();
+        let mut pending = self.pending.lock();
+        if pending.closed {
+            return Err("input queue closed".to_owned());
+        }
+        let queue = &mut pending.samples;
         if let ([next], Some(last)) = (commands.as_slice(), queue.back_mut())
             && let [previous] = last.commands.as_mut_slice()
         {
@@ -50,12 +63,41 @@ impl Queue {
             commands,
             at: Instant::now(),
         });
-        drop(queue);
+        let wake = queue.len() == 1;
+        drop(pending);
+        if wake {
+            self.ready.notify_one();
+        }
         Ok(())
     }
 
-    pub(super) fn pop(&self) -> Option<Sample> {
-        self.0.lock().pop_front()
+    pub(super) fn close(&self) {
+        let mut pending = self.pending.lock();
+        pending.closed = true;
+        pending.samples.clear();
+        drop(pending);
+        self.ready.notify_one();
+    }
+
+    pub(super) fn closed(&self) -> bool {
+        self.pending.lock().closed
+    }
+
+    /// The controller is the only consumer. An empty batch is due only at the heartbeat deadline.
+    pub(super) fn next(&self, heartbeat: Instant) -> Option<Sample> {
+        let mut pending = self.pending.lock();
+        self.ready.wait_while_until(
+            &mut pending,
+            |state| !state.closed && state.samples.is_empty(),
+            heartbeat,
+        );
+        if pending.closed {
+            return None;
+        }
+        Some(pending.samples.pop_front().unwrap_or_else(|| Sample {
+            commands: Vec::new(),
+            at: Instant::now(),
+        }))
     }
 }
 
@@ -76,15 +118,29 @@ mod tests {
             .push(vec![Command::Move { dx: 4.0, dy: 0.0 }])
             .unwrap();
         queue.push(vec![Command::LeftUp]).unwrap();
-        assert_eq!(
-            queue.pop().unwrap().commands,
-            vec![Command::Move { dx: 5.0, dy: -3.0 }]
-        );
-        assert_eq!(queue.pop().unwrap().commands, vec![Command::LeftDown]);
-        assert_eq!(
-            queue.pop().unwrap().commands,
-            vec![Command::Move { dx: 4.0, dy: 0.0 }]
-        );
-        assert_eq!(queue.pop().unwrap().commands, vec![Command::LeftUp]);
+        let pop = || queue.next(Instant::now()).unwrap().commands;
+        assert_eq!(pop(), vec![Command::Move { dx: 5.0, dy: -3.0 }]);
+        assert_eq!(pop(), vec![Command::LeftDown]);
+        assert_eq!(pop(), vec![Command::Move { dx: 4.0, dy: 0.0 }]);
+        assert_eq!(pop(), vec![Command::LeftUp]);
+    }
+
+    #[test]
+    fn an_idle_queue_heartbeats_but_real_input_takes_priority() {
+        let queue = Queue::default();
+        let now = Instant::now();
+        assert!(queue.next(now).unwrap().commands.is_empty());
+        queue.push(vec![Command::LeftDown]).unwrap();
+        assert_eq!(queue.next(now).unwrap().commands, vec![Command::LeftDown]);
+    }
+
+    #[test]
+    fn close_discards_pending_input_and_rejects_new_commands() {
+        let queue = Queue::default();
+        queue.push(vec![Command::LeftClick]).unwrap();
+        queue.close();
+        let now = Instant::now();
+        assert!(queue.next(now).is_none());
+        assert!(queue.push(vec![Command::LeftClick]).is_err());
     }
 }

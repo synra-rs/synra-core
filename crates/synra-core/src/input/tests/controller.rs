@@ -1,4 +1,4 @@
-use super::{Effect, RecordingPointer, TestPolicy, host};
+use super::{Effect, TestPolicy, host};
 use crate::input::{Command, Controller, Phase, Receiver, serve_if_requested};
 use parking_lot::Mutex;
 use serde_json::{Value, json};
@@ -9,9 +9,42 @@ use std::sync::{
     mpsc,
 };
 use std::time::{Duration, Instant};
+use synra_platform::pointer::Pointer;
 use synra_protocol::PluginId;
 
-fn exercise(expire_ui: bool) {
+mod cadence;
+
+struct Probe {
+    events: mpsc::Sender<(Effect, Instant)>,
+    processing: Duration,
+}
+
+impl Pointer for Probe {
+    fn apply(&mut self, command: Command) -> Result<(), String> {
+        self.events
+            .send((Effect::Apply(command), Instant::now()))
+            .unwrap();
+        // Only the opt-in throughput probe injects receiver work before the ACK.
+        if !self.processing.is_zero() {
+            std::thread::sleep(self.processing);
+        }
+        Ok(())
+    }
+
+    fn release(&mut self) -> Result<(), String> {
+        self.events
+            .send((Effect::Released, Instant::now()))
+            .unwrap();
+        Ok(())
+    }
+}
+
+type Events = mpsc::Receiver<(Effect, Instant)>;
+
+fn with_session(
+    processing: Duration,
+    run: impl FnOnce(&dyn Fn(Value) -> Value, &Value, &Events, &TestPolicy),
+) {
     let (mut server, server_db) = host("Computer");
     let (phone, phone_db) = host("Phone");
     let peer = server.device_id();
@@ -26,14 +59,16 @@ fn exercise(expire_ui: bool) {
         dial,
         address,
     });
-    let effects = Arc::new(Mutex::new(Vec::new()));
-    let recorded = Arc::clone(&effects);
+    let (record, events) = mpsc::channel();
     let (notify, notifications) = mpsc::channel();
     let receiver = Arc::new(Receiver::new(
         policy.clone(),
         Arc::new(move || {
-            recorded.lock().push(Effect::Created);
-            Ok(Box::new(RecordingPointer(Arc::clone(&recorded))))
+            record.send((Effect::Created, Instant::now())).unwrap();
+            Ok(Box::new(Probe {
+                events: record.clone(),
+                processing,
+            }))
         }),
         Arc::new(move |state| {
             let _ = notify.send(state);
@@ -75,7 +110,7 @@ fn exercise(expire_ui: bool) {
         .unwrap()
         .unwrap();
     assert_eq!(pending.phase, Phase::Pending);
-    assert!(effects.lock().is_empty());
+    assert!(events.try_recv().is_err());
     let other = PluginId::parse("@other/plugin").unwrap();
     assert!(
         controller
@@ -94,32 +129,32 @@ fn exercise(expire_ui: bool) {
         assert!(Instant::now() < deadline);
         std::thread::sleep(Duration::from_millis(10));
     }
-    request(
-        json!({"op":"frame","session":session,"commands":[{"kind":"leftDown"},{"kind":"move","dx":12,"dy":-4}]}),
-    );
-    loop {
-        if effects
-            .lock()
-            .iter()
-            .any(|effect| matches!(effect, Effect::Apply(Command::Move { .. })))
-        {
-            break;
-        }
-        assert!(Instant::now() < deadline);
-        request(json!({"op":"status","session":session}));
-        std::thread::sleep(Duration::from_millis(10));
-    }
-    if !expire_ui {
-        policy.revision.store(2, Ordering::Release);
-    }
-    // No final release is sent. Either the source UI lease or grant generation must end both sides.
+    let next = || events.recv_timeout(Duration::from_secs(3)).unwrap().0;
+    assert_eq!(next(), Effect::Created);
+    run(&request, &session, &events, &policy);
+    assert_eq!(next(), Effect::Released);
     worker.join().unwrap();
-    assert_eq!(effects.lock().last(), Some(&Effect::Released));
     assert_eq!(
         request(json!({"op":"status","session":session}))["phase"],
         "ended"
     );
     drop(phone_db);
+}
+
+fn exercise(expire_ui: bool) {
+    with_session(Duration::ZERO, |request, session, events, policy| {
+        request(json!({"op":"frame","session":session,"commands":[
+            {"kind":"leftDown"},{"kind":"move","dx":12,"dy":-4}
+        ]}));
+        for command in [Command::LeftDown, Command::Move { dx: 12.0, dy: -4.0 }] {
+            let (effect, _) = events.recv_timeout(Duration::from_secs(3)).unwrap();
+            assert_eq!(effect, Effect::Apply(command));
+        }
+        // Without a final release, either the UI lease or grant generation must end both sides.
+        if !expire_ui {
+            policy.revision.store(2, Ordering::Release);
+        }
+    });
 }
 
 #[test]
@@ -130,6 +165,25 @@ fn controller_and_receiver_use_real_tcp_and_release_on_grant_change() {
 #[test]
 fn a_controller_without_visible_ui_cannot_keep_a_drag_alive() {
     exercise(true);
+}
+
+#[test]
+fn idle_status_observes_revocation_before_the_next_heartbeat() {
+    with_session(Duration::ZERO, |request, session, _, policy| {
+        policy.revision.fetch_add(1, Ordering::AcqRel);
+        let status = request(json!({"op":"status","session":session}));
+        assert_eq!(status["phase"], "ended");
+        assert_eq!(status["reason"], "permission changed");
+    });
+}
+
+#[test]
+fn closing_a_quiet_session_wakes_the_sender_and_releases_input() {
+    with_session(Duration::ZERO, |request, session, _, _| {
+        let closed = request(json!({"op":"close","session":session}));
+        assert_eq!(closed["phase"], "ended");
+        assert_eq!(closed["reason"], "closed");
+    });
 }
 
 #[test]
