@@ -35,6 +35,19 @@ impl SynraDb {
         })
     }
 
+    /// Check the live composite key without loading the whole action list and its schemas.
+    /// Only the SQL statement is cached. A removal is visible to the very next invocation.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`DbError::Statement`] if SQLite cannot perform the lookup.
+    pub fn plugin_has_action(&self, plugin_id: &str, name: &str) -> Result<bool, DbError> {
+        self.connection
+            .prepare_cached("SELECT 1 FROM plugin_actions WHERE plugin_id = ?1 AND name = ?2")
+            .and_then(|mut query| query.exists(params![plugin_id, name]))
+            .map_err(|error| DbError::Statement { why: error.to_string() })
+    }
+
     /// The actions a plugin has declared, ordered by name.
     ///
     /// Sorted for the same reason [`SynraDb::plugins`] is: an interface that renders buttons from this list should draw

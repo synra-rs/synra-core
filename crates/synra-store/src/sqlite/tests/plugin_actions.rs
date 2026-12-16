@@ -64,6 +64,23 @@ fn actions_are_ordered_and_scoped_to_their_plugin() {
 }
 
 #[test]
+fn repeated_action_checks_follow_removal_and_reinstallation() {
+    let mut db = migrated();
+    let id = "@acme/owner";
+    db.insert_plugin(id, true, true, "installed", 1, 1).unwrap();
+    assert!(!db.plugin_has_action(id, "open").unwrap());
+    db.record_plugin_action(id, "open", None, None).unwrap();
+    assert!(db.plugin_has_action(id, "open").unwrap());
+    assert!(!db.plugin_has_action(id, "Open").unwrap());
+    assert!(!db.plugin_has_action("@acme/other", "open").unwrap());
+    assert!(!db.plugin_has_action(id, "%").unwrap());
+    db.remove_plugin(id).unwrap();
+    assert!(!db.plugin_has_action(id, "open").unwrap());
+    db.insert_plugin(id, true, true, "installed", 2, 2).unwrap();
+    assert!(!db.plugin_has_action(id, "open").unwrap());
+}
+
+#[test]
 fn an_action_cannot_outlive_its_plugin() {
     // The foreign key is the enforcement, and it is the right one: a page's `self.invoke` checks the action belongs to
     // the plugin, so an action row for a plugin that is not installed would be a name that resolves to nothing.
