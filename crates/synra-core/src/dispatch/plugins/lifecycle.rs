@@ -139,6 +139,7 @@ impl PluginSet {
             .lifecycle
             .apply(Transition::Activate)
             .map_err(|error| PluginSetError::Lifecycle(error.to_string()))?;
+        self.publish_subscribers();
         Ok(())
     }
 
@@ -178,6 +179,10 @@ impl PluginSet {
     /// The reason this is more than a `HashMap::remove`: an instance still holding a `Box<dyn PluginInstance>` is a live
     /// Wasm store, and leaving one behind is a leak the kernel would report on every restart as a slowly rising number.
     pub fn unload(&mut self, id: &PluginId) -> bool {
-        self.loaded.remove(id).is_some()
+        let removed = self.loaded.remove(id).is_some();
+        if removed {
+            self.publish_subscribers();
+        }
+        removed
     }
 }

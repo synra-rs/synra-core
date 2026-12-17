@@ -1,7 +1,7 @@
 use super::{
-    Arc, Condvar, DeviceId, EVENT_TTL, ErrorCode, EventName, EventObserver, EventService, Instant,
-    MAX_PENDING, MAX_QUEUED_BYTES, Mutex, Origin, Pending, PluginId, PluginSet, RequestId, State,
-    SynraError, VecDeque, Weak, context, policy,
+    Arc, Condvar, EVENT_TTL, ErrorCode, EventObserver, EventService, Instant, MAX_PENDING,
+    MAX_QUEUED_BYTES, Mutex, Origin, Pending, PluginId, PluginSet, RequestId, State, SynraError,
+    VecDeque, Weak, context,
 };
 
 impl EventService {
@@ -34,6 +34,7 @@ impl EventService {
                 worker_running: false,
                 stopping: false,
                 pending: VecDeque::new(),
+                subscribers: Arc::default(),
                 bytes: 0,
                 policies: VecDeque::new(),
                 recent: VecDeque::new(),
@@ -74,6 +75,14 @@ impl EventService {
         Ok(())
     }
 
+    pub(crate) fn set_subscribers(&self, runtime: RequestId, subscribers: super::Subscribers) {
+        let mut state = self.state.lock();
+        if state.runtime == Some(runtime) && !state.stopping {
+            state.subscribers = subscribers;
+        }
+        drop(state);
+    }
+
     /// Admit one local event from the currently executing guest. Success means queued, not delivered.
     ///
     /// # Errors
@@ -84,79 +93,24 @@ impl EventService {
         event: &str,
         payload: &str,
     ) -> Result<(), SynraError> {
-        let source = context::current()
-            .filter(|execution| &execution.plugin == plugin)
+        let validated = self.validate_emission(plugin, event, payload, None)?;
+        let from = self.local_id()?;
+        let cause = context::cause(validated.source.runtime)
+            .next()
             .ok_or_else(|| {
                 refusal(
-                    ErrorCode::CapabilityDenied,
-                    "event emission requires a current guest execution",
-                    "missingExecution",
+                    ErrorCode::RateLimited,
+                    "the event chain exhausted its depth or emission budget",
+                    "eventChainLimit",
                 )
             })?;
-        if payload.len() > synra_plugin_api::payload::MAX_PAYLOAD_BYTES {
-            return Err(refusal(
-                ErrorCode::PayloadTooLarge,
-                "the event payload exceeds its byte budget",
-                "payloadTooLarge",
-            ));
-        }
-        let event = EventName::parse(event).map_err(policy::invalid)?;
-        if !event.as_str().starts_with(&plugin.event_namespace()) {
-            return Err(refusal(
-                ErrorCode::CapabilityDenied,
-                "a plugin may emit only its own event namespace",
-                "foreignNamespace",
-            ));
-        }
-        let payload_value: serde_json::Value = serde_json::from_str(payload).map_err(|_| {
-            refusal(
-                ErrorCode::InvalidArgument,
-                "the event payload is not JSON",
-                "invalidPayload",
-            )
-        })?;
-        if !payload_value.is_object() {
-            return Err(refusal(
-                ErrorCode::InvalidArgument,
-                "an event payload must be an object",
-                "invalidPayload",
-            ));
-        }
-        // The schema-less case uses the same structural and encoded-size budget.
-        synra_plugin_api::payload::check_budget(&payload_value)
-            .map_err(|error| policy::payload_error(&error))?;
-        let (policy, grants) = self.policy(&source)?;
-        policy::require(&grants, &format!("event:emit:{}", event.as_str()))?;
-        policy.emitted(event.as_str(), &payload_value)?;
-        let from = {
-            let db = self.db.lock();
-            let identity = db.identity().map_err(policy::storage)?.ok_or_else(|| {
-                refusal(
-                    ErrorCode::Internal,
-                    "this host has no persisted identity",
-                    "missingIdentity",
-                )
-            })?;
-            drop(db);
-            identity
-                .device_id
-                .parse::<DeviceId>()
-                .map_err(policy::invalid)?
-        };
-        let cause = context::cause(source.runtime).next().ok_or_else(|| {
-            refusal(
-                ErrorCode::RateLimited,
-                "the event chain exhausted its depth or emission budget",
-                "eventChainLimit",
-            )
-        })?;
         self.enqueue(Pending {
-            event,
+            event: validated.event,
             from,
-            source: Origin::Local(source),
+            source: Origin::Local(validated.source),
             request: RequestId::new(),
             trace: synra_observe::trace_scope::current().unwrap_or_default(),
-            payload: payload_value,
+            payload: validated.value,
             bytes: payload.len(),
             deadline: Instant::now() + EVENT_TTL,
             cause,
@@ -212,7 +166,11 @@ impl EventService {
             }
         }
         state.bytes += pending.bytes;
-        state.pending.push_back(pending);
+        let subscribers = Arc::clone(&state.subscribers);
+        state.pending.push_back(super::Queued {
+            event: pending,
+            subscribers,
+        });
         Ok(())
     }
 
@@ -221,6 +179,20 @@ impl EventService {
     pub fn stop(&self) {
         self.state.lock().stopping = true;
         self.wake.notify_all();
+    }
+
+    /// Wait for an already stopped service to release the guest and discard its queue.
+    /// Returns false if the service is still admitting work or the caller's budget expires.
+    /// Call outside the instance-set and database locks.
+    #[must_use]
+    pub fn wait_stopped(&self, timeout: std::time::Duration) -> bool {
+        let mut state = self.state.lock();
+        if !state.stopping {
+            return false;
+        }
+        self.wake
+            .wait_while_for(&mut state, |s| s.worker_running, timeout);
+        !state.worker_running
     }
 
     pub(crate) fn stop_runtime(&self, runtime: RequestId) {

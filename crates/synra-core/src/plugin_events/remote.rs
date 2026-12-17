@@ -1,4 +1,4 @@
-//! Authenticated remote admission and bounded receipt deduplication; success means queued only.
+//! Paired remote admission and bounded receipt deduplication. Success means queued only.
 
 use super::{EVENT_TTL, EventService, Origin, Pending, context, policy, refusal};
 use serde::{Deserialize, Serialize};
@@ -39,7 +39,7 @@ pub(super) struct Receipt {
 }
 
 impl EventService {
-    /// Admit a remote plugin event using the actual TLS identities and original approval generation.
+    /// Admit an event from a paired, unblocked peer claiming the same device ID as the envelope.
     ///
     /// Shares local queue, byte, handler and lifetime budgets. Identical requests are deduplicated
     /// for 60 seconds in at most 1024 slots; restart clears this volatile window. No exactly-once
@@ -53,6 +53,14 @@ impl EventService {
         peer: &DeviceId,
     ) -> Result<(), SynraError> {
         belongs_to(request, peer)?;
+        let paired_at = self.pairing(*peer)?;
+        if request.target != self.local_id()? {
+            return Err(refusal(
+                ErrorCode::CapabilityDenied,
+                "wrong event target",
+                "wrongTarget",
+            ));
+        }
         let (owner, _) = request.event.plugin_scope().ok_or_else(|| {
             refusal(
                 ErrorCode::InvalidArgument,
@@ -147,6 +155,7 @@ impl EventService {
                 source: Origin::Remote {
                     plugin,
                     peer: *peer,
+                    paired_at,
                     runtime,
                 },
                 request: request.request_id,
@@ -169,7 +178,7 @@ impl EventService {
     }
 }
 
-/// Produce a correlated queue receipt on the authenticated requesting connection.
+/// Produce a correlated queue receipt on the requesting connection.
 /// # Errors
 /// Refuses malformed event names or an unencodable response. Admission failures become structured
 /// refusal receipts; a missing engine is never reported as successful delivery.
@@ -182,14 +191,13 @@ pub fn answer_remote_event(
 ) -> Result<Envelope, SynraError> {
     let result = match service {
         Some(service) => service.receive_remote(request, peer),
-        None => belongs_to(request, peer)
-            .and_then(|()| {
-                Err(refusal(
-                    ErrorCode::Unsupported,
-                    "the host has no plugin event runtime",
-                    "workerUnavailable",
-                ))
-            }),
+        None => belongs_to(request, peer).and_then(|()| {
+            Err(refusal(
+                ErrorCode::Unsupported,
+                "the host has no plugin event runtime",
+                "workerUnavailable",
+            ))
+        }),
     };
     let answer = match result {
         Ok(()) => RemoteAdmission::Accepted,
@@ -205,18 +213,9 @@ pub fn answer_remote_event(
     .map_err(policy::invalid)
 }
 
-/// Whether the request really came from the device on this connection.
-///
-/// # Why this is all that is left of authorization
-///
-/// It used to be a signed approval checked against a stored generation. With transport encryption gone
-/// ([ADR-025](../../../../design-docs/20-adr.md)) a connection can only claim an identity, so the check is the claim itself:
-/// the envelope's `from` must be the device this link handshook with. That catches a peer addressing work in another
-/// device's name on its own link, and nothing more — it is not authentication and must not be described as such.
-fn belongs_to(
-    request: &Envelope,
-    peer: &DeviceId,
-) -> Result<(), SynraError> {
+/// Check the sender against the Hello on this connection. Pairing is checked
+/// separately. Neither establishes cryptographic identity on a plaintext link.
+fn belongs_to(request: &Envelope, peer: &DeviceId) -> Result<(), SynraError> {
     if request.from != *peer {
         return Err(refusal(
             ErrorCode::CapabilityDenied,

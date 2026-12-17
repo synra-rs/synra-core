@@ -1,4 +1,4 @@
-//! Authenticated plugin event admission and bounded asynchronous delivery through real guest entry points.
+//! Scoped plugin event admission and bounded asynchronous delivery through real guest entry points.
 
 use crate::dispatch::PluginSet;
 use parking_lot::{Condvar, Mutex};
@@ -13,12 +13,15 @@ use synra_protocol::{
 };
 
 pub(crate) mod context;
+mod outbound;
 mod policy;
 mod remote;
 mod report;
 mod service;
+mod validation;
 mod worker;
 
+pub use outbound::DeviceEvent;
 pub(in crate::plugin_events) use service::refusal;
 
 pub use remote::{
@@ -40,7 +43,7 @@ pub const EVENT_TTL: Duration = Duration::from_secs(5);
 pub type EventObserver =
     dyn Fn(&EventName, &serde_json::Map<String, serde_json::Value>) + Send + Sync;
 
-/// The host-authenticated context delivered to lifecycle.on-event.
+/// The host-provided context delivered to lifecycle.on-event.
 #[derive(Serialize)]
 #[serde(rename_all = "camelCase")]
 struct EventContext<'a> {
@@ -57,6 +60,7 @@ enum Origin {
     Remote {
         plugin: PluginId,
         peer: DeviceId,
+        paired_at: i64,
         runtime: RequestId,
     },
 }
@@ -127,12 +131,22 @@ pub struct EventReport {
     pub recent: Vec<Delivery>,
 }
 
+type Subscribers = Arc<[Arc<context::Execution>]>;
+
+// Keep an immutable view of eligible instances at admission. Unload and
+// re-enable cannot redirect an earlier message to a new execution.
+struct Queued {
+    event: Pending,
+    subscribers: Subscribers,
+}
+
 struct State {
     runtime: Option<RequestId>,
     plugins: Weak<Mutex<PluginSet>>,
     worker_running: bool,
     stopping: bool,
-    pending: VecDeque<Pending>,
+    pending: VecDeque<Queued>,
+    subscribers: Subscribers,
     bytes: usize,
     policies: VecDeque<Arc<policy::Policy>>,
     recent: VecDeque<Delivery>,

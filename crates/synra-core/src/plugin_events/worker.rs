@@ -42,38 +42,33 @@ impl EventService {
                     if state.stopping || state.plugins.strong_count() == 0 {
                         return;
                     }
-                    if let Some(event) = state.pending.pop_front() {
-                        state.bytes = state.bytes.saturating_sub(event.bytes);
+                    if let Some(queued) = state.pending.pop_front() {
+                        state.bytes = state.bytes.saturating_sub(queued.event.bytes);
                         let plugins = state.plugins.clone();
                         drop(state);
-                        break Some((event, plugins));
+                        break (queued, plugins);
                     }
                     self.wake.wait_for(&mut state, Duration::from_millis(100));
                 }
             };
-            let Some((pending, plugins)) = next else {
-                return;
-            };
-            if let Err(error) = self.deliver(&pending, &plugins) {
-                self.record(&pending, None, Some(error.code), false);
+            let (queued, plugins) = next;
+            if let Err(error) = self.deliver(&queued, &plugins) {
+                self.record(&queued.event, None, Some(error.code), false);
             }
         }
     }
 
     fn deliver(
         &self,
-        pending: &Pending,
+        queued: &super::Queued,
         plugins: &Weak<Mutex<PluginSet>>,
     ) -> Result<(), SynraError> {
+        let pending = &queued.event;
         let plugins = plugins.upgrade().ok_or_else(stopped)?;
         if pending.deadline <= Instant::now() {
             return Err(expired());
         }
-        let targets = {
-            let set = plugins.lock();
-            self.check_source(pending, &set)?;
-            set.event_executions()
-        };
+        self.check_source(pending, &plugins.lock())?;
         self.observe(pending)?;
         let event_json = serde_json::to_string(&EventContext {
             event: &pending.event,
@@ -85,11 +80,11 @@ impl EventService {
         })
         .map_err(policy::invalid)?;
         let mut matched = false;
-        for target in targets {
+        for target in queued.subscribers.iter() {
             if pending.deadline <= Instant::now() {
                 return Err(expired());
             }
-            let (policy, grants) = match self.policy(&target) {
+            let (policy, grants) = match self.policy(target) {
                 Ok(policy) => policy,
                 Err(error) => {
                     self.record(
@@ -105,6 +100,20 @@ impl EventService {
                 continue;
             }
             matched = true;
+            // Same-plugin traffic is independently checked against the receiving
+            // version's contract. A peer's copy of the manifest is not authority.
+            if matches!(pending.source, Origin::Remote { .. })
+                && pending.source.plugin() == &target.plugin
+                && let Err(error) = policy.emitted(pending.event.as_str(), &pending.payload)
+            {
+                self.record(
+                    pending,
+                    Some(target.plugin.clone()),
+                    Some(error.code),
+                    false,
+                );
+                continue;
+            }
             let capability = format!("event:subscribe:{}", pending.event.as_str());
             if let Err(error) = policy::require(&grants, &capability) {
                 self.record(
@@ -124,7 +133,7 @@ impl EventService {
                 );
                 continue;
             }
-            let result = self.invoke(pending, &plugins, &target, &event_json);
+            let result = self.invoke(pending, &plugins, target, &event_json);
             self.record(
                 pending,
                 Some(target.plugin.clone()),
@@ -210,15 +219,16 @@ impl EventService {
                 policy::require(&grants, &format!("event:emit:{}", pending.event.as_str()))?;
                 policy.emitted(pending.event.as_str(), &pending.payload)
             }
-            // A remote event may only run as the device whose connection it arrived on. There is no approval behind this
-            // any more, so it is an equality on the handshake's device id and nothing more.
-            Origin::Remote { peer, .. } => {
-                if pending.from == *peer {
+            // Re-check the durable relationship after waiting for the runtime or a busy handler.
+            Origin::Remote {
+                peer, paired_at, ..
+            } => {
+                if pending.from == *peer && self.pairing(*peer)? == *paired_at {
                     Ok(())
                 } else {
                     Err(refusal(
                         ErrorCode::CapabilityDenied,
-                        "the queued event names another device",
+                        "the queued event no longer belongs to this pairing",
                         "foreignDevice",
                     ))
                 }

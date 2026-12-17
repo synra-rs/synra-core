@@ -28,11 +28,13 @@ impl PluginSet {
         let shared = Arc::new(Mutex::new(self));
         if let Some(events) = events {
             events.bind(runtime, Arc::downgrade(&shared), metrics)?;
+            shared.lock().publish_subscribers();
         }
         Ok(shared)
     }
 
-    pub(crate) fn event_executions(&self) -> Vec<Arc<crate::plugin_events::context::Execution>> {
+    pub(in crate::dispatch::plugins) fn publish_subscribers(&self) {
+        let Some(events) = &self.events else { return };
         let mut executions: Vec<_> = self
             .loaded
             .values()
@@ -40,7 +42,7 @@ impl PluginSet {
             .map(|loaded| Arc::clone(&loaded.execution))
             .collect();
         executions.sort_by(|left, right| left.plugin.cmp(&right.plugin));
-        executions
+        events.set_subscribers(self.runtime_id, executions.into());
     }
 
     pub(crate) fn event_execution_current(

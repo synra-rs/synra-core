@@ -17,6 +17,13 @@ fn runtime(service: &Arc<EventService>) -> Arc<Mutex<PluginSet>> {
     .unwrap()
 }
 
+fn queued() -> Queued {
+    Queued {
+        event: pending(),
+        subscribers: Arc::default(),
+    }
+}
+
 fn pending() -> Pending {
     let runtime = RequestId::new();
     Pending {
@@ -61,11 +68,25 @@ fn a_service_cannot_rebind_while_its_previous_runtime_is_alive() {
 }
 
 #[test]
+fn stopping_waits_for_a_running_worker_and_never_reports_early_success() {
+    let service = service();
+    let _set = runtime(&service);
+    assert!(!service.wait_stopped(Duration::ZERO));
+    service.state.lock().worker_running = true;
+    service.stop();
+    assert!(!service.wait_stopped(Duration::ZERO));
+    let worker = Arc::clone(&service);
+    let handle = std::thread::spawn(move || worker.run());
+    assert!(service.wait_stopped(Duration::from_secs(2)));
+    handle.join().unwrap();
+}
+
+#[test]
 fn shutdown_discards_queued_payloads_and_accounts_for_refusals() {
     let service = service();
     {
         let mut state = service.state.lock();
-        state.pending.extend([pending(), pending()]);
+        state.pending.extend([queued(), queued()]);
         state.bytes = 36;
         state.worker_running = true;
     }
@@ -84,7 +105,7 @@ fn an_already_expired_event_is_refused_before_any_guest_or_policy_read() {
     let set = runtime(&service);
     {
         let mut state = service.state.lock();
-        state.pending.push_back(pending());
+        state.pending.push_back(queued());
         state.bytes = 18;
         state.worker_running = true;
     }

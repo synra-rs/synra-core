@@ -1,4 +1,4 @@
-//! One interruptible request per connection for a host without a plugin router.
+//! Classify the first application envelope on an interruptible connection.
 use std::net::{SocketAddr, TcpStream};
 use std::path::Path;
 use std::time::{Duration, Instant};
@@ -21,6 +21,8 @@ pub enum IncomingRequest {
     Pairing(PairingResult),
     /// No file or block plan has been created yet.
     Attachment(Box<IncomingAttachment>),
+    /// A scoped plugin event awaiting pairing checks and a queue receipt.
+    Plugin(Box<super::IncomingPluginEvent>),
 }
 
 /// A single, still unanswered proposal. Neither an asserted peer ID nor
@@ -61,6 +63,11 @@ pub fn receive_request(
         let desk = host.lock().pairing();
         return Ok(IncomingRequest::Pairing(answer_pairing(
             &mut link, &desk, &envelope, data_dir, &peer,
+        )));
+    }
+    if envelope.event.plugin_scope().is_some() {
+        return Ok(IncomingRequest::Plugin(Box::new(
+            super::IncomingPluginEvent { link, envelope },
         )));
     }
     if crate::classify(&envelope) != Some(Message::Request) {
