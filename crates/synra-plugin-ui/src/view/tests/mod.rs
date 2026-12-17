@@ -1,4 +1,5 @@
 mod limits;
+mod text_entry;
 
 use super::{Component, InvalidView, Node, Tree};
 

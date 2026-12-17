@@ -9,8 +9,8 @@ mod tests;
 
 use std::collections::HashMap;
 pub use synra_plugin_api::view::{
-    Component, MAX_CHILDREN, MAX_DEPTH, MAX_LABEL_BYTES, MAX_NODES, MAX_PARAGRAPH_BYTES,
-    MAX_TEXT_BYTES, Node,
+    Component, MAX_CHILDREN, MAX_DEPTH, MAX_EDITORS, MAX_LABEL_BYTES, MAX_NODES,
+    MAX_PARAGRAPH_BYTES, MAX_SUBMISSION_BYTES, MAX_TEXT_BYTES, Node, valid_submission,
 };
 
 /// Untrusted description. Only a successful [validation](Tree::validate) creates a snapshot.
@@ -49,6 +49,9 @@ pub enum InvalidView {
     /// Overall visible text exceeds the budget.
     #[error("view text exceeds the byte limit")]
     TextBudget,
+    /// The number of editors or a field limit exceeds host policy.
+    #[error("invalid text entry budget")]
+    EditorBudget,
     /// Undeclared or malformed local event.
     #[error("invalid view binding")]
     Binding,
@@ -72,7 +75,14 @@ impl View {
         self.nodes.get(&id)
     }
 
-    /// Resolve an enabled button against this snapshot, ignoring any caller-supplied name.
+    /// Only already validated entries can own native editing state.
+    pub fn editors(&self) -> impl Iterator<Item = (u32, &Component)> {
+        self.nodes.iter().filter_map(|(&id, component)| {
+            matches!(component, Component::EditText { .. }).then_some((id, component))
+        })
+    }
+
+    /// Resolve an enabled control against this snapshot, ignoring any caller-supplied name.
     pub fn activation(&self, id: u32) -> Option<&str> {
         match self.component(id)? {
             Component::Button {
@@ -80,7 +90,8 @@ impl View {
                 binding,
                 ..
             }
-            | Component::SelectFile { binding, .. } => Some(binding),
+            | Component::SelectFile { binding, .. }
+            | Component::EditText { binding, .. } => Some(binding),
             _ => None,
         }
     }

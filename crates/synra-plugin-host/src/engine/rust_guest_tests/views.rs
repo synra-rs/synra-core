@@ -1,6 +1,6 @@
 use super::{CallBudget, CallOutcome, Stub, Work};
 use crate::engine::types::PluginInstance;
-use synra_plugin_api::view::{Component, ViewCall, ViewEffect};
+use synra_plugin_api::view::{Component, ViewCall, ViewEffect, ViewInput};
 
 #[test]
 fn view_faults_obey_the_same_limits_as_actions() {
@@ -59,7 +59,7 @@ pub(super) fn exercise(instance: &mut dyn PluginInstance, host: &Stub) {
             node: 3,
             binding: "increment".into(),
             request,
-            attachment: None,
+            input: ViewInput::Press,
         });
         if request == 41 {
             assert!(matches!(outcome, CallOutcome::Failed { code, .. } if code == "viewRejected"));
@@ -97,11 +97,45 @@ pub(super) fn exercise(instance: &mut dyn PluginInstance, host: &Stub) {
         matches!(&nodes[0].component, Component::SelectFile { target, binding }
         if target.to_string() == "00000000-0000-4000-8000-000000000001" && &**binding == "send")
     );
+    submissions(&mut run);
     assert!(run(ViewCall::Close(1)).is_ok());
     assert!(
         matches!(run(ViewCall::Read(1)), CallOutcome::Failed { code, .. } if code == "staleView")
     );
     assert_eq!(host.called(), ["platform", "platform", "platform"]);
+}
+
+fn submissions(run: &mut impl FnMut(ViewCall) -> CallOutcome) {
+    let CallOutcome::View { nodes, .. } = run(ViewCall::Read(16)) else {
+        panic!("missing native input")
+    };
+    assert!(
+        matches!(&nodes[0].component, Component::EditText { label, binding, max_bytes: 80 }
+        if &**label == "内容" && &**binding == "submit")
+    );
+    for id in [17, 18, 19] {
+        assert!(matches!(run(ViewCall::Read(id)), CallOutcome::Trap { .. }));
+    }
+    let mut submit = |input| {
+        run(ViewCall::Interact {
+            id: 1,
+            node: 0,
+            binding: "submit".into(),
+            request: 43,
+            input,
+        })
+    };
+    for input in [
+        ViewInput::Press,
+        ViewInput::Submitted(" ".into()),
+        ViewInput::Submitted("a".repeat(4097)),
+    ] {
+        assert!(matches!(submit(input), CallOutcome::Failed { .. }));
+    }
+    assert_eq!(
+        submit(ViewInput::Submitted("输入🙂".into())),
+        CallOutcome::Effect(ViewEffect::Refresh)
+    );
 }
 
 fn sync_effects(run: &mut impl FnMut(ViewCall) -> CallOutcome) {
@@ -111,7 +145,7 @@ fn sync_effects(run: &mut impl FnMut(ViewCall) -> CallOutcome) {
             node: 3,
             binding: "sync".into(),
             request,
-            attachment: None,
+            input: ViewInput::Press,
         });
         if request < 3 {
             assert!(matches!(effect, CallOutcome::Trap { .. }));

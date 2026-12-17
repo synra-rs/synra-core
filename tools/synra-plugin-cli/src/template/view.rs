@@ -41,7 +41,10 @@ impl Guest for super::Plugin {
     }
 
     fn interact(event: Interaction) -> Result<ViewEffect, ViewError> {
-        if event.node != 4 || event.binding != "increment" || event.attachment.is_some() {
+        if event.node != 4
+            || event.binding != "increment"
+            || !matches!(event.input, synra_plugin_sdk::views::ViewInput::Press)
+        {
             return Err(ViewError::Rejected);
         }
         PAGE.with_borrow_mut(|slot| {

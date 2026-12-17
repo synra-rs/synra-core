@@ -1,7 +1,7 @@
 pub use crate::exports::synra::plugin::views::Guest;
 pub use crate::generated::bindings::synra::plugin::types::{
-    FileButton, Interaction, ViewButton, ViewContext, ViewControl, ViewEffect, ViewError, ViewNode,
-    ViewTree,
+    FileButton, Interaction, TextEntry, ViewButton, ViewContext, ViewControl, ViewEffect,
+    ViewError, ViewInput, ViewNode, ViewTree,
 };
 
 impl ViewEffect {
@@ -13,6 +13,23 @@ impl ViewEffect {
 }
 
 impl ViewNode {
+    /// Single-line editor with an explicit submit button. The limit is 1–4096 UTF-8 bytes.
+    pub fn edit_text(
+        id: u32,
+        label: impl Into<String>,
+        binding: impl Into<String>,
+        max_bytes: u32,
+    ) -> Self {
+        Self {
+            id,
+            control: ViewControl::EditText(TextEntry {
+                label: label.into().into_bytes(),
+                binding: binding.into().into_bytes(),
+                max_bytes,
+            }),
+        }
+    }
+
     /// Request a trusted single-file picker for one proposed device.
     /// An accepted interaction carries a handle for `host::transfer_send`.
     pub fn select_file(id: u32, target: impl Into<String>, binding: impl Into<String>) -> Self {

@@ -62,12 +62,24 @@ impl Guest for Fixture {
                 "00000000-0000-4000-8000-000000000001",
                 "send",
             )],
+            16 => vec![ViewNode::edit_text(0, "内容", "submit", 80)],
+            17 => vec![ViewNode::edit_text(0, "内容", "submit", 0)],
+            18 => vec![ViewNode::edit_text(0, "内容", "submit", 4097)],
+            19 => vec![ViewNode::edit_text(0, "a".repeat(129), "submit", 80)],
             _ => return Err(ViewError::Rejected),
         };
         Ok(ViewTree { root: 0, nodes })
     }
 
     fn interact(event: Interaction) -> Result<ViewEffect, ViewError> {
+        if event.binding == "submit" {
+            return match event.input {
+                synra_plugin_sdk::views::ViewInput::Submitted(value) if value == "输入🙂" => {
+                    Ok(ViewEffect::Refresh)
+                }
+                _ => Err(ViewError::Rejected),
+            };
+        }
         if event.binding == "sync" {
             return Ok(ViewEffect::request_sync(match event.request {
                 1 => "x".repeat(4096),

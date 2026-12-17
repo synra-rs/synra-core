@@ -53,6 +53,13 @@ interface types {
         binding: list<u8>,
     }
 
+    /// A single-line editor. Only an explicit submit releases the local draft.
+    record text-entry {
+        label: list<u8>,
+        binding: list<u8>,
+        max-bytes: u32,
+    }
+
     /// An ordered column can only refer to other records in the same flat table.
     variant view-control {
         column(list<u32>),
@@ -60,6 +67,7 @@ interface types {
         status(list<u8>),
         button(view-button),
         select-file(file-button),
+        edit-text(text-entry),
     }
 
     record view-node {
@@ -72,13 +80,20 @@ interface types {
         nodes: list<view-node>,
     }
 
+    variant view-input {
+        press,
+        /// Only after foreground file and recipient confirmation.
+        attachment(string),
+        /// Committed UTF-8 text, never an IME preview or a keystroke.
+        submitted(string),
+    }
+
     record interaction {
         id: u64,
         node: u32,
         binding: string,
         request: u64,
-        /// Present only after a trusted foreground file and recipient confirmation.
-        attachment: option<string>,
+        input: view-input,
     }
 
     enum view-error {

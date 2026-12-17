@@ -1,12 +1,14 @@
 //! Decode guest-owned lists before post-return. Generated owned bindings would copy
 //! repeated references before the host could inspect their lengths.
 use super::super::StoreData;
-use super::super::bindings::synra::plugin::types::{Interaction, ViewContext, ViewError};
+use super::super::bindings::synra::plugin::types::{
+    Interaction, ViewContext, ViewError, ViewInput as Payload,
+};
 use super::{CallFailure, CallOutcome, EngineInstance};
 use synra_plugin_api::manifest::MAX_NAME_LEN;
 use synra_plugin_api::view::{
-    Component, MAX_CHILDREN, MAX_LABEL_BYTES, MAX_NODES, MAX_PARAGRAPH_BYTES, MAX_TEXT_BYTES, Node,
-    ViewCall, ViewEffect,
+    Component, MAX_CHILDREN, MAX_LABEL_BYTES, MAX_NODES, MAX_PARAGRAPH_BYTES, MAX_SUBMISSION_BYTES,
+    MAX_TEXT_BYTES, Node, ViewCall, ViewEffect, ViewInput, valid_submission,
 };
 use wasmtime::Store;
 use wasmtime::component::{ComponentNamedList, ComponentType, Func, Lift, Lower, WasmList};
@@ -49,6 +51,17 @@ enum Control {
     Button(Button),
     #[component(name = "select-file")]
     SelectFile(FileButton),
+    #[component(name = "edit-text")]
+    EditText(TextEntry),
+}
+
+#[derive(ComponentType, Lift)]
+#[component(record)]
+struct TextEntry {
+    label: WasmList<u8>,
+    binding: WasmList<u8>,
+    #[component(name = "max-bytes")]
+    max_bytes: u32,
 }
 
 #[derive(ComponentType, Lift)]
@@ -97,14 +110,22 @@ impl EngineInstance {
                 node,
                 binding,
                 request,
-                attachment,
+                input,
             } => {
+                let input = match input {
+                    ViewInput::Press => Payload::Press,
+                    ViewInput::Attachment(id) => Payload::Attachment(id.to_string()),
+                    ViewInput::Submitted(text) if valid_submission(text, MAX_SUBMISSION_BYTES) => {
+                        Payload::Submitted(text.clone())
+                    }
+                    ViewInput::Submitted(_) => return Ok(refusal(ViewError::Rejected)),
+                };
                 let interaction = Interaction {
                     id: *id,
                     node: *node,
                     binding: binding.clone(),
                     request: *request,
-                    attachment: attachment.map(|id| id.to_string()),
+                    input,
                 };
                 self.bounded(export, (interaction,), GuestEffect::copy_bounded)
             }
@@ -205,6 +226,17 @@ impl GuestTree {
                     Component::SelectFile {
                         target,
                         binding: binding(&button.binding, store)?,
+                    }
+                }
+                Control::EditText(field) => {
+                    anyhow::ensure!(
+                        (1..=MAX_SUBMISSION_BYTES).contains(&field.max_bytes),
+                        "view input limit"
+                    );
+                    Component::EditText {
+                        label: label(&field.label, store, MAX_LABEL_BYTES, &mut text_left)?.into(),
+                        binding: binding(&field.binding, store)?,
+                        max_bytes: field.max_bytes,
                     }
                 }
                 Control::Button(button) => Component::Button {

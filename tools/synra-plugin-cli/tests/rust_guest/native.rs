@@ -44,7 +44,7 @@ fn native_scaffold_installs_and_replays_cannot_increment_the_counter_twice() {
         node: 4,
         binding: "increment".into(),
         request: 1,
-        attachment: None,
+        input: synra_plugin_api::view::ViewInput::Press,
     };
     assert_eq!(
         call(click.clone()),

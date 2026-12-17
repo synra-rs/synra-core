@@ -13,6 +13,10 @@ pub const MAX_TEXT_BYTES: usize = 64 * 1024;
 pub const MAX_PARAGRAPH_BYTES: usize = 4096;
 /// Maximum UTF-8 bytes in a status or control label.
 pub const MAX_LABEL_BYTES: usize = 128;
+/// Upper bound on a single submitted draft in UTF-8 bytes.
+pub const MAX_SUBMISSION_BYTES: u32 = 4096;
+/// Editors retain local undo history and input method state.
+pub const MAX_EDITORS: usize = 8;
 
 /// A semantic control. Presentation, accessibility and system effects belong to the host.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -23,6 +27,15 @@ pub enum Component {
     Text(Arc<str>),
     /// Short status with neutral presentation.
     Status(Arc<str>),
+    /// Single-line text editor and explicit submit action.
+    EditText {
+        /// Visible label and accessible name.
+        label: Arc<str>,
+        /// Event receiving only submitted text.
+        binding: Box<str>,
+        /// Maximum UTF-8 size accepted for this field.
+        max_bytes: u32,
+    },
     /// Host-controlled recipient confirmation and native single-file picker.
     SelectFile {
         /// Proposed peer. A host still checks current pairing, route and permissions.
@@ -48,6 +61,38 @@ pub struct Node {
     pub id: u32,
     /// Component attributes and any child references.
     pub component: Component,
+}
+
+/// Payload chosen by the host for one control.
+#[derive(Clone, PartialEq, Eq)]
+pub enum ViewInput {
+    /// Explicit button activation.
+    Press,
+    /// One-time host selection, scoped to the approved destination.
+    Attachment(synra_protocol::RequestId),
+    /// A submitted draft. Do not include its contents in logs or errors.
+    Submitted(String),
+}
+
+impl std::fmt::Debug for ViewInput {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str(match self {
+            Self::Press => "Press",
+            Self::Attachment(_) => "Attachment",
+            Self::Submitted(_) => "Submitted",
+        })
+    }
+}
+
+/// Validate submitted text at both the UI boundary and the guest dispatch boundary.
+#[must_use]
+pub fn valid_submission(text: &str, max_bytes: u32) -> bool {
+    (1..=MAX_SUBMISSION_BYTES).contains(&max_bytes)
+        && text.len() <= max_bytes as usize
+        && !text.trim().is_empty()
+        && !text
+            .chars()
+            .any(|c| c.is_control() || matches!(c, '\u{2028}' | '\u{2029}'))
 }
 
 /// Calls originating in a host-owned view session.
@@ -76,8 +121,8 @@ pub enum ViewCall {
         binding: String,
         /// Unique request within this view.
         request: u64,
-        /// One-time host selection, scoped to the approved destination.
-        attachment: Option<synra_protocol::RequestId>,
+        /// One payload consistent with the published control.
+        input: ViewInput,
     },
     /// Release guest-local resources for a view.
     Close(u64),

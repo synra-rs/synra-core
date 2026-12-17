@@ -20,7 +20,16 @@ impl Tree {
         }
         let mut nodes = HashMap::with_capacity(count);
         let mut remaining = MAX_TEXT_BYTES;
+        let mut editors = 0;
         for node in self.nodes {
+            if let Component::EditText { max_bytes, .. } = &node.component {
+                editors += 1;
+                if editors > super::MAX_EDITORS
+                    || !(1..=super::MAX_SUBMISSION_BYTES).contains(max_bytes)
+                {
+                    return Err(InvalidView::EditorBudget);
+                }
+            }
             let size = validate_component(&node.component, bindings)?;
             remaining = remaining.checked_sub(size).ok_or(InvalidView::TextBudget)?;
             if nodes.insert(node.id, node.component).is_some() {
@@ -82,7 +91,7 @@ fn validate_component(component: &Component, bindings: &[&str]) -> Result<usize,
             check_binding(binding, bindings)?;
             Ok(0)
         }
-        Component::Button { label, binding, .. } => {
+        Component::Button { label, binding, .. } | Component::EditText { label, binding, .. } => {
             check_binding(binding, bindings)?;
             label_size(label, MAX_LABEL_BYTES)
         }
