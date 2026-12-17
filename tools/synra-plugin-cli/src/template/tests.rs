@@ -35,79 +35,91 @@ fn every_template_produces_a_manifest_the_kernel_accepts() {
                 .get("workspace")
                 .is_some_and(toml_edit::Item::is_table)
         );
-        let sdk = cargo
-            .get("dependencies")
-            .and_then(|dependencies| dependencies.get("synra-plugin-sdk"))
-            .and_then(toml_edit::Item::as_str);
-        assert_eq!(sdk, Some(manifest.sdk.min.as_str()));
+        let sdk = &cargo["dependencies"]["synra-plugin-sdk"];
+        assert_eq!(
+            sdk["git"].as_str(),
+            Some("https://github.com/synra-rs/synra-core.git")
+        );
+        assert!(sdk["rev"].as_str().is_some_and(|rev| {
+            rev.len() == 40 && rev.bytes().all(|byte| byte.is_ascii_hexdigit())
+        }));
     }
 }
 
 #[test]
-fn the_manifest_names_an_implementation_matching_the_files_written() {
-    // A manifest claiming a `ui:` entry point with no `ui/` directory is a plugin that installs and then shows a
-    // blank window — which is worse than one that fails to install.
+fn titles_are_encoded_as_json_data() {
+    let title = r#"My "quoted" guest"#;
+    let scaffold = Scaffold::new("@acme/test", "0.1.0", title, TemplateKind::Native).unwrap();
+    let files = scaffold.as_map();
+    let value: serde_json::Value = serde_json::from_str(&files["manifest.json"]).unwrap();
+    assert_eq!(value["title"], title);
+    scaffold.validate_manifest().unwrap();
+}
+
+#[test]
+fn every_guest_builds_one_wasm_artifact_without_web_or_gui_dependencies() {
     for kind in TemplateKind::all() {
-        let scaffold = scaffold(kind);
-        let paths = scaffold.paths();
-
-        if kind == TemplateKind::Hybrid {
-            assert!(
-                paths.iter().any(|path| path == "ui/index.html"),
-                "{kind:?} wrote no interface"
-            );
-        }
-        if matches!(kind, TemplateKind::Headless | TemplateKind::Hybrid) {
-            assert!(
-                paths.iter().any(|path| path == "src/lib.rs"),
-                "{kind:?} wrote no Wasm half"
-            );
+        let project = scaffold(kind);
+        let files = project.as_map();
+        assert!(files.contains_key("src/lib.rs"));
+        let toolchain = files["rust-toolchain.toml"]
+            .parse::<toml_edit::DocumentMut>()
+            .unwrap();
+        assert_eq!(
+            toolchain["toolchain"]["targets"]
+                .as_array()
+                .unwrap()
+                .get(0)
+                .and_then(toml_edit::Value::as_str),
+            Some("wasm32-unknown-unknown")
+        );
+        assert!(files.keys().all(|path| !path.starts_with("ui/")));
+        let manifest = project.validate_manifest().unwrap();
+        assert!(manifest.runtime.ui.is_none());
+        let guest = manifest.runtime.headless.unwrap();
+        assert_eq!(guest.artifact, "plugin.wasm");
+        assert_eq!(guest.stateful, kind == TemplateKind::Native);
+        for text in files.values() {
+            for word in [
+                "npm",
+                "index.html",
+                "ui.zip",
+                "window.synra",
+                "__TAURI__",
+                "gpui",
+            ] {
+                assert!(!text.contains(word), "{kind:?} refers to {word}");
+            }
         }
     }
 }
 
 #[test]
-fn the_two_kinds_declare_the_required_headless_artifact() {
-    // The design document's classification *is* which parts a plugin implements, so a template that differed
-    // elsewhere would be a template that disagreed with its own manifest.
-    let headless = scaffold(TemplateKind::Headless).as_map();
-    let ui = scaffold(TemplateKind::Hybrid).as_map();
-
-    // Both carry the same description shape and the same capability block.
-    let headless_manifest = headless.get("manifest.json").expect("a manifest");
-    let ui_manifest = ui.get("manifest.json").expect("a manifest");
-    assert!(
-        headless_manifest.contains(r#""headless""#),
-        "the headless template ships no Wasm half"
+fn the_native_entry_matches_the_view_file_and_permission_it_uses() {
+    let files = scaffold(TemplateKind::Native).as_map();
+    let manifest: serde_json::Value = serde_json::from_str(&files["manifest.json"]).unwrap();
+    assert_eq!(
+        manifest["runtime"]["view"],
+        serde_json::json!({
+            "entry": "overview", "bindings": ["increment"]
+        })
     );
-    assert!(
-        !headless_manifest.contains(r#""ui""#),
-        "the headless template ships an interface"
+    assert_eq!(
+        manifest["capabilities"],
+        serde_json::json!([{"cap":"device:list","optional":true}])
     );
-    assert!(
-        ui_manifest.contains(r#""ui""#),
-        "the UI template ships no bundle"
-    );
-    assert!(
-        ui_manifest.contains(r#""headless""#),
-        "the hybrid template ships no Wasm half"
-    );
-    // And both declare the same capability block, which is where an author starts from.
-    assert!(headless_manifest.contains(r#""capabilities""#));
-    assert!(ui_manifest.contains(r#""capabilities""#));
+    assert!(files["src/lib.rs"].contains("export!(Plugin, views)"));
+    assert!(files["src/view.rs"].contains("host::device_list()"));
 }
 
 #[test]
-fn the_hybrid_template_declares_both_artifacts() {
-    // The only template with both halves, so the only one whose manifest names all three. A hybrid plugin missing
-    // `execute` is one the kernel cannot ask to do anything.
-    let hybrid = scaffold(TemplateKind::Hybrid);
-    let files = hybrid.as_map();
-    let manifest = files.get("manifest.json").expect("a manifest");
-    // Derived from what the runtime block declares, because a manifest has no separate `implementation` field:
-    // what a plugin implements *is* which halves it ships.
-    assert!(manifest.contains(r#""headless""#), "{manifest}");
-    assert!(manifest.contains(r#""ui""#), "{manifest}");
+fn the_default_project_needs_no_view_or_permissions() {
+    let files = scaffold(TemplateKind::Headless).as_map();
+    let manifest: serde_json::Value = serde_json::from_str(&files["manifest.json"]).unwrap();
+    assert!(manifest["runtime"].get("view").is_none());
+    assert_eq!(manifest["capabilities"], serde_json::json!([]));
+    assert!(!files.contains_key("src/view.rs"));
+    assert!(files["src/lib.rs"].contains("export!(Plugin)"));
 }
 
 // ── The directory ─────────────────────────────────────────────────────────────────────────────
@@ -206,19 +218,13 @@ fn the_files_are_sorted_so_the_output_is_stable() {
 fn the_readme_names_the_command_that_builds_this_kind() {
     // The one thing an author needs next, and the one thing a template that shared a README between kinds would
     // get wrong.
-    let headless = scaffold(TemplateKind::Headless).as_map();
-    let ui = scaffold(TemplateKind::Hybrid).as_map();
-    assert!(
-        headless
-            .get("README.md")
-            .expect("a readme")
-            .contains("Wasm"),
-        "the headless README should say what it builds"
-    );
-    assert!(
-        ui.get("README.md").expect("a readme").contains("`ui/`"),
-        "the UI README should say what it builds"
-    );
+    for kind in TemplateKind::all() {
+        let files = scaffold(kind).as_map();
+        let readme = &files["README.md"];
+        assert!(readme.contains("synra-plugin build"));
+        assert!(readme.contains("synra-plugin verify --dir dist"));
+        assert_eq!(readme.contains("src/view.rs"), kind == TemplateKind::Native);
+    }
 }
 
 #[test]
@@ -245,43 +251,10 @@ fn no_scaffolded_file_contains_a_leaked_escape() {
 }
 
 #[test]
-fn the_interface_does_not_invent_a_host_facade() {
-    // The static scaffold must render without inventing an unsupported injected host global.
-    let ui = scaffold(TemplateKind::Hybrid).as_map();
-    let document = ui.get("ui/index.html").expect("a document");
-    assert!(!document.contains("window.synra"), "{document}");
-    assert!(
-        !document.contains("__TAURI__"),
-        "the scaffold reached past the facade:\n{document}"
-    );
-    assert!(
-        !document.contains("token"),
-        "the scaffold mentions a token:\n{document}"
-    );
-}
-
-#[test]
-fn the_scaffold_declares_no_capability_it_does_not_need() {
-    // A scaffold that asked for `storage` would be teaching an author to ask for more than they use, and the
-    // permission dialog is where that becomes the user's problem.
-    for kind in TemplateKind::all() {
-        let scaffold = scaffold(kind);
-        let files = scaffold.as_map();
-        let manifest = files.get("manifest.json").expect("a manifest");
-        // An empty *array*, because a missing field and an empty list are different statements — "the author
-        // forgot" and "this plugin needs nothing" — and the loader has to tell them apart.
-        assert!(
-            manifest.contains(r#""capabilities": []"#),
-            "{kind:?}:\n{manifest}"
-        );
-    }
-}
-
-#[test]
 fn the_kind_round_trips_through_its_word() {
     for kind in TemplateKind::all() {
         assert!(!kind.as_str().is_empty());
     }
     assert_eq!(TemplateKind::Headless.as_str(), "headless");
-    assert_eq!(TemplateKind::Hybrid.as_str(), "hybrid");
+    assert_eq!(TemplateKind::Native.as_str(), "native");
 }

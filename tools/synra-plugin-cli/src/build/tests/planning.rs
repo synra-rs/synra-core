@@ -1,7 +1,7 @@
-use std::path::PathBuf;
-use crate::template::TemplateKind;
 use super::super::{BuildError, BuildPlan, WASM_TARGET};
 use super::Cleanup;
+use crate::template::TemplateKind;
+use std::path::PathBuf;
 
 #[test]
 fn a_headless_manifest_plans_one_cargo_build() {
@@ -57,7 +57,7 @@ fn a_hybrid_manifest_plans_both_in_order() {
     dir.package_with_build();
 
     let plan = BuildPlan::resolve(dir.path()).expect("resolves");
-    assert_eq!(plan.kind, TemplateKind::Hybrid);
+    assert!(plan.ui_source.is_some());
     assert_eq!(plan.steps.len(), 2);
     assert_eq!(plan.steps[0].program, "cargo");
     assert_eq!(plan.steps[1].program, "npm");

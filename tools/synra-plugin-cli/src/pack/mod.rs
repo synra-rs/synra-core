@@ -1,4 +1,4 @@
-//! Packing a plugin into the archive a registry serves.
+//! Local `.synra` installation packages and registry tarballs.
 //!
 //! # The shape, and why it is npm's
 //!
@@ -46,22 +46,33 @@ pub fn pack_plugin(args: &crate::args::PackArgs) -> Result<Outcome, String> {
     let report = crate::verify::verify(&crate::verify::Target::read(dir));
     if !report.is_ok() {
         let mut lines = vec![format!("{} cannot be packed:", dir.display())];
-        for finding in report.findings.iter().filter(|finding| finding.verdict.is_failure()) {
+        for finding in report
+            .findings
+            .iter()
+            .filter(|finding| finding.verdict.is_failure())
+        {
             lines.push(format!("  {}: {}", finding.name, finding.detail));
         }
-        return Ok(Outcome::Reported { lines, code: 1, failure: true });
+        return Ok(Outcome::Reported {
+            lines,
+            code: 1,
+            failure: true,
+        });
     }
 
     let manifest_text = std::fs::read_to_string(dir.join("manifest.json"))
         .map_err(|error| format!("{}/manifest.json: {error}", dir.display()))?;
-    let manifest = Manifest::from_json(&manifest_text)
-        .map_err(|error| format!("manifest.json: {error}"))?;
+    let manifest =
+        Manifest::from_json(&manifest_text).map_err(|error| format!("manifest.json: {error}"))?;
 
     let artifacts = artifact_names(&manifest);
     for name in &artifacts {
         let path = dir.join(name);
         if !path.is_file() {
-            return Err(format!("{name} is named by the manifest but is not in {}", dir.display()));
+            return Err(format!(
+                "{name} is named by the manifest but is not in {}",
+                dir.display()
+            ));
         }
     }
 
@@ -75,7 +86,9 @@ pub fn pack_plugin(args: &crate::args::PackArgs) -> Result<Outcome, String> {
             .map_err(|error| format!("{}/signature.json: {error}", dir.display()))?;
         let trust = synra_plugin_api::publisher::PublisherTrustStore::new();
         match crate::sign::verify(&document, dir, &trust) {
-            Ok(verified) => signed_by = Some((verified.publisher_id, verified.fingerprint.to_string())),
+            Ok(verified) => {
+                signed_by = Some((verified.publisher_id, verified.fingerprint.to_string()))
+            }
             Err(error) => {
                 return Ok(Outcome::Reported {
                     lines: vec![
@@ -91,19 +104,36 @@ pub fn pack_plugin(args: &crate::args::PackArgs) -> Result<Outcome, String> {
     let signature = signature_path.is_file().then_some(signature_path);
 
     let target = args.out.clone().unwrap_or_else(|| {
-        let file = format!("{}-{}.tgz", manifest.id.to_string().replace(['/', '\\'], "-"), manifest.version);
+        let file = format!(
+            "{}-{}.tgz",
+            manifest.id.to_string().replace(['/', '\\'], "-"),
+            manifest.version
+        );
         let dist = dir.join("dist");
         // With a relative index the tarball sits in the index's own directory: `dist/@acme/hello.json` names
         // `@acme-hello-1.2.3.tgz` relatively, and a relative name that resolves to the same directory is the point.
         match &args.index {
             Some(base) if base.is_empty() => {
                 let id = manifest.id.to_string();
-                let folder = id.rsplit_once('/').map_or_else(|| dist.clone(), |(scope, _)| dist.join(scope));
+                let folder = id
+                    .rsplit_once('/')
+                    .map_or_else(|| dist.clone(), |(scope, _)| dist.join(scope));
                 folder.join(file)
             }
             _ => dist.join(file),
         }
     });
+
+    if archive::local(&target) {
+        if args.index.is_some() || args.registry.is_some() {
+            return Err("registry publishing needs a .tgz archive".into());
+        }
+        if manifest.runtime.ui.is_some() {
+            return Err(
+                "local .synra packages require a native component without web assets".into(),
+            );
+        }
+    }
 
     // ★ A registry is checked for shape, not contacted. Publishing is an account and a policy; what this tool can know is
     // whether the address it would send an author to is one the installing side could ever read (16 §4.2).
@@ -169,8 +199,7 @@ pub fn pack_plugin(args: &crate::args::PackArgs) -> Result<Outcome, String> {
                 // The default layout puts every tarball under `dist/<id>/` and the index at `dist/<id>.json`; a relative
                 // name then resolves inside that directory, which is what a bucket serves.
                 dir.join("dist").join(format!("{}.json", manifest.id))
-            }
-            else {
+            } else {
                 target
                     .parent()
                     .unwrap_or_else(|| Path::new("."))
@@ -183,11 +212,12 @@ pub fn pack_plugin(args: &crate::args::PackArgs) -> Result<Outcome, String> {
                 Err(error) if error.kind() == std::io::ErrorKind::NotFound => None,
                 Err(error) => return Err(format!("{}: {error}", path.display())),
             };
-            let publisher = signed_by.as_ref().map(|(id, fingerprint)| (id.as_str(), fingerprint.as_str()));
+            let publisher = signed_by
+                .as_ref()
+                .map(|(id, fingerprint)| (id.as_str(), fingerprint.as_str()));
             let tarball = if base.is_empty() {
                 file
-            }
-            else {
+            } else {
                 format!("{base}/{file}")
             };
             let text = merge_index(

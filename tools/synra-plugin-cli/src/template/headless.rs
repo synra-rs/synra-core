@@ -1,4 +1,4 @@
-//! A minimal headless plugin. All host capabilities must be declared and granted before use.
+//! Plugin lifecycle and background entry points. All host capabilities must be declared and granted before use.
 
 #![forbid(unsafe_code)]
 
@@ -49,5 +49,3 @@ fn refused() -> Outcome {
         details: None,
     })
 }
-
-synra_plugin_sdk::export!(Plugin);

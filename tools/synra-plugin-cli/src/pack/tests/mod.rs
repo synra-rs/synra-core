@@ -1,11 +1,14 @@
 mod archive;
 mod index;
+mod local;
 mod registry;
 mod signatures;
 
 fn manifest(version: &str, capabilities: &[&str]) -> String {
-    let declared: Vec<serde_json::Value> =
-        capabilities.iter().map(|cap| serde_json::json!({ "cap": cap })).collect();
+    let declared: Vec<serde_json::Value> = capabilities
+        .iter()
+        .map(|cap| serde_json::json!({ "cap": cap }))
+        .collect();
     serde_json::json!({
         "id": "@acme/hello",
         "version": version,

@@ -26,7 +26,12 @@ fn every_documented_command_exists() {
         vec!["synra-plugin", "build"],
         vec!["synra-plugin", "verify"],
         vec!["synra-plugin", "sign", "--generate-key"],
-        vec!["synra-plugin", "publish", "--index", "dist/@acme/hello.json"],
+        vec![
+            "synra-plugin",
+            "publish",
+            "--index",
+            "dist/@acme/hello.json",
+        ],
     ] {
         assert!(parse(&args).is_ok(), "{args:?} should parse");
     }
@@ -62,7 +67,7 @@ fn new_defaults_to_the_headless_template_and_the_current_directory() {
 fn new_accepts_every_template_by_name() {
     for (word, kind) in [
         ("headless", TemplateKind::Headless),
-        ("hybrid", TemplateKind::Hybrid),
+        ("native", TemplateKind::Native),
     ] {
         let Command::New(args) =
             parsed(&["synra-plugin", "new", "@scope/plugin", "--template", word]).command
@@ -76,13 +81,13 @@ fn new_accepts_every_template_by_name() {
 #[test]
 fn new_rejects_the_unsupported_ui_only_template() {
     assert!(
-        Cli::try_parse_from(["synra-plugin", "new", "@scope/plugin", "--template", "ui"])
-            .is_err()
+        Cli::try_parse_from(["synra-plugin", "new", "@scope/plugin", "--template", "ui"]).is_err()
     );
 }
 
 #[test]
 fn an_unknown_template_is_refused() {
+    assert!(parse(&["synra-plugin", "new", "@scope/p", "--template", "hybrid"]).is_err());
     // A typo that fell back to a default would scaffold the wrong shape, and the author would find out at `verify`
     // — or at install.
     assert!(parse(&["synra-plugin", "new", "@scope/p", "--template", "server"]).is_err());
@@ -97,8 +102,14 @@ fn the_title_defaults_to_the_name_part_of_the_id() {
     };
     assert_eq!(args.title(), "my-plugin");
 
-    let Command::New(args) =
-        parsed(&["synra-plugin", "new", "@scope/my-plugin", "--title", "My Plugin"]).command
+    let Command::New(args) = parsed(&[
+        "synra-plugin",
+        "new",
+        "@scope/my-plugin",
+        "--title",
+        "My Plugin",
+    ])
+    .command
     else {
         panic!("expected new");
     };
@@ -116,8 +127,15 @@ fn a_title_is_derived_even_from_an_id_with_no_scope() {
 
 #[test]
 fn new_can_be_pointed_at_a_directory_and_a_dry_run() {
-    let Command::New(args) =
-        parsed(&["synra-plugin", "new", "@scope/p", "--dir", "/tmp/p", "--dry-run"]).command
+    let Command::New(args) = parsed(&[
+        "synra-plugin",
+        "new",
+        "@scope/p",
+        "--dir",
+        "/tmp/p",
+        "--dry-run",
+    ])
+    .command
     else {
         panic!("expected new");
     };

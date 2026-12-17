@@ -35,7 +35,7 @@ pub enum BuildError {
 pub struct BuildPlan {
     /// The plugin's root.
     pub root: PathBuf,
-    /// The kind, derived from the manifest's runtime block.
+    /// Shape of the Wasm guest. Separate web assets are tracked by `ui_source`.
     pub kind: TemplateKind,
     /// The commands, in order.
     pub steps: Vec<Step>,
@@ -87,8 +87,8 @@ impl BuildPlan {
             })?;
         let headless = manifest.runtime.headless.as_ref();
         let ui = manifest.runtime.ui.as_ref();
-        let kind = if ui.is_some() {
-            TemplateKind::Hybrid
+        let kind = if manifest.runtime.view.is_some() {
+            TemplateKind::Native
         } else {
             TemplateKind::Headless
         };
@@ -154,7 +154,11 @@ impl BuildPlan {
     pub fn lines(&self) -> Vec<String> {
         let mut lines = vec![format!(
             "{} plugin in {}",
-            self.kind.as_str(),
+            if self.ui_source.is_some() {
+                "hybrid"
+            } else {
+                self.kind.as_str()
+            },
             self.root.display()
         )];
         for (index, step) in self.steps.iter().enumerate() {

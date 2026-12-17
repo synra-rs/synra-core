@@ -8,7 +8,7 @@ fn a_real_hybrid_package_installs_and_failed_ui_rebuild_preserves_the_previous_g
         "@acme/hybrid",
         "0.1.0",
         "Hybrid",
-        synra_plugin_cli::template::TemplateKind::Hybrid,
+        synra_plugin_cli::template::TemplateKind::Headless,
     )
     .unwrap();
     for file in scaffold.files {
@@ -16,6 +16,20 @@ fn a_real_hybrid_package_installs_and_failed_ui_rebuild_preserves_the_previous_g
         std::fs::create_dir_all(path.parent().unwrap()).unwrap();
         std::fs::write(path, file.contents).unwrap();
     }
+    // Existing web projects still exercise atomic replacement during migration.
+    let manifest = root.join("manifest.json");
+    let mut json: serde_json::Value =
+        serde_json::from_slice(&std::fs::read(&manifest).unwrap()).unwrap();
+    json.get_mut("runtime")
+        .and_then(serde_json::Value::as_object_mut)
+        .unwrap()
+        .insert(
+            "ui".into(),
+            serde_json::json!({"artifact":"ui.zip","entry":"index.html"}),
+        );
+    std::fs::write(&manifest, json.to_string()).unwrap();
+    std::fs::create_dir(root.join("ui")).unwrap();
+    std::fs::write(root.join("ui/index.html"), "<p>Existing project</p>").unwrap();
     let sdk = isolated_sdk::copy(root);
     let cargo = root.join("Cargo.toml");
     let source = std::fs::read_to_string(&cargo).unwrap();

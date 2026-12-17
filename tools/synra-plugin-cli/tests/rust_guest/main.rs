@@ -14,9 +14,10 @@ use synra_plugin_host::engine::WasmtimeBackend;
 use synra_plugin_host::{Backend, BackendKind, CallBudget, CallOutcome, InstancePolicy, Work};
 use synra_protocol::PluginId;
 
-mod isolated_sdk;
 mod headless;
 mod hybrid;
+mod isolated_sdk;
+mod native;
 
 fn set() -> PluginSet {
     PluginSet::new(
@@ -147,11 +148,14 @@ fn verify_actual_guest(bytes: &[u8]) {
 
 fn build_guest(dir: &Path) -> (ExitStatus, String) {
     let cache = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../target/sdk-authoring");
-    let toolchain = include_str!(concat!(env!("CARGO_MANIFEST_DIR"), "/../../rust-toolchain.toml"))
-        .lines()
-        .find_map(|line| line.trim().strip_prefix("channel = "))
-        .unwrap()
-        .trim_matches('"');
+    let toolchain = include_str!(concat!(
+        env!("CARGO_MANIFEST_DIR"),
+        "/../../rust-toolchain.toml"
+    ))
+    .lines()
+    .find_map(|line| line.trim().strip_prefix("channel = "))
+    .unwrap()
+    .trim_matches('"');
     run(Command::new(env!("CARGO_BIN_EXE_synra-plugin"))
         .args(["build", "--dir"])
         .arg(dir)
@@ -162,9 +166,13 @@ fn build_guest(dir: &Path) -> (ExitStatus, String) {
 
 fn patch_sdk(cargo: &Path, source: &str, sdk: &Path) {
     let path = serde_json::to_string(&sdk.to_string_lossy().replace('\\', "/")).unwrap();
-    std::fs::write(
-        cargo,
-        format!("{source}\n[patch.crates-io]\nsynra-plugin-sdk = {{ path = {path} }}\n"),
-    )
-    .unwrap();
+    let dependency = source
+        .lines()
+        .find(|line| line.starts_with("synra-plugin-sdk = "))
+        .expect("the scaffold pins its SDK");
+    let local = format!("synra-plugin-sdk = {{ path = {path} }}");
+    // The copy owns its own workspace. Do not resolve the SDK's test-only
+    // code generator as a member of the generated project's workspace.
+    let source = source.replace("[workspace]", "[workspace]\nexclude = [\"isolated/sdk\"]");
+    std::fs::write(cargo, source.replace(dependency, &local)).unwrap();
 }

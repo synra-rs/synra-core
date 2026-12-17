@@ -29,6 +29,18 @@ impl PluginSet {
         manifest_digest: String,
         partially_denied: bool,
     ) -> Result<(), PluginSetError> {
+        self.load_component(spec, manifest_digest, partially_denied, None)
+    }
+
+    /// Only the installation loader can supply an import set that also includes
+    /// explicitly optional declarations. Execution always uses the actual grants.
+    pub(crate) fn load_component(
+        &mut self,
+        spec: PluginSpec,
+        manifest_digest: String,
+        partially_denied: bool,
+        imports: Option<&synra_capability::CapabilitySet>,
+    ) -> Result<(), PluginSetError> {
         // Scripted backends execute a table of answers, never untrusted component bytes.
         // Every executing backend must admit the complete world before native compilation.
         if self.backend.kind() != synra_plugin_host::BackendKind::Scripted {
@@ -40,9 +52,10 @@ impl PluginSet {
         }
         let compiled = self.backend.compile(&spec.wasm, spec.id.as_str())?;
 
-        // Actual engine imports must also be covered by this load's effective grants.
-        let undeclared =
-            synra_plugin_host::host_surface::undeclared_imports(compiled.imports(), &spec.grants);
+        let undeclared = synra_plugin_host::host_surface::undeclared_imports(
+            compiled.imports(),
+            imports.unwrap_or(&spec.grants),
+        );
         if let Some(import) = undeclared.first() {
             return Err(PluginSetError::UndeclaredImport {
                 id: spec.id,

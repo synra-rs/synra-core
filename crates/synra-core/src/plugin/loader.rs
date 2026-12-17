@@ -149,13 +149,30 @@ pub(super) fn start(
 
     let grants = granted_of(decisions)?;
     let partially_denied = decisions.iter().any(|decision| !decision.granted);
+    // Importing an optional API lets the guest branch on env-can. This set never
+    // enters the instance authority, even for an uncooperative guest.
+    let mut imports = None;
+    if partially_denied {
+        for capability in manifest.capabilities.iter().filter(|cap| cap.optional) {
+            if !decisions
+                .iter()
+                .any(|row| !row.granted && row.capability == capability.cap)
+            {
+                continue;
+            }
+            imports
+                .get_or_insert_with(|| grants.clone())
+                .insert_str(&capability.cap)
+                .map_err(|error| error.to_string())?;
+        }
+    }
     let policy = if headless.stateful {
         InstancePolicy::Stateful
     } else {
         InstancePolicy::Stateless
     };
     let quota = synra_plugin_host::quota::Quota::default();
-    set.load_with_lifecycle(
+    set.load_component(
         PluginSpec {
             id: id.clone(),
             version: manifest.version.clone(),
@@ -167,6 +184,7 @@ pub(super) fn start(
         },
         digest,
         partially_denied,
+        imports.as_ref(),
     )
     .map_err(|error| error.to_string())?;
 

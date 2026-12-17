@@ -11,6 +11,9 @@ use synra_protocol::PluginId;
 pub struct CapabilityDeclaration {
     /// The capability string.
     pub cap: String,
+    /// The component can start without this grant and handles refusal at call time.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub optional: bool,
     /// Why the plugin wants it, if the author chose to say.
     #[serde(skip_serializing_if = "Option::is_none", default)]
     pub reason: Option<String>,

@@ -3,7 +3,7 @@ use std::collections::BTreeMap;
 use synra_plugin_api::manifest::{Manifest, ManifestContext};
 
 use super::TemplateKind;
-use super::files::{HEADLESS_SOURCE, gitignore, hybrid_source, manifest_json, readme, ui_document};
+use super::files::{gitignore, library, manifest_json, readme};
 
 /// Why a scaffold could not be produced.
 #[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
@@ -127,6 +127,14 @@ impl Scaffold {
                 contents: gitignore(),
                 authored: false,
             },
+            ScaffoldFile {
+                path: "rust-toolchain.toml".to_owned(),
+                contents: format!(
+                    "{}\ntargets = [\"wasm32-unknown-unknown\"]\n",
+                    include_str!("../../../../rust-toolchain.toml").trim_end()
+                ),
+                authored: false,
+            },
         ];
 
         // A crate manifest, so `build` has something to compile. Written as text rather than left out, because a
@@ -135,8 +143,9 @@ impl Scaffold {
         let crate_manifest = format!(
             r#"[package]
 name = "{name}"
-version = "0.1.0"
+version = "{version}"
 edition = "2024"
+rust-version = "1.88"
 
 # Allow the project to build inside another Cargo workspace.
 [workspace]
@@ -147,7 +156,7 @@ crate-type = ["cdylib"]
 
 [dependencies]
 # The SDK supplies the component ABI; all effects go through its capability-gated host imports.
-synra-plugin-sdk = "{sdk_version}"
+synra-plugin-sdk = {{ git = "https://github.com/synra-rs/synra-core.git", rev = "e59858961d221b0bb60b8217f1abdf8bc4d5b48a" }}
 
 # Release builds are what get published, and a plugin is loaded once and called many times.
 [profile.release]
@@ -158,39 +167,24 @@ panic = "abort"
 strip = true
 "#,
             name = slug,
-            sdk_version = synra_plugin_host::SDK_VERSION,
         );
 
-        match kind {
-            TemplateKind::Headless => {
-                files.push(ScaffoldFile {
-                    path: "Cargo.toml".to_owned(),
-                    contents: crate_manifest,
-                    authored: false,
-                });
-                files.push(ScaffoldFile {
-                    path: "src/lib.rs".to_owned(),
-                    contents: HEADLESS_SOURCE.to_owned(),
-                    authored: true,
-                });
-            }
-            TemplateKind::Hybrid => {
-                files.push(ScaffoldFile {
-                    path: "Cargo.toml".to_owned(),
-                    contents: crate_manifest,
-                    authored: false,
-                });
-                files.push(ScaffoldFile {
-                    path: "src/lib.rs".to_owned(),
-                    contents: hybrid_source(),
-                    authored: true,
-                });
-                files.push(ScaffoldFile {
-                    path: "ui/index.html".to_owned(),
-                    contents: ui_document(title),
-                    authored: true,
-                });
-            }
+        files.push(ScaffoldFile {
+            path: "Cargo.toml".to_owned(),
+            contents: crate_manifest,
+            authored: false,
+        });
+        files.push(ScaffoldFile {
+            path: "src/lib.rs".to_owned(),
+            contents: library(kind),
+            authored: true,
+        });
+        if kind == TemplateKind::Native {
+            files.push(ScaffoldFile {
+                path: "src/view.rs".to_owned(),
+                contents: include_str!("view.rs").to_owned(),
+                authored: true,
+            });
         }
 
         files.sort_by(|first, second| first.path.cmp(&second.path));

@@ -27,7 +27,69 @@ pub fn export_authorized(
         return Err("the installed version changed".into());
     }
     let signature = checked_signature(&package)?;
-    let file = File::create_new(archive).map_err(|e| e.to_string())?;
+    let mut file = File::create_new(archive).map_err(|e| e.to_string())?;
+    write_bundle(
+        &mut file,
+        package.text.as_bytes(),
+        &package.version.artifact,
+        &package.bytes,
+        signature.as_deref(),
+    )
+}
+
+/// Write a local `.synra` from a verified build directory into a new empty file.
+/// The CLI verifies the build first. The recipient reviews the archive independently.
+///
+/// # Errors
+/// Fails on unsafe paths, web assets, missing or oversized inputs, or archive errors.
+pub fn package_native(
+    directory: &Path,
+    file: &mut File,
+    artifact: &str,
+    signed: bool,
+) -> Result<(), String> {
+    let text = read(&directory.join("manifest.json"), 256 * 1024)?;
+    let manifest = synra_plugin_api::Manifest::from_json(
+        std::str::from_utf8(&text).map_err(|e| e.to_string())?,
+    )
+    .map_err(|e| e.to_string())?;
+    let component = manifest.runtime.headless.ok_or("missing Wasm component")?;
+    if manifest.runtime.ui.is_some()
+        || component.artifact != artifact
+        || !crate::install::is_artifact_path(artifact)
+    {
+        return Err("expected a native Wasm package".into());
+    }
+    let path = directory.join(&component.artifact);
+    let mut parent = path.parent();
+    while let Some(dir) = parent.filter(|dir| *dir != directory) {
+        if !dir.symlink_metadata().map_err(|e| e.to_string())?.is_dir() {
+            return Err("expected an ordinary artifact directory".into());
+        }
+        parent = dir.parent();
+    }
+    let bytes = read(&path, crate::install::MAX_ARTIFACT_BYTES)?;
+    let signature = directory.join("signature.json");
+    if signature.try_exists().map_err(|e| e.to_string())? != signed {
+        return Err("signature presence changed after verification".into());
+    }
+    let signature = signed.then(|| read(&signature, 256 * 1024)).transpose()?;
+    write_bundle(
+        file,
+        &text,
+        &component.artifact,
+        &bytes,
+        signature.as_deref(),
+    )
+}
+
+fn write_bundle(
+    file: &mut File,
+    manifest: &[u8],
+    artifact: &str,
+    component: &[u8],
+    signature: Option<&[u8]>,
+) -> Result<(), String> {
     let mut zip = zip::ZipWriter::new(file);
     let options = zip::write::SimpleFileOptions::default()
         .compression_method(zip::CompressionMethod::Deflated)
@@ -36,10 +98,10 @@ pub fn export_authorized(
         zip.start_file(name, options).map_err(|e| e.to_string())?;
         zip.write_all(bytes).map_err(|e| e.to_string())
     };
-    write("manifest.json", package.text.as_bytes())?;
-    write(&package.version.artifact, &package.bytes)?;
+    write("manifest.json", manifest)?;
+    write(artifact, component)?;
     if let Some(signature) = signature {
-        write("signature.json", &signature)?;
+        write("signature.json", signature)?;
     }
     let file = zip.finish().map_err(|e| e.to_string())?;
     if file.metadata().map_err(|e| e.to_string())?.len() > crate::install::MAX_PACKAGE_BYTES {

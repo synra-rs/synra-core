@@ -83,7 +83,7 @@ fn a_headless_scaffold_builds_a_component_and_a_failed_rebuild_preserves_it() {
 }
 
 // The CLI can agree with its own verifier while producing signatures the host rejects.
-fn check_signed_install(dist: &Path) {
+pub(super) fn check_signed_install(dist: &Path) {
     let temp = tempfile::tempdir().unwrap();
     let root = temp.path();
     let key = root.join("fixture.key");
@@ -95,7 +95,12 @@ fn check_signed_install(dist: &Path) {
         .arg(&key));
     assert!(status.success(), "{log}");
     let archive = root.join("guest.synra");
-    synra_core::install::package_directory(dist, &archive).unwrap();
+    let (status, log) = run(Command::new(env!("CARGO_BIN_EXE_synra-plugin"))
+        .args(["pack", "--dir"])
+        .arg(dist)
+        .arg("--out")
+        .arg(&archive));
+    assert!(status.success(), "{log}");
     let mut db = synra_store::SynraDb::open_in_memory().unwrap();
     db.migrate().unwrap();
     let backend = Backend::new(Arc::new(

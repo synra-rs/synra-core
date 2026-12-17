@@ -1,12 +1,10 @@
-/// The two supported shapes: a Wasm plugin, with an optional interface.
-///
-/// Every plugin ships a Rust headless component. Hybrid plugins also ship a WebView bundle.
+/// Both templates export one component. Only native projects implement a page.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, clap::ValueEnum)]
 pub enum TemplateKind {
     /// Wasm only. No interface.
     Headless,
-    /// Both halves, sharing one manifest.
-    Hybrid,
+    /// Stateful Wasm with controls rendered by the host.
+    Native,
 }
 
 impl TemplateKind {
@@ -15,14 +13,14 @@ impl TemplateKind {
     pub const fn as_str(self) -> &'static str {
         match self {
             Self::Headless => "headless",
-            Self::Hybrid => "hybrid",
+            Self::Native => "native",
         }
     }
 
     /// Every kind, for a table-driven test.
     #[must_use]
     pub const fn all() -> [Self; 2] {
-        [Self::Headless, Self::Hybrid]
+        [Self::Headless, Self::Native]
     }
 
     /// Runtime artifacts declared by this supported template.
@@ -36,15 +34,15 @@ impl TemplateKind {
     }
   }"#
             }
-            Self::Hybrid => {
+            Self::Native => {
                 r#""runtime": {
     "headless": {
       "artifact": "plugin.wasm",
-      "stateful": false
+      "stateful": true
     },
-    "ui": {
-      "artifact": "ui.zip",
-      "entry": "index.html"
+    "view": {
+      "entry": "overview",
+      "bindings": ["increment"]
     }
   }"#
             }

@@ -95,7 +95,10 @@ impl Outcome {
             Self::Reported { code, .. } => *code,
             // A scaffold, a build and a signature that were decided are ones the caller will carry out; a failure to
             // decide them never reaches here.
-            Self::Scaffold { .. } | Self::Build { .. } | Self::Signature { .. } | Self::Archive { .. } => 0,
+            Self::Scaffold { .. }
+            | Self::Build { .. }
+            | Self::Signature { .. }
+            | Self::Archive { .. } => 0,
         }
     }
 
@@ -104,7 +107,10 @@ impl Outcome {
     pub const fn is_failure(&self) -> bool {
         match self {
             Self::Reported { failure, .. } => *failure,
-            Self::Scaffold { .. } | Self::Build { .. } | Self::Signature { .. } | Self::Archive { .. } => false,
+            Self::Scaffold { .. }
+            | Self::Build { .. }
+            | Self::Signature { .. }
+            | Self::Archive { .. } => false,
         }
     }
 }
@@ -139,8 +145,7 @@ pub fn new_plugin(args: &NewArgs) -> Result<Outcome, String> {
 
     let files = if args.dry_run {
         Vec::new()
-    }
-    else {
+    } else {
         scaffold
             .files
             .iter()
@@ -150,10 +155,9 @@ pub fn new_plugin(args: &NewArgs) -> Result<Outcome, String> {
 
     if args.dry_run {
         lines.push("dry run: nothing was written".to_owned());
-    }
-    else {
+    } else {
         lines.push(format!(
-            "\nwrote {}\nnext: edit manifest.json, then run `synra-plugin verify`",
+            "\nwrote {}\nnext: edit manifest.json, run `synra-plugin build`, then `synra-plugin verify --dir dist`",
             root.display()
         ));
     }
@@ -174,14 +178,16 @@ pub fn build_plugin(args: &crate::args::BuildArgs) -> Result<Outcome, String> {
     lines.push(String::new());
     if args.dry_run {
         lines.push("dry run: nothing was run".to_owned());
-    }
-    else {
+    } else {
         // The commands are run by `main`, because running one is I/O and this function decides. What comes back is
         // what the *plan* says should have been produced, which `main` checks after the commands finish.
         lines.push(format!("{} command(s) to run", plan.steps.len()));
     }
 
-    Ok(Outcome::Build { plan: Box::new(plan), lines })
+    Ok(Outcome::Build {
+        plan: Box::new(plan),
+        lines,
+    })
 }
 
 mod sign;
@@ -220,7 +226,11 @@ pub fn verify_plugin(args: &VerifyArgs) -> Outcome {
         lines.retain(|line| !line.starts_with("      "));
     }
 
-    Outcome::Reported { lines, code: report.exit_code(), failure: !report.is_ok() }
+    Outcome::Reported {
+        lines,
+        code: report.exit_code(),
+        failure: !report.is_ok(),
+    }
 }
 
 #[cfg(test)]

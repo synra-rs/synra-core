@@ -41,7 +41,7 @@ pub enum Command {
     Verify(VerifyArgs),
     /// Sign a plugin with a publisher's key.
     Sign(SignArgs),
-    /// Pack a plugin into an npm-compatible `.tgz` for a registry.
+    /// Pack a local `.synra` or a registry `.tgz` archive.
     Pack(PackArgs),
     /// Check the files a static bucket would serve, without uploading them.
     Publish(PublishArgs),
@@ -91,7 +91,7 @@ pub struct PackArgs {
     #[arg(long, value_name = "DIR", default_value = ".")]
     pub dir: PathBuf,
 
-    /// Where the archive goes. Defaults to `<dir>/dist/<id>-<version>.tgz`.
+    /// Use `--out plugin.synra` for local installation. Defaults to `<dir>/dist/<id>-<version>.tgz`.
     #[arg(long, value_name = "FILE")]
     pub out: Option<PathBuf>,
 

@@ -1,4 +1,4 @@
-//! Deterministic tarball writing for the package described by the CLI.
+//! Write a native installation package or a registry tarball.
 
 use std::path::Path;
 
@@ -18,7 +18,27 @@ pub fn write_archive(
     {
         return Err(format!("{}: {error}", parent.display()));
     }
-    let file = std::fs::File::create(target).map_err(|error| format!("{}: {error}", target.display()))?;
+    if local(target) {
+        let [artifact] = artifacts else {
+            return Err("local packages require one Wasm component".into());
+        };
+        let directory = manifest.parent().unwrap_or_else(|| Path::new("."));
+        let parent = target
+            .parent()
+            .filter(|p| !p.as_os_str().is_empty())
+            .unwrap_or_else(|| Path::new("."));
+        let mut output = tempfile::NamedTempFile::new_in(parent).map_err(|e| e.to_string())?;
+        synra_core::plugin::package_native(
+            directory,
+            output.as_file_mut(),
+            artifact,
+            signature.is_some(),
+        )?;
+        output.persist(target).map_err(|e| e.to_string())?;
+        return Ok(());
+    }
+    let file =
+        std::fs::File::create(target).map_err(|error| format!("{}: {error}", target.display()))?;
     let encoder = flate2::write::GzEncoder::new(file, flate2::Compression::default());
     let mut builder = tar::Builder::new(encoder);
 
@@ -39,9 +59,20 @@ pub fn write_archive(
     Ok(())
 }
 
+pub(super) fn local(target: &Path) -> bool {
+    target
+        .extension()
+        .is_some_and(|ext| ext.eq_ignore_ascii_case("synra"))
+}
+
 /// Appends one file under `package/`, with fixed metadata so two packs of unchanged files match byte for byte.
-fn append(builder: &mut tar::Builder<flate2::write::GzEncoder<std::fs::File>>, source: &Path, name: &str) -> Result<(), String> {
-    let mut file = std::fs::File::open(source).map_err(|error| format!("{}: {error}", source.display()))?;
+fn append(
+    builder: &mut tar::Builder<flate2::write::GzEncoder<std::fs::File>>,
+    source: &Path,
+    name: &str,
+) -> Result<(), String> {
+    let mut file =
+        std::fs::File::open(source).map_err(|error| format!("{}: {error}", source.display()))?;
     let size = file
         .metadata()
         .map_err(|error| format!("{}: {error}", source.display()))?

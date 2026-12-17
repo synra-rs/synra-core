@@ -14,7 +14,7 @@ mod verified;
 
 pub use devices::device_targets;
 pub use discovery::{Discovered, record_discovered_plugins};
-pub use export::export_authorized;
+pub use export::{export_authorized, package_native};
 pub use lifecycle::{activation_config, commit_consent, deactivate, migrate, reactivate_loaded};
 pub use loader::{
     load_installed, load_installed_with_config, load_plugin, load_plugin_with_config,
