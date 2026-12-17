@@ -1,5 +1,7 @@
-use std::io::{Read as _, Seek as _, SeekFrom};
-use std::path::{Path, PathBuf};
+mod source;
+
+use source::Source;
+use std::path::Path;
 
 use synra_protocol::ids::TransferId;
 use synra_protocol::session::{ProgressBitmap, TransferKind, TransferMeta, TransferRequest};
@@ -12,7 +14,7 @@ use super::plan::{Block, plan_blocks};
 /// What a sender is doing with a file.
 pub struct TransferSender {
     transfer_id: TransferId,
-    path: PathBuf,
+    source: Source,
     byte_length: u64,
     chunk_size: u32,
     digest: ObjectDigest,
@@ -60,30 +62,39 @@ impl TransferSender {
     ///
     /// [`TransferError::Read`] when the file cannot be read, and [`TransferError::ChunkSize`] for an unusable size.
     pub fn open(path: &Path, chunk_size: u32) -> Result<Self, TransferError> {
-        let mut file = std::fs::File::open(path).map_err(|error| TransferError::Read {
-            path: path.to_path_buf(),
-            why: error.to_string(),
-        })?;
-        let byte_length = file
-            .metadata()
-            .map_err(|error| TransferError::Read {
-                path: path.to_path_buf(),
-                why: error.to_string(),
-            })?
-            .len();
-        let digest = ObjectDigest::of_reader(path, &mut file)?;
+        let source = Source::open(path)?;
+        Self::prepare(source, chunk_size, None)
+    }
+
+    /// Prepare the actual file selected by a user, without reopening a path or copying the file.
+    /// The name is display metadata only. Scan at most the approved length and check cancellation
+    /// between blocks. Pin the digest of each block before opening a socket.
+    ///
+    /// # Errors
+    /// Rejects non-files, a changed size, oversized plans, interrupted scans and I/O errors.
+    pub fn from_selection(
+        file: std::fs::File,
+        name: &str,
+        expected_size: u64,
+        cancelled: impl Fn() -> bool,
+    ) -> Result<Self, TransferError> {
+        let source = Source::selected(file, name, expected_size)?;
+        Self::prepare(source, super::DEFAULT_CHUNK_SIZE, Some(&cancelled))
+    }
+
+    fn prepare(
+        mut source: Source,
+        chunk_size: u32,
+        cancelled: Option<&dyn Fn() -> bool>,
+    ) -> Result<Self, TransferError> {
+        let byte_length = source.len;
         let blocks = plan_blocks(byte_length, chunk_size)?;
-
-        // `u32` rather than `usize`: the bitmap counts blocks, and a block count is what the protocol's field is.
+        let digest = source.digest(&blocks, cancelled)?;
         let total = u32::try_from(blocks.len()).unwrap_or(u32::MAX);
-        let file_name = path.file_name().map_or_else(
-            || "file".to_owned(),
-            |name| name.to_string_lossy().into_owned(),
-        );
-
+        let file_name = source.name();
         Ok(Self {
             transfer_id: TransferId::new(),
-            path: path.to_path_buf(),
+            source,
             byte_length,
             chunk_size,
             digest,
@@ -132,6 +143,7 @@ impl TransferSender {
     #[must_use]
     pub fn request(&self) -> TransferRequest {
         TransferRequest {
+            wait_for_approval: false,
             transfer_id: self.transfer_id,
             kind: self.kind,
             byte_length: self.byte_length,
@@ -176,22 +188,7 @@ impl TransferSender {
                 total: u32::try_from(self.blocks.len()).unwrap_or(u32::MAX),
             })?;
 
-        let mut file = std::fs::File::open(&self.path).map_err(|error| TransferError::Read {
-            path: self.path.clone(),
-            why: error.to_string(),
-        })?;
-        file.seek(SeekFrom::Start(block.offset))
-            .map_err(|error| TransferError::Read {
-                path: self.path.clone(),
-                why: error.to_string(),
-            })?;
-        let mut buffer = vec![0u8; block.len as usize];
-        file.read_exact(&mut buffer)
-            .map_err(|error| TransferError::Read {
-                path: self.path.clone(),
-                why: error.to_string(),
-            })?;
-        Ok(buffer)
+        self.source.read(block)
     }
 
     /// Records that a block is on the wire.

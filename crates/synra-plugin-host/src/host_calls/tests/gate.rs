@@ -1,8 +1,8 @@
+use super::super::CallError;
+use super::{all_capabilities, budget, granted, session};
+use crate::test_host::Stub;
 use synra_capability::CapabilitySet;
 use synra_observe::audit::AuditOutcome;
-use super::super::CallError;
-use crate::test_host::Stub;
-use super::{all_capabilities, budget, granted, session};
 
 #[test]
 fn a_call_the_contract_does_not_declare_is_refused_before_anything_is_counted() {
@@ -41,15 +41,29 @@ fn a_gated_call_without_the_capability_is_refused_and_does_not_reach_the_host() 
     let mut calls = session(&host, &grants, &budget, &mut audit);
 
     let gated = [
-        ("synra:plugin/host#storage-set", r#"{"key":"k","value":"v"}"#),
+        (
+            "synra:plugin/host#storage-set",
+            r#"{"key":"k","value":"v"}"#,
+        ),
         ("synra:plugin/host#storage-get", "known"),
         ("synra:plugin/host#device-list", ""),
-        ("synra:plugin/host#device-send", r#"{"target":"d","event":"e","payload":"{}"}"#),
-        ("synra:plugin/host#network-fetch", r#"{"url":"https://example"}"#),
+        (
+            "synra:plugin/host#device-send",
+            r#"{"target":"d","event":"e","payload":"{}"}"#,
+        ),
+        (
+            "synra:plugin/host#network-fetch",
+            r#"{"url":"https://example"}"#,
+        ),
         ("synra:plugin/host#platform-open-url", "https://example"),
         ("synra:plugin/host#secret-get", "token"),
-        ("synra:plugin/host#transfer-send", r#"{"target":"d","event":"k","payload":"{}"}"#),
-        ("synra:plugin/host#action-declare", r#"{"name":"n","schema":"{}"}"#),
+        ("synra:plugin/host#transfer-send", "invalid"),
+        ("synra:plugin/host#transfer-cancel", "invalid"),
+        ("synra:plugin/host#transfer-status", "invalid"),
+        (
+            "synra:plugin/host#action-declare",
+            r#"{"name":"n","schema":"{}"}"#,
+        ),
     ];
     for (import, argument) in gated {
         match calls.call(import, argument) {
@@ -61,10 +75,18 @@ fn a_gated_call_without_the_capability_is_refused_and_does_not_reach_the_host() 
             Ok(answer) => panic!("{import} was accepted: {answer}"),
         }
     }
-    assert!(host.called().is_empty(), "a refused call reached the host: {:?}", host.called());
+    assert!(
+        host.called().is_empty(),
+        "a refused call reached the host: {:?}",
+        host.called()
+    );
     // And every refusal is in the audit, because "which plugin tried to do what it could not" is what it is read for.
     assert_eq!(audit.len(), gated.len());
-    assert!(audit.iter().all(|entry| entry.outcome == AuditOutcome::Denied));
+    assert!(
+        audit
+            .iter()
+            .all(|entry| entry.outcome == AuditOutcome::Denied)
+    );
 }
 
 #[test]
@@ -77,13 +99,34 @@ fn the_ungated_functions_reach_the_host_with_nothing_granted() {
     let mut audit = Vec::new();
     let mut calls = session(&host, &grants, &budget, &mut audit);
 
-    assert_eq!(calls.call("synra:plugin/host#env-sdk-version", ""), Ok("1.0.0".to_owned()));
-    assert_eq!(calls.call("synra:plugin/host#env-host-kind", ""), Ok("headless".to_owned()));
-    assert_eq!(calls.call("synra:plugin/host#env-locale", ""), Ok("en-GB".to_owned()));
-    assert_eq!(calls.call("synra:plugin/host#env-dark-mode", ""), Ok("true".to_owned()));
-    assert_eq!(calls.call("synra:plugin/host#env-can", "log:*"), Ok("true".to_owned()));
-    assert_eq!(calls.call("synra:plugin/host#env-can", "storage:local:write"), Ok("false".to_owned()));
-    assert_eq!(calls.call("synra:plugin/host#plugin-id", ""), Ok("@acme/chat".to_owned()));
+    assert_eq!(
+        calls.call("synra:plugin/host#env-sdk-version", ""),
+        Ok("1.0.0".to_owned())
+    );
+    assert_eq!(
+        calls.call("synra:plugin/host#env-host-kind", ""),
+        Ok("headless".to_owned())
+    );
+    assert_eq!(
+        calls.call("synra:plugin/host#env-locale", ""),
+        Ok("en-GB".to_owned())
+    );
+    assert_eq!(
+        calls.call("synra:plugin/host#env-dark-mode", ""),
+        Ok("true".to_owned())
+    );
+    assert_eq!(
+        calls.call("synra:plugin/host#env-can", "log:*"),
+        Ok("true".to_owned())
+    );
+    assert_eq!(
+        calls.call("synra:plugin/host#env-can", "storage:local:write"),
+        Ok("false".to_owned())
+    );
+    assert_eq!(
+        calls.call("synra:plugin/host#plugin-id", ""),
+        Ok("@acme/chat".to_owned())
+    );
     assert_eq!(
         calls.call("synra:plugin/host#platform-capabilities", ""),
         Ok("[\"platform:notify\"]".to_owned())
@@ -101,8 +144,14 @@ fn a_capability_that_covers_one_function_does_not_cover_another() {
     let mut audit = Vec::new();
     let mut calls = session(&host, &grants, &budget, &mut audit);
 
-    assert_eq!(calls.call("synra:plugin/host#storage-get", "known"), Ok("a value".to_owned()));
-    match calls.call("synra:plugin/host#storage-set", r#"{"key":"k","value":"v"}"#) {
+    assert_eq!(
+        calls.call("synra:plugin/host#storage-get", "known"),
+        Ok("a value".to_owned())
+    );
+    match calls.call(
+        "synra:plugin/host#storage-set",
+        r#"{"key":"k","value":"v"}"#,
+    ) {
         Err(error) => assert_eq!(error.code, CallError::CAPABILITY_DENIED),
         other => panic!("a write was accepted with a read grant: {other:?}"),
     }

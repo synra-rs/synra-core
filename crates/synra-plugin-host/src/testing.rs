@@ -93,18 +93,6 @@ impl Host for RefusingHost {
     fn fetch(&self, _p: &PluginId, _request_json: &str) -> Result<String, CallError> {
         refuse()
     }
-    fn transfer_send(
-        &self,
-        _p: &PluginId,
-        _k: &str,
-        _t: &str,
-        _m: &str,
-    ) -> Result<String, CallError> {
-        refuse()
-    }
-    fn transfer_status(&self, _p: &PluginId, _id: &str) -> Result<String, CallError> {
-        refuse()
-    }
     fn platform(
         &self,
         _p: &PluginId,

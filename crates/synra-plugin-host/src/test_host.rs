@@ -192,15 +192,26 @@ impl Host for Stub {
     fn transfer_send(
         &self,
         _plugin: &PluginId,
-        kind: &str,
-        target: &str,
-        meta_json: &str,
-    ) -> Result<String, CallError> {
-        self.record("transfer-send", &format!("{kind}/{target}/{meta_json}"));
-        Ok("transfer-1".to_owned())
+        handle: synra_protocol::RequestId,
+        _max_open: u32,
+    ) -> Result<synra_protocol::TransferId, CallError> {
+        self.record("transfer-send", &handle.to_string());
+        Ok(synra_protocol::TransferId::new())
     }
-    fn transfer_status(&self, _plugin: &PluginId, transfer_id: &str) -> Result<String, CallError> {
-        self.record("transfer-status", transfer_id);
+    fn transfer_cancel(
+        &self,
+        _plugin: &PluginId,
+        id: synra_protocol::TransferId,
+    ) -> Result<(), CallError> {
+        self.record("transfer-cancel", &id.to_string());
+        Ok(())
+    }
+    fn transfer_status(
+        &self,
+        _plugin: &PluginId,
+        id: synra_protocol::TransferId,
+    ) -> Result<String, CallError> {
+        self.record("transfer-status", &id.to_string());
         Ok("{\"state\":\"running\"}".to_owned())
     }
 

@@ -141,11 +141,17 @@ interface host {
     // Sending a file *to a device*, which is not the filesystem: nothing here names a path, and the host is the one
     // that reads the file the user chose.
 
-    /// Begin a transfer.
+    /// Consume a one-use selection made by the foreground host for this plugin and one peer.
+    /// The guest cannot choose a path, supply contents, or redirect the file after approval.
+    /// Returns a transfer ID. Completion requires a separate verified receipt.
     /// @capability("file:transfer:send")
-    transfer-send: func(kind: string, target: string, meta-json: string) -> outcome;
+    transfer-send: func(file-handle: string) -> outcome;
 
-    /// How a transfer is going.
+    /// Request cancellation of this plugin's own outgoing transfer.
+    /// @capability("file:transfer:send")
+    transfer-cancel: func(transfer-id: string) -> outcome;
+
+    /// Read this plugin's transfer state and byte counts, without paths or addresses.
     /// @capability("file:transfer:read")
     transfer-status: func(transfer-id: string) -> outcome;
 

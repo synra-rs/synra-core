@@ -48,6 +48,7 @@ impl HostCalls<'_> {
         "network-fetch",
         "network-websocket",
         "transfer-send",
+        "transfer-cancel",
         "platform-open-url",
         "platform-open-path",
         "platform-reveal-path",

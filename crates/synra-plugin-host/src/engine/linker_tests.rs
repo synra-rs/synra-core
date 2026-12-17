@@ -106,9 +106,12 @@ fn typed_argument_adapters_preserve_multi_argument_meanings_and_string_payloads(
         )
         .unwrap();
     assert!(matches!(&answer, types::Outcome::Ok(_)), "{answer:?}");
+    let handle = synra_protocol::RequestId::new().to_string();
+    let types::Outcome::Ok(transfer) = data.transfer_send(handle.clone()).unwrap() else {
+        panic!("the typed handle was refused");
+    };
     assert!(matches!(
-        data.transfer_send("file".to_owned(), "peer".to_owned(), payload.clone())
-            .unwrap(),
+        data.transfer_cancel(transfer.clone()).unwrap(),
         types::Outcome::Ok(_)
     ));
     assert!(matches!(
@@ -130,13 +133,14 @@ fn typed_argument_adapters_preserve_multi_argument_meanings_and_string_payloads(
         "device-send".to_owned(),
         format!("00000000-0000-4000-8000-000000000001/_plugin.@acme/bridge.arrived/{payload}")
     )));
-    assert!(seen.contains(&("transfer-send".to_owned(), format!("file/peer/{payload}"))));
+    assert!(seen.contains(&("transfer-send".to_owned(), handle)));
+    assert!(seen.contains(&("transfer-cancel".to_owned(), transfer)));
     assert!(seen.contains(&("action-declare".to_owned(), format!("render/{payload}"))));
     assert!(seen.contains(&(
         "action-invoke".to_owned(),
         format!("@acme/target/render/{payload}")
     )));
-    assert_eq!(data.host_calls, 4);
+    assert_eq!(data.host_calls, 5);
 }
 
 #[test]

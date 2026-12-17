@@ -1,0 +1,66 @@
+use super::super::CallError;
+use super::{Stub, budget, granted, session};
+
+const SEND: &str = "synra:plugin/host#transfer-send";
+const CANCEL: &str = "synra:plugin/host#transfer-cancel";
+const STATUS: &str = "synra:plugin/host#transfer-status";
+
+#[test]
+fn transfers_take_only_canonical_ids_and_never_interpret_paths_or_metadata() {
+    let host = Stub::default();
+    let limits = budget();
+    let mut audit = Vec::new();
+    let grants = granted(&["file:transfer:send", "file:transfer:read"]);
+    let mut calls = session(&host, &grants, &limits, &mut audit);
+    for import in [SEND, CANCEL, STATUS] {
+        for invalid in [
+            "../notes",
+            r#"{"target":"a","path":"notes"}"#,
+            "00000000-0000-4000-8000-00000000000A",
+        ] {
+            assert_eq!(
+                calls.call(import, invalid).unwrap_err().code,
+                CallError::BAD_ARGUMENT
+            );
+        }
+    }
+    assert!(host.called().is_empty());
+    let ticket = synra_protocol::RequestId::new().to_string();
+    let id = calls.call(SEND, &ticket).unwrap();
+    assert!(id.parse::<synra_protocol::TransferId>().is_ok());
+    calls.call(STATUS, &id).unwrap();
+    calls.call(CANCEL, &id).unwrap();
+    assert_eq!(
+        host.called(),
+        ["transfer-send", "transfer-status", "transfer-cancel"]
+    );
+    assert_eq!(audit.len(), 12);
+}
+
+#[test]
+fn reading_does_not_grant_control_and_matching_cannot_change_a_transfer() {
+    let host = Stub::default();
+    let limits = budget();
+    let mut audit = Vec::new();
+    let read = granted(&["file:transfer:read"]);
+    let send = granted(&["file:transfer:send"]);
+    let id = synra_protocol::TransferId::new().to_string();
+    for import in [SEND, CANCEL] {
+        let mut limited = session(&host, &read, &limits, &mut audit);
+        assert_eq!(
+            limited.call(import, &id).unwrap_err().code,
+            CallError::CAPABILITY_DENIED
+        );
+        let mut pure = session(&host, &send, &limits, &mut audit).pure();
+        assert_eq!(
+            pure.call(import, &id).unwrap_err().code,
+            CallError::SIDE_EFFECT_NOT_ALLOWED
+        );
+    }
+    let mut limited = session(&host, &send, &limits, &mut audit);
+    assert_eq!(
+        limited.call(STATUS, &id).unwrap_err().code,
+        CallError::CAPABILITY_DENIED
+    );
+    assert!(host.called().is_empty());
+}

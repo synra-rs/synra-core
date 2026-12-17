@@ -55,7 +55,9 @@ pub trait Host {
     /// `network-websocket`. Requires `network:websocket:*`. The contract documents it.
     fn network_websocket(url: String) -> Outcome;
     /// `transfer-send`. Requires `file:transfer:send`. The contract documents it.
-    fn transfer_send(kind: String, target: String, meta_json: String) -> Outcome;
+    fn transfer_send(file_handle: String) -> Outcome;
+    /// `transfer-cancel`. Requires `file:transfer:send`. The contract documents it.
+    fn transfer_cancel(transfer_id: String) -> Outcome;
     /// `transfer-status`. Requires `file:transfer:read`. The contract documents it.
     fn transfer_status(transfer_id: String) -> Outcome;
     /// `platform-open-url`. Requires `platform:open-url`. The contract documents it.

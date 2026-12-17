@@ -11,7 +11,7 @@ use crate::transfer::{AcknowledgedProgress, TransferSender};
 
 use super::super::types::{SessionError, SessionEvent};
 use super::super::wire::payload_of;
-use super::blocks::{propose, send_observed};
+use super::blocks::{propose_with_approval, send_observed};
 use super::control::{Control, read_control};
 use super::transfer::{abort, complete};
 
@@ -96,11 +96,12 @@ fn run(
     context: &mut SendContext<impl Fn() -> bool, impl FnMut(AcknowledgedProgress)>,
 ) -> Result<Vec<SessionEvent>, SessionError> {
     context.prepare_write(link)?;
-    let mut events = vec![propose(
+    let mut events = vec![propose_with_approval(
         link,
         sender,
         context.options.trace_id,
         context.options.now_ms,
+        context.options.interactive_review,
     )?];
     if context.options.interactive_review {
         context.await_approval(link, sender)?;

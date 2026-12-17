@@ -72,7 +72,11 @@ fn the_groups_this_build_does_not_implement_refuse_with_one_code() {
     for refusal in [
         host.device_send(&plugin, "d", "x", "{}"),
         host.secret_get(&plugin, "k").map(|_| ()),
-        host.transfer_status(&plugin, "t").map(|_| ()),
+        host.transfer_send(&plugin, synra_protocol::RequestId::new(), 1)
+            .map(|_| ()),
+        host.transfer_status(&plugin, synra_protocol::TransferId::new())
+            .map(|_| ()),
+        host.transfer_cancel(&plugin, synra_protocol::TransferId::new()),
         host.action_list(&plugin).map(|_| ()),
     ] {
         let error = refusal.expect_err("this build does not implement it");

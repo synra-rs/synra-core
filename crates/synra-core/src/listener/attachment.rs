@@ -11,8 +11,7 @@ use super::{PairingResult, connection::accept_hello, pairing::answer_pairing};
 use crate::supervisor::Cancellation;
 use crate::{Message, PeerLink, Received, Receiving, SessionError, SharedHost};
 
-/// The peer cannot allocate an unbounded block plan via tiny chunks.
-const MAX_BLOCKS: u64 = 65_536;
+use crate::transfer::MAX_BLOCKS;
 const IDLE: Duration = Duration::from_secs(120);
 
 /// A pairing round has its own user decision. Files still need host approval.
@@ -106,7 +105,8 @@ fn valid_kind(request: &TransferRequest) -> bool {
     match (&request.kind, &request.meta, request.sync_session_id) {
         (TransferKind::Attachment, TransferMeta::Attachment { .. }, None) => true,
         (TransferKind::PluginBundle, TransferMeta::PluginBundle { version, .. }, Some(_)) => {
-            (1..=crate::install::MAX_PACKAGE_BYTES).contains(&request.byte_length)
+            request.wait_for_approval
+                && (1..=crate::install::MAX_PACKAGE_BYTES).contains(&request.byte_length)
                 && version.len() <= 64
                 && synra_plugin_api::manifest::compare_versions(version, version).is_ok()
         }
@@ -131,6 +131,20 @@ impl IncomingTransfer {
     #[must_use]
     pub const fn request(&self) -> &TransferRequest {
         &self.request
+    }
+
+    /// Wait briefly for a withdrawal while the foreground user is deciding.
+    /// Only interactive senders promise silence before approval. A disconnect,
+    /// abort or premature data ends the proposal without creating a file.
+    pub fn sender_waiting(&mut self) -> bool {
+        if !self.request.wait_for_approval {
+            return true;
+        }
+        let previous = self.link.timeout_overrides().0;
+        self.link.set_read_timeout(Some(Duration::from_millis(100)));
+        let result = self.link.receive_inbound();
+        self.link.set_read_timeout(previous);
+        matches!(result, Err(crate::LinkError::TimedOut))
     }
 
     /// Tell the sender no bytes will be accepted.
@@ -162,8 +176,8 @@ impl IncomingTransfer {
     ) -> Result<(), SessionError> {
         let trace = self.envelope.trace_id;
         let mut receiving = Receiving::accept(&self.envelope, destination, trace)?;
-        if self.request.kind == TransferKind::PluginBundle {
-            // Only the host's explicit acceptance reaches this point.
+        // A verified empty bitmap lets an interactive sender begin sending bytes.
+        if self.request.wait_for_approval {
             crate::report_progress(&mut self.link, receiving.receiver(), trace, clock())?;
         }
         let mut deadline = Instant::now() + IDLE;

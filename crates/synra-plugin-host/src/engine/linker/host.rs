@@ -72,6 +72,8 @@ impl host::Host for StoreData {
         secret_delete => "secret-delete",
         network_fetch => "network-fetch",
         network_websocket => "network-websocket",
+        transfer_send => "transfer-send",
+        transfer_cancel => "transfer-cancel",
         transfer_status => "transfer-status",
         platform_open_url => "platform-open-url",
         platform_open_path => "platform-open-path",
@@ -92,7 +94,6 @@ impl host::Host for StoreData {
 
     outcome_three! {
         (device_send, "device-send", "target", "event", "payload"),
-        (transfer_send, "transfer-send", "event", "target", "payload"),
         (action_invoke, "action-invoke", "plugin", "name", "args"),
     }
 

@@ -23,6 +23,7 @@ mod network;
 mod rate;
 mod responses;
 mod status;
+mod transfers;
 
 /// A session with a generous budget and the given grants.
 fn session<'a>(

@@ -1,4 +1,4 @@
-use synra_protocol::ids::PluginId;
+use synra_protocol::ids::{PluginId, RequestId, TransferId};
 
 use super::{CallError, PlatformAction};
 
@@ -51,7 +51,7 @@ pub trait Host: Send + Sync {
         _plugin: &PluginId,
         _target: synra_protocol::DeviceId,
         _capability: Option<&str>,
-    ) -> Result<synra_protocol::RequestId, CallError> {
+    ) -> Result<RequestId, CallError> {
         Err(CallError::unknown("device-plugin-status"))
     }
     /// Send an event to one device.
@@ -109,16 +109,33 @@ pub trait Host: Send + Sync {
     /// Perform an HTTP request, as a JSON request object.
     fn fetch(&self, plugin: &PluginId, request_json: &str) -> Result<String, CallError>;
 
-    /// Begin a transfer, returning its identifier.
+    /// Start a transfer using the host's own one-use file selection.
+    /// Enforce the current per-plugin limit atomically with queue admission.
     fn transfer_send(
         &self,
-        plugin: &PluginId,
-        kind: &str,
-        target: &str,
-        meta_json: &str,
-    ) -> Result<String, CallError>;
-    /// How a transfer is going.
-    fn transfer_status(&self, plugin: &PluginId, transfer_id: &str) -> Result<String, CallError>;
+        _plugin: &PluginId,
+        _handle: RequestId,
+        _max_open: u32,
+    ) -> Result<TransferId, CallError> {
+        Err(CallError::new(
+            CallError::NOT_IMPLEMENTED,
+            "file selection is unavailable",
+        ))
+    }
+    /// Cancel an outgoing transfer owned by the caller.
+    fn transfer_cancel(&self, _plugin: &PluginId, _id: TransferId) -> Result<(), CallError> {
+        Err(CallError::new(
+            CallError::NOT_IMPLEMENTED,
+            "transfer cancellation is unavailable",
+        ))
+    }
+    /// How an outgoing transfer owned by the caller is going.
+    fn transfer_status(&self, _plugin: &PluginId, _id: TransferId) -> Result<String, CallError> {
+        Err(CallError::new(
+            CallError::NOT_IMPLEMENTED,
+            "transfer status is unavailable",
+        ))
+    }
 
     /// Perform a platform action.
     ///

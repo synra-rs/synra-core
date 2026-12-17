@@ -47,5 +47,8 @@ pub use receiver::{Absorbed, TransferReceiver};
 pub use send::{SendBlocksError, send_blocks};
 pub use sender::TransferSender;
 
+/// Bound the wire bitmap and block plan even when the peer picks tiny chunks.
+pub const MAX_BLOCKS: u64 = 65_536;
+
 #[cfg(test)]
 mod tests;

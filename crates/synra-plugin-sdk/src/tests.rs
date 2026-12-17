@@ -122,7 +122,7 @@ fn every_host_function_the_contract_declares_has_a_binding_and_an_import_name() 
         .collect();
     assert_eq!(
         declared.len(),
-        36,
+        37,
         "the contract's own count: {}",
         declared.len()
     );
@@ -151,6 +151,7 @@ fn every_host_function_the_contract_declares_has_a_binding_and_an_import_name() 
         generated::imports::NETWORK_FETCH_IMPORT,
         generated::imports::NETWORK_WEBSOCKET_IMPORT,
         generated::imports::TRANSFER_SEND_IMPORT,
+        generated::imports::TRANSFER_CANCEL_IMPORT,
         generated::imports::TRANSFER_STATUS_IMPORT,
         generated::imports::PLATFORM_OPEN_URL_IMPORT,
         generated::imports::PLATFORM_OPEN_PATH_IMPORT,

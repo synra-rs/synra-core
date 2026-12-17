@@ -38,10 +38,12 @@ impl ObjectDigest {
         let mut hasher = Sha256::new();
         let mut buffer = vec![0u8; 64 * 1024];
         loop {
-            let read = reader.read(&mut buffer).map_err(|error| TransferError::Read {
-                path: path.to_path_buf(),
-                why: error.to_string(),
-            })?;
+            let read = reader
+                .read(&mut buffer)
+                .map_err(|error| TransferError::Read {
+                    path: path.to_path_buf(),
+                    why: error.to_string(),
+                })?;
             if read == 0 {
                 break;
             }
@@ -55,7 +57,7 @@ impl ObjectDigest {
         Ok(Self::from_hasher(hasher))
     }
 
-    fn from_hasher(hasher: Sha256) -> Self {
+    pub(super) fn from_hasher(hasher: Sha256) -> Self {
         let bytes = hasher.finalize();
         // Base64 **without padding**, which is the form `SriDigest` accepts: standard alphabet, no `=`.
         let encoded = base64::engine::general_purpose::STANDARD_NO_PAD.encode(bytes);

@@ -101,18 +101,6 @@ impl Host for Silent {
     fn fetch(&self, _p: &PluginId, _request_json: &str) -> Result<String, CallError> {
         Err(CallError::new(CallError::NOT_IMPLEMENTED, "no host"))
     }
-    fn transfer_send(
-        &self,
-        _p: &PluginId,
-        _k: &str,
-        _t: &str,
-        _m: &str,
-    ) -> Result<String, CallError> {
-        Err(CallError::new(CallError::NOT_IMPLEMENTED, "no host"))
-    }
-    fn transfer_status(&self, _p: &PluginId, _id: &str) -> Result<String, CallError> {
-        Err(CallError::new(CallError::NOT_IMPLEMENTED, "no host"))
-    }
     fn platform(
         &self,
         _p: &PluginId,

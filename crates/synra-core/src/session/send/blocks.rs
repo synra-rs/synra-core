@@ -24,7 +24,18 @@ pub fn propose(
     trace_id: TraceId,
     sent_at_ms: i64,
 ) -> Result<SessionEvent, SessionError> {
-    let request = sender.request();
+    propose_with_approval(link, sender, trace_id, sent_at_ms, false)
+}
+
+pub(super) fn propose_with_approval(
+    link: &mut PeerLink,
+    sender: &TransferSender,
+    trace_id: TraceId,
+    sent_at_ms: i64,
+    wait_for_approval: bool,
+) -> Result<SessionEvent, SessionError> {
+    let mut request = sender.request();
+    request.wait_for_approval = wait_for_approval;
     let envelope = envelope_for(
         Message::Request,
         link.local(),

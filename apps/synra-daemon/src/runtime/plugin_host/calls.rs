@@ -164,20 +164,6 @@ impl Host for KernelHost {
             .fetch_plugin(request_json, &self.granted(plugin))
     }
 
-    fn transfer_send(
-        &self,
-        _p: &PluginId,
-        _k: &str,
-        _t: &str,
-        _m: &str,
-    ) -> Result<String, CallError> {
-        Err(not_implemented("transfers"))
-    }
-
-    fn transfer_status(&self, _p: &PluginId, _id: &str) -> Result<String, CallError> {
-        Err(not_implemented("transfers"))
-    }
-
     fn platform(
         &self,
         _plugin: &PluginId,

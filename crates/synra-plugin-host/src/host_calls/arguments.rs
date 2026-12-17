@@ -25,7 +25,7 @@ pub(super) struct StatusArguments {
     pub(super) capability: Option<String>,
 }
 
-/// The arguments `device-send` and `transfer-send` take.
+/// The arguments `device-send` takes.
 #[derive(Debug, Deserialize)]
 pub(super) struct SendArguments {
     pub(super) target: String,

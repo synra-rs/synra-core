@@ -4,6 +4,19 @@ use super::arguments::{
 use super::helpers::json_array;
 use super::{CallError, CallResult, HostCalls, PlatformAction};
 
+fn opaque_id<T: std::str::FromStr + std::fmt::Display>(argument: &str) -> Result<T, CallError> {
+    argument
+        .parse::<T>()
+        .ok()
+        .filter(|id| id.to_string() == argument)
+        .ok_or_else(|| {
+            CallError::new(
+                CallError::BAD_ARGUMENT,
+                "expected a canonical host-issued ID",
+            )
+        })
+}
+
 impl HostCalls<'_> {
     /// Performs the call, with the gate and the rate limit already passed.
     pub(super) fn run(&self, import_name: &str, argument: &str) -> CallResult {
@@ -170,12 +183,17 @@ impl HostCalls<'_> {
             }
 
             // ── Transfers ─────────────────────────────────────────────────────────────────────────────
-            "transfer-send" => {
-                let parsed: SendArguments = serde_json::from_str(argument)
-                    .map_err(|error| CallError::new(CallError::BAD_ARGUMENT, error.to_string()))?;
-                host.transfer_send(plugin, &parsed.event, &parsed.target, &parsed.payload)
-            }
-            "transfer-status" => host.transfer_status(plugin, argument),
+            "transfer-send" => host
+                .transfer_send(
+                    plugin,
+                    opaque_id(argument)?,
+                    self.budget.quota().max_open_transfers,
+                )
+                .map(|id| id.to_string()),
+            "transfer-cancel" => host
+                .transfer_cancel(plugin, opaque_id(argument)?)
+                .map(|()| String::new()),
+            "transfer-status" => host.transfer_status(plugin, opaque_id(argument)?),
 
             // ── Platform ──────────────────────────────────────────────────────────────────────────────
             "platform-open-url" => self.platform(PlatformAction::OpenUrl, argument),

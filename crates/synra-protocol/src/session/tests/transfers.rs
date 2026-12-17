@@ -1,9 +1,9 @@
-use crate::ids::{PluginId, SessionId, TransferId};
-use crate::limits;
 use super::super::{
     DigestAlgorithm, ProgressBitmap, SriDigest, TransferAbortReason, TransferKind, TransferMeta,
     TransferProgress, TransferRequest, TransferWindow,
 };
+use crate::ids::{PluginId, SessionId, TransferId};
+use crate::limits;
 
 fn digest() -> SriDigest {
     // 32 bytes of zeros, base64 without padding, is 43 'A' characters.
@@ -15,6 +15,7 @@ fn a_transfer_request_round_trips_with_flattened_metadata() {
     let request = TransferRequest {
         transfer_id: TransferId::new(),
         kind: TransferKind::PluginBundle,
+        wait_for_approval: true,
         byte_length: 1024,
         chunk_size: 256,
         digest: digest(),
@@ -40,6 +41,7 @@ fn an_attachment_metadata_round_trips() {
     let request = TransferRequest {
         transfer_id: TransferId::new(),
         kind: TransferKind::Attachment,
+        wait_for_approval: false,
         byte_length: 10,
         chunk_size: 4,
         digest: digest(),
@@ -131,8 +133,7 @@ fn a_bitmap_survives_a_trip_through_bytes() {
         bitmap.set(block);
     }
 
-    let restored =
-        ProgressBitmap::from_bytes(bitmap.as_bytes().to_vec(), 20).expect("round trips");
+    let restored = ProgressBitmap::from_bytes(bitmap.as_bytes().to_vec(), 20).expect("round trips");
     assert_eq!(restored, bitmap);
     assert_eq!(restored.received_count(), 5);
 
@@ -182,7 +183,10 @@ fn abort_reasons_agree_with_their_retryability() {
 
 #[test]
 fn a_transfer_window_computes_its_block_count() {
-    let window = TransferWindow { in_flight: 32, chunk_size: 256 * 1024 };
+    let window = TransferWindow {
+        in_flight: 32,
+        chunk_size: 256 * 1024,
+    };
     assert_eq!(window.validate(), Ok(()));
     assert_eq!(window.bytes_in_flight(), 32 * 256 * 1024);
 
@@ -194,11 +198,28 @@ fn a_transfer_window_computes_its_block_count() {
 
 #[test]
 fn a_degenerate_transfer_window_is_refused() {
-    assert!(TransferWindow { in_flight: 0, chunk_size: 1024 }.validate().is_err());
-    assert!(TransferWindow { in_flight: 1, chunk_size: 0 }.validate().is_err());
     assert!(
-        TransferWindow { in_flight: 1, chunk_size: limits::MAX_CHUNK_LEN as u32 + 1 }
-            .validate()
-            .is_err()
+        TransferWindow {
+            in_flight: 0,
+            chunk_size: 1024
+        }
+        .validate()
+        .is_err()
+    );
+    assert!(
+        TransferWindow {
+            in_flight: 1,
+            chunk_size: 0
+        }
+        .validate()
+        .is_err()
+    );
+    assert!(
+        TransferWindow {
+            in_flight: 1,
+            chunk_size: limits::MAX_CHUNK_LEN as u32 + 1
+        }
+        .validate()
+        .is_err()
     );
 }

@@ -1,7 +1,7 @@
 use core::fmt;
 
-use serde::{Deserialize, Serialize};
 use crate::ids::{PluginId, SessionId, TransferId};
+use serde::{Deserialize, Serialize};
 
 /// The kind of a transfer, so the receiver knows where the bytes go before they arrive.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
@@ -58,7 +58,10 @@ impl SriDigest {
     /// # Errors
     ///
     /// A description if the value is not the right length for the algorithm, or is not base64.
-    pub fn new(algorithm: DigestAlgorithm, encoded: impl Into<String>) -> Result<Self, &'static str> {
+    pub fn new(
+        algorithm: DigestAlgorithm,
+        encoded: impl Into<String>,
+    ) -> Result<Self, &'static str> {
         let encoded = encoded.into();
         if encoded.len() != algorithm.encoded_len() {
             return Err("digest has the wrong length for its algorithm");
@@ -128,7 +131,11 @@ impl From<SriDigest> for String {
 /// refused. The cost is accepted because the metadata is a hint about where bytes go, not a
 /// capability: a field this version does not know cannot change what the receiver does with them.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(rename_all = "kebab-case", rename_all_fields = "camelCase", tag = "metaKind")]
+#[serde(
+    rename_all = "kebab-case",
+    rename_all_fields = "camelCase",
+    tag = "metaKind"
+)]
 #[non_exhaustive]
 pub enum TransferMeta {
     /// A plugin artifact on its way to be installed.
@@ -161,6 +168,10 @@ pub enum TransferMeta {
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct TransferRequest {
+    /// The sender waits for an empty progress bitmap before sending the first block.
+    /// Until that acknowledgement it can only withdraw the proposal or disconnect.
+    #[serde(default)]
+    pub wait_for_approval: bool,
     /// Identifies this transfer across both devices.
     pub transfer_id: TransferId,
     /// What kind of thing is being sent.

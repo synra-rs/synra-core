@@ -1,4 +1,5 @@
 use super::*;
+use std::path::PathBuf;
 
 /// A real temporary file: `open` reads it and hashes it, so this cannot be faked.
 fn a_file() -> (tempfile::TempDir, PathBuf) {
