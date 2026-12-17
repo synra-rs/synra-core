@@ -22,7 +22,9 @@ pub(super) fn merge_index(
     let Some(object) = document.as_object_mut() else {
         return Err("the index is not a JSON object".to_owned());
     };
-    object.insert("name".to_owned(), serde_json::json!(name));
+    if object.get("name").and_then(serde_json::Value::as_str) != Some(name) {
+        return Err(format!("the existing index does not belong to {name}"));
+    }
     object.insert("latest".to_owned(), serde_json::json!(version));
 
     let mut publishers = object
@@ -32,7 +34,10 @@ pub(super) fn merge_index(
     if let Some((id, fingerprint)) = publisher {
         publishers.insert(id.to_owned(), serde_json::json!(fingerprint));
     }
-    object.insert("publishers".to_owned(), serde_json::Value::Object(publishers));
+    object.insert(
+        "publishers".to_owned(),
+        serde_json::Value::Object(publishers),
+    );
 
     let mut versions = object
         .remove("versions")
@@ -43,10 +48,9 @@ pub(super) fn merge_index(
         "tarball": tarball,
         "manifest": manifest,
     });
-    match versions
-        .iter()
-        .position(|listed| listed.get("version").and_then(serde_json::Value::as_str) == Some(version))
-    {
+    match versions.iter().position(|listed| {
+        listed.get("version").and_then(serde_json::Value::as_str) == Some(version)
+    }) {
         // Re-packing a version replaces its entry rather than listing it twice: the parser refuses duplicates, and a
         // second tarball for one version is not a history.
         Some(index) => {
@@ -58,5 +62,6 @@ pub(super) fn merge_index(
     }
     object.insert("versions".to_owned(), serde_json::Value::Array(versions));
 
-    serde_json::to_string_pretty(&document).map_err(|error| format!("the index could not be written: {error}"))
+    serde_json::to_string_pretty(&document)
+        .map_err(|error| format!("the index could not be written: {error}"))
 }

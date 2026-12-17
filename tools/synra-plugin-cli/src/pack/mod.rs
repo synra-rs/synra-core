@@ -17,8 +17,6 @@
 //! Because the metadata is part of the promise: a fixed mode and mtime make two packs of unchanged files byte-identical,
 //! so a registry's digest of a version does not change because a build machine's clock did.
 
-use std::path::Path;
-
 use synra_plugin_api::Manifest;
 
 use crate::package_artifacts::artifact_names;
@@ -110,18 +108,13 @@ pub fn pack_plugin(args: &crate::args::PackArgs) -> Result<Outcome, String> {
             manifest.version
         );
         let dist = dir.join("dist");
-        // With a relative index the tarball sits in the index's own directory: `dist/@acme/hello.json` names
-        // `@acme-hello-1.2.3.tgz` relatively, and a relative name that resolves to the same directory is the point.
-        match &args.index {
-            Some(base) if base.is_empty() => {
-                let id = manifest.id.to_string();
-                let folder = id
-                    .rsplit_once('/')
-                    .map_or_else(|| dist.clone(), |(scope, _)| dist.join(scope));
-                folder.join(file)
-            }
-            _ => dist.join(file),
+        // Mirror the static bucket locally. An explicit --out instead chooses the staging directory.
+        if args.index.is_some()
+            && let Some((scope, _)) = manifest.id.to_string().rsplit_once('/')
+        {
+            return dist.join(scope).join(file);
         }
+        dist.join(file)
     });
 
     if archive::local(&target) {
@@ -195,16 +188,12 @@ pub fn pack_plugin(args: &crate::args::PackArgs) -> Result<Outcome, String> {
                 .ok_or_else(|| format!("{} has no file name", target.display()))?;
             let manifest_value: serde_json::Value = serde_json::from_str(&manifest_text)
                 .map_err(|error| format!("manifest.json: {error}"))?;
-            let path = if args.out.is_none() {
-                // The default layout puts every tarball under `dist/<id>/` and the index at `dist/<id>.json`; a relative
-                // name then resolves inside that directory, which is what a bucket serves.
-                dir.join("dist").join(format!("{}.json", manifest.id))
-            } else {
-                target
-                    .parent()
-                    .unwrap_or_else(|| Path::new("."))
-                    .join(format!("{}.json", manifest.id))
-            };
+            let id = manifest.id.to_string();
+            let stem = id.rsplit_once('/').map_or(id.as_str(), |(_, name)| name);
+            let path = target.with_file_name(format!("{stem}.json"));
+            if path == target {
+                return Err("the archive and index need different file names".to_owned());
+            }
             // ★ Publishing a second version must not erase the first: the index is the package's whole history, and an
             // author who re-packs 1.3.0 would otherwise drop every install still asking for 1.2.0.
             let existing = match std::fs::read_to_string(&path) {
@@ -218,7 +207,7 @@ pub fn pack_plugin(args: &crate::args::PackArgs) -> Result<Outcome, String> {
             let tarball = if base.is_empty() {
                 file
             } else {
-                format!("{base}/{file}")
+                format!("{}/{file}", crate::publish::index_directory(&base, &id))
             };
             let text = merge_index(
                 existing.as_deref(),

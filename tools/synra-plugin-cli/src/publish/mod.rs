@@ -20,7 +20,7 @@ mod local;
 mod reference;
 mod remote;
 
-pub(crate) use reference::local_tarball;
+pub(crate) use reference::{index_directory, local_tarball, resolve_remote};
 
 use local::check_version;
 use remote::verify_remote;
@@ -33,8 +33,16 @@ use remote::verify_remote;
 /// the bytes. Each names the version and the file, because an author fixing three versions at once reads the list.
 pub fn publish_plugin(args: &crate::args::PublishArgs) -> Outcome {
     match validate(args) {
-        Ok(lines) => Outcome::Reported { lines, code: 0, failure: false },
-        Err(lines) => Outcome::Reported { lines, code: 1, failure: true },
+        Ok(lines) => Outcome::Reported {
+            lines,
+            code: 0,
+            failure: false,
+        },
+        Err(lines) => Outcome::Reported {
+            lines,
+            code: 1,
+            failure: true,
+        },
     }
 }
 
@@ -53,8 +61,12 @@ fn validate(args: &crate::args::PublishArgs) -> Result<Vec<String>, Vec<String>>
     )];
     let mut failures = Vec::new();
 
+    let base = args
+        .base
+        .as_deref()
+        .map(|url| index_directory(url, &index.document.name));
     for (version, entry) in &index.document.versions {
-        match check_version(version, entry, directory, args.base.as_deref()) {
+        match check_version(version, entry, directory, base.as_deref()) {
             Ok(line) => lines.push(line),
             Err(line) => failures.push(line),
         }
@@ -69,8 +81,7 @@ fn validate(args: &crate::args::PublishArgs) -> Result<Vec<String>, Vec<String>>
 
     if failures.is_empty() {
         Ok(lines)
-    }
-    else {
+    } else {
         // The successful versions stay in the output: an author who fixed one of three should not have to re-run to see
         // that the other two are still wrong.
         lines.extend(failures);

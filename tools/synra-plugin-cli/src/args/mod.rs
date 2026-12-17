@@ -101,8 +101,8 @@ pub struct PackArgs {
 
     /// Also write a static index for a bucket, with tarball URLs under this base.
     ///
-    /// The index goes beside the tarball as `<plugin id>.json`, which is the path a `static:` registry reads. Without a
-    /// value the index names the tarball relatively, and the client resolves it against the index's own URL.
+    /// For `@scope/name` the default layout is `<dir>/dist/@scope/name.json` beside the tarball. With `--out` both
+    /// files use the chosen directory. Serve them under `@scope/`. Omit the URL for a relative tarball reference.
     #[arg(long, value_name = "URL", num_args = 0..=1, default_missing_value = "")]
     pub index: Option<String>,
 
@@ -118,7 +118,7 @@ pub struct PublishArgs {
     #[arg(long, value_name = "FILE")]
     pub index: PathBuf,
 
-    /// The public base URL, when the index names tarballs absolutely. The local path is the URL minus this prefix.
+    /// Public bucket root before the plugin scope. Absolute tarball references need this URL for local checks.
     #[arg(long, value_name = "URL")]
     pub base: Option<String>,
 

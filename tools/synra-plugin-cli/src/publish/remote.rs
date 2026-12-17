@@ -15,7 +15,9 @@ pub(super) fn verify_remote(
     index: &synra_registry::StaticIndex,
 ) -> Result<Vec<String>, Vec<String>> {
     let Some(base) = args.base.as_deref() else {
-        return Err(vec!["  --verify needs --base: there is no address to read back from".to_owned()]);
+        return Err(vec![
+            "  --verify needs --base: there is no address to read back from".to_owned(),
+        ]);
     };
     let base = base.trim_end_matches('/');
     let index_url = format!("{base}/{}.json", index.document.name);
@@ -34,6 +36,7 @@ pub(super) fn verify_remote(
     }
 
     let directory = args.index.parent().unwrap_or_else(|| Path::new("."));
+    let scope = super::index_directory(base, &index.document.name);
     for (version, local_entry) in &index.document.versions {
         let Some(remote_entry) = remote.document.at(version) else {
             failures.push(format!("  {version}  the remote index does not list it"));
@@ -53,7 +56,7 @@ pub(super) fn verify_remote(
                 continue;
             }
         };
-        let local = match local_tarball(directory, args.base.as_deref(), &local_entry.dist.tarball) {
+        let local = match local_tarball(directory, Some(&scope), &local_entry.dist.tarball) {
             Ok(path) => path,
             Err(reason) => {
                 failures.push(format!("  {version}  {reason}"));
@@ -69,8 +72,7 @@ pub(super) fn verify_remote(
         };
         if Sha256::digest(&remote_bytes) == Sha256::digest(&local_bytes) {
             lines.push(format!("  remote {version}  digest matches"));
-        }
-        else {
+        } else {
             failures.push(format!(
                 "  {version}  the bucket serves different bytes than {}",
                 local.display()
@@ -89,14 +91,17 @@ pub(super) fn verify_remote(
         if !failures.iter().any(|line| line.contains(version)) {
             continue;
         }
-        let local = local_tarball(directory, args.base.as_deref(), &entry.dist.tarball);
+        let local = local_tarball(directory, Some(&scope), &entry.dist.tarball);
         let tarball = remote
             .document
             .at(version)
             .map_or(&entry.dist.tarball, |served| &served.dist.tarball);
         let target = resolve_remote(&index_url, tarball);
         if let (Ok(local), Ok(target)) = (local, target) {
-            reupload.push(format!("  re-upload  {version}  {}  ->  {target}", local.display()));
+            reupload.push(format!(
+                "  re-upload  {version}  {}  ->  {target}",
+                local.display()
+            ));
         }
     }
     if !reupload.is_empty() {
@@ -110,11 +115,9 @@ pub(super) fn verify_remote(
 fn fetch(url: &str) -> Result<Vec<u8>, String> {
     let (secure, rest) = if let Some(rest) = url.strip_prefix("https://") {
         (true, rest)
-    }
-    else if let Some(rest) = url.strip_prefix("http://") {
+    } else if let Some(rest) = url.strip_prefix("http://") {
         (false, rest)
-    }
-    else {
+    } else {
         return Err(format!("{url}: it must start with https:// or http://"));
     };
     let authority = rest.split('/').next().unwrap_or_default();
@@ -126,14 +129,19 @@ fn fetch(url: &str) -> Result<Vec<u8>, String> {
 
     let mut guard = synra_core::network::NetworkGuard::for_hosts(std::slice::from_ref(&host));
     if !secure {
-        guard = guard.allowing_insecure(true).with_policy(synra_core::network::IpPolicy {
-            allow_loopback: true,
-            ..synra_core::network::IpPolicy::default()
-        });
+        guard = guard
+            .allowing_insecure(true)
+            .with_policy(synra_core::network::IpPolicy {
+                allow_loopback: true,
+                ..synra_core::network::IpPolicy::default()
+            });
     }
     let client = synra_fetch::Client::new(
         guard,
-        synra_fetch::Limits { max_response_bytes: 64 * 1024 * 1024 + 1, ..synra_fetch::Limits::default() },
+        synra_fetch::Limits {
+            max_response_bytes: 64 * 1024 * 1024 + 1,
+            ..synra_fetch::Limits::default()
+        },
     );
     let request = synra_fetch::Request {
         url: url.to_owned(),
@@ -141,7 +149,9 @@ fn fetch(url: &str) -> Result<Vec<u8>, String> {
         headers: std::collections::BTreeMap::new(),
         body: None,
     };
-    let response = client.fetch_bytes(&request).map_err(|error| format!("{url}: {error}"))?;
+    let response = client
+        .fetch_bytes(&request)
+        .map_err(|error| format!("{url}: {error}"))?;
     if !(200..300).contains(&response.status) {
         return Err(format!("{url}: answered {}", response.status));
     }
