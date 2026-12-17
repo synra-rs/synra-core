@@ -74,7 +74,9 @@ impl<'a> HostCalls<'a> {
         if import_name.starts_with("synra:plugin/host#network") {
             return RateKind::NetworkRequests;
         }
-        if import_name.starts_with("synra:plugin/host#device") {
+        // Reading the local directory can happen on both sides of a view refresh.
+        // It must not exhaust the send, broadcast or remote status budget.
+        if import_name != DEVICE_LIST && import_name.starts_with("synra:plugin/host#device") {
             return RateKind::DeviceSends;
         }
         if import_name.starts_with("synra:plugin/host#event-emit") {

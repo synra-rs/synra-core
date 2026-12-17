@@ -6,6 +6,30 @@ use crate::test_host::Stub;
 use super::{budget, granted, session};
 
 #[test]
+fn listing_devices_uses_local_budget_even_when_sends_are_exhausted() {
+    use crate::quota::{Budget, Quota};
+
+    let host = Stub::default();
+    let grants = granted(&["device:list", "device:send:*"]);
+    let budget = Budget::new(Quota {
+        host_calls_burst: 1,
+        host_calls_per_sec: 0,
+        device_sends_per_sec: 0,
+        ..Quota::default()
+    });
+    let mut audit = Vec::new();
+    let mut calls = session(&host, &grants, &budget, &mut audit);
+    let send = r#"{"target":"00000000-0000-4000-8000-000000000001","event":"_plugin.@acme/chat.test","payload":"{}"}"#;
+    let refusal = calls.call("synra:plugin/host#device-send", send).expect_err("send quota");
+    assert_eq!(refusal.code, CallError::RATE_LIMITED);
+    calls.device_list().expect("one local read");
+    let refusal = calls.device_list().expect_err("local quota");
+    assert_eq!(refusal.code, CallError::RATE_LIMITED);
+    assert_eq!(host.called(), ["device-list"]);
+    assert_eq!(audit.len(), 3);
+}
+
+#[test]
 fn calling_faster_than_the_limit_allows_is_refused_and_counted() {
     // The limit is per kind rather than per function, and this drives it until it refuses: the refusal is a value a
     // plugin handles, not a trap.
@@ -73,6 +97,9 @@ fn the_rate_kind_is_chosen_by_what_the_call_costs() {
     assert_eq!(HostCalls::rate_kind("synra:plugin/host#storage-get"), RateKind::HostCalls);
     assert_eq!(HostCalls::rate_kind("synra:plugin/host#network-fetch"), RateKind::NetworkRequests);
     assert_eq!(HostCalls::rate_kind("synra:plugin/host#device-send"), RateKind::DeviceSends);
+    assert_eq!(HostCalls::rate_kind("synra:plugin/host#device-broadcast"), RateKind::DeviceSends);
+    assert_eq!(HostCalls::rate_kind("synra:plugin/host#device-plugin-status"), RateKind::DeviceSends);
+    assert_eq!(HostCalls::rate_kind("synra:plugin/host#device-list"), RateKind::HostCalls);
     assert_eq!(HostCalls::rate_kind("synra:plugin/host#event-emit"), RateKind::Events);
     assert_eq!(HostCalls::rate_kind("synra:plugin/host#transfer-send"), RateKind::FsOps);
     assert_eq!(HostCalls::rate_kind("synra:plugin/host#platform-notify"), RateKind::HostCalls);
