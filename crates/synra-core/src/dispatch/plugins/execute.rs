@@ -212,9 +212,8 @@ impl PluginSet {
                     // when there is no session — so before this, no plugin could reach a host function and nothing was
                     // audited. The gate is the mechanism the whole capability model rests on, and it was inert.
                     //
-                    // Installed once per instance rather than per call: the session holds the audit buffer and the
-                    // rate budget, and rebuilding it every call would reset both. `session_for` is where the loader's
-                    // decision about this plugin's authority lives.
+                    // Bind a session at creation. If persisted grants change, event dispatch
+                    // refreshes existing instances with the same audit buffer and rate budget.
                     instance.set_session(loaded.authority.session_for(id, host));
                     loaded.live.insert(handle, instance);
                 }

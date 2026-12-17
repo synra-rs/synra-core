@@ -184,3 +184,45 @@ fn ui_snapshot_never_mixes_flags_and_grants_from_concurrent_commits() {
     }
     worker.join().unwrap();
 }
+
+#[test]
+fn consent_replaces_the_manifest_and_never_leaves_a_partial_decision() {
+    let db = database();
+    let id = "@a/ui";
+    let old = [("log:info".to_owned(), true)];
+    db.record_grants(id, &old, 1, "old").unwrap();
+    let before = revision(&db);
+    db.connection
+        .execute_batch(
+            "CREATE TRIGGER fail_grant BEFORE INSERT ON plugin_grants
+             WHEN NEW.capability = 'device:list' BEGIN SELECT RAISE(ABORT, 'injected'); END;",
+        )
+        .unwrap();
+    let denied = [("device:list".to_owned(), false)];
+    assert!(
+        db.record_plugin_consent(id, &denied, false, 2, "new")
+            .is_err()
+    );
+    assert_eq!(revision(&db), before);
+    assert!(db.plugin_is_allowed(id).unwrap());
+    assert_eq!(db.plugin_grants(id).unwrap()[0].manifest_digest, "old");
+
+    db.connection
+        .execute_batch("DROP TRIGGER fail_grant")
+        .unwrap();
+    assert!(
+        db.record_plugin_consent(id, &denied, false, 3, "new")
+            .unwrap()
+    );
+    assert!(!db.plugin_is_allowed(id).unwrap());
+    let grants = db.plugin_grants(id).unwrap();
+    assert_eq!(grants.len(), 1);
+    assert_eq!(grants[0].capability, "device:list");
+    assert!(!grants[0].granted);
+    assert_eq!(grants[0].manifest_digest, "new");
+    assert!(revision(&db) > before);
+    assert!(
+        !db.record_plugin_consent("@gone/ui", &old, true, 4, "old")
+            .unwrap()
+    );
+}

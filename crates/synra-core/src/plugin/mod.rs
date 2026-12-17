@@ -9,8 +9,8 @@ mod lifecycle;
 mod loader;
 mod model;
 
-pub use discovery::{record_discovered_plugins, Discovered};
-pub use lifecycle::{activation_config, deactivate, migrate, reactivate_loaded};
+pub use discovery::{Discovered, record_discovered_plugins};
+pub use lifecycle::{activation_config, commit_consent, deactivate, migrate, reactivate_loaded};
 pub use loader::{
     load_installed, load_installed_with_config, load_plugin, load_plugin_with_config,
 };

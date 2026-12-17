@@ -1,7 +1,6 @@
 use super::{DbError, PluginGrantRow, RowError, SynraDb, params};
 
 impl SynraDb {
-
     /// What the user granted and refused, with the manifest the decision was made against.
     ///
     /// The digest is carried back for one reason: an upgrade whose manifest has a different digest is a request for
@@ -19,7 +18,9 @@ impl SynraDb {
         let mut statement = self
             .connection
             .prepare(&sql)
-            .map_err(|error| DbError::Statement { why: error.to_string() })?;
+            .map_err(|error| DbError::Statement {
+                why: error.to_string(),
+            })?;
         let rows = statement
             .query_map(params![plugin_id], |row| {
                 Ok(PluginGrantRow::from_columns(
@@ -29,11 +30,17 @@ impl SynraDb {
                     row.get::<_, Option<String>>(3)?.as_deref(),
                 ))
             })
-            .map_err(|error| DbError::Statement { why: error.to_string() })?
+            .map_err(|error| DbError::Statement {
+                why: error.to_string(),
+            })?
             .collect::<Result<Vec<Result<PluginGrantRow, RowError>>, _>>()
-            .map_err(|error| DbError::Statement { why: error.to_string() })?;
+            .map_err(|error| DbError::Statement {
+                why: error.to_string(),
+            })?;
 
-        rows.into_iter().collect::<Result<Vec<PluginGrantRow>, RowError>>().map_err(DbError::from)
+        rows.into_iter()
+            .collect::<Result<Vec<PluginGrantRow>, RowError>>()
+            .map_err(DbError::from)
     }
 
     /// Records what the user decided about each capability a plugin declares.
@@ -66,34 +73,68 @@ impl SynraDb {
         manifest_digest: &str,
     ) -> Result<usize, DbError> {
         timed_write!(self, "plugin", {
-            let transaction =
-                self.connection
-                    .unchecked_transaction()
-                    .map_err(|error| DbError::Statement {
-                        why: error.to_string(),
-                    })?;
-            let mut statement = transaction.prepare(
-                    "INSERT INTO plugin_grants (plugin_id, capability, granted, decided_ms, manifest_digest) \
-                     VALUES (?1, ?2, ?3, ?4, ?5) \
-                     ON CONFLICT(plugin_id, capability) DO UPDATE SET \
-                        granted = excluded.granted, \
-                        decided_ms = excluded.decided_ms, \
-                        manifest_digest = excluded.manifest_digest",
-                )
-                .map_err(|error| DbError::Statement { why: error.to_string() })?;
+            let transaction = self
+                .connection
+                .unchecked_transaction()
+                .map_err(|error| statement_error(&error))?;
+            write_grants(
+                &transaction,
+                plugin_id,
+                decisions,
+                decided_ms,
+                manifest_digest,
+            )?;
+            transaction
+                .commit()
+                .map_err(|error| statement_error(&error))?;
+            Ok(decisions.len())
+        })
+    }
 
-            let mut written = 0usize;
-            for (capability, granted) in decisions {
-                statement
-                    .execute(params![plugin_id, capability, i64::from(*granted), decided_ms, manifest_digest])
-                    .map_err(|error| DbError::Statement { why: error.to_string() })?;
-                written += 1;
+    /// Replace all decisions for one manifest and its trust flag in a single commit.
+    /// Returns false if the plugin no longer exists. Its enabled preference is unchanged.
+    ///
+    /// # Errors
+    /// A failed write rolls back trust, grants and the authority revision together.
+    pub fn record_plugin_consent(
+        &self,
+        plugin_id: &str,
+        decisions: &[(String, bool)],
+        trusted: bool,
+        decided_ms: i64,
+        manifest_digest: &str,
+    ) -> Result<bool, DbError> {
+        timed_write!(self, "plugin", {
+            let transaction = self
+                .connection
+                .unchecked_transaction()
+                .map_err(|error| statement_error(&error))?;
+            let found = transaction
+                .execute(
+                    "UPDATE plugins SET trusted = ?2, updated_at_ms = ?3 WHERE plugin_id = ?1",
+                    params![plugin_id, i64::from(trusted), decided_ms],
+                )
+                .map_err(|error| statement_error(&error))?;
+            if found == 0 {
+                return Ok(false);
             }
-            drop(statement);
-            transaction.commit().map_err(|error| DbError::Statement {
-                why: error.to_string(),
-            })?;
-            Ok(written)
+            transaction
+                .execute(
+                    "DELETE FROM plugin_grants WHERE plugin_id = ?1",
+                    [plugin_id],
+                )
+                .map_err(|error| statement_error(&error))?;
+            write_grants(
+                &transaction,
+                plugin_id,
+                decisions,
+                decided_ms,
+                manifest_digest,
+            )?;
+            transaction
+                .commit()
+                .map_err(|error| statement_error(&error))?;
+            Ok(true)
         })
     }
 
@@ -116,23 +157,72 @@ impl SynraDb {
     /// [`DbError::Statement`] when either delete is refused. The transaction is dropped unfinished, so nothing changed.
     pub fn remove_plugin(&mut self, plugin_id: &str) -> Result<bool, DbError> {
         timed_write!(self, "plugin", {
-            let transaction = self
-                .connection
-                .transaction()
-                .map_err(|error| DbError::Statement { why: error.to_string() })?;
+            let transaction =
+                self.connection
+                    .transaction()
+                    .map_err(|error| DbError::Statement {
+                        why: error.to_string(),
+                    })?;
             let removed = transaction
-                .execute("DELETE FROM plugins WHERE plugin_id = ?1", params![plugin_id])
-                .map_err(|error| DbError::Statement { why: error.to_string() })?;
+                .execute(
+                    "DELETE FROM plugins WHERE plugin_id = ?1",
+                    params![plugin_id],
+                )
+                .map_err(|error| DbError::Statement {
+                    why: error.to_string(),
+                })?;
             // ★ The decisions go with it. A grant recorded against a plugin that no longer exists is not history worth
             // keeping — `plugin_grants` is the current state, not a log — and leaving the rows would mean a reinstall
             // inherited the old consent, which is the one thing consent must never do.
             transaction
-                .execute("DELETE FROM plugin_grants WHERE plugin_id = ?1", params![plugin_id])
-                .map_err(|error| DbError::Statement { why: error.to_string() })?;
-            transaction
-                .commit()
-                .map_err(|error| DbError::Statement { why: error.to_string() })?;
+                .execute(
+                    "DELETE FROM plugin_grants WHERE plugin_id = ?1",
+                    params![plugin_id],
+                )
+                .map_err(|error| DbError::Statement {
+                    why: error.to_string(),
+                })?;
+            transaction.commit().map_err(|error| DbError::Statement {
+                why: error.to_string(),
+            })?;
             Ok(removed > 0)
         })
     }
+}
+
+fn statement_error(error: &rusqlite::Error) -> DbError {
+    DbError::Statement {
+        why: error.to_string(),
+    }
+}
+
+fn write_grants(
+    transaction: &rusqlite::Transaction<'_>,
+    plugin_id: &str,
+    decisions: &[(String, bool)],
+    decided_ms: i64,
+    manifest_digest: &str,
+) -> Result<(), DbError> {
+    let mut statement = transaction.prepare(
+            "INSERT INTO plugin_grants (plugin_id, capability, granted, decided_ms, manifest_digest) \
+             VALUES (?1, ?2, ?3, ?4, ?5) \
+             ON CONFLICT(plugin_id, capability) DO UPDATE SET \
+                granted = excluded.granted, \
+                decided_ms = excluded.decided_ms, \
+                manifest_digest = excluded.manifest_digest",
+        )
+        .map_err(|error| statement_error(&error))?;
+
+    for (capability, granted) in decisions {
+        statement
+            .execute(params![
+                plugin_id,
+                capability,
+                i64::from(*granted),
+                decided_ms,
+                manifest_digest
+            ])
+            .map_err(|error| statement_error(&error))?;
+    }
+    Ok(())
 }

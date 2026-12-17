@@ -171,3 +171,34 @@ fn denying_every_capability_records_the_refusal_and_withdraws_trust() {
     // `trusted` set would leave the plugin one `enable` away from running with nothing granted.
     assert!(!row.trusted);
 }
+
+#[test]
+fn changing_consent_removes_old_grants_even_when_reloading_fails() {
+    let dir = TempDir::new("consent-reload");
+    let runtime = runtime(dir.path());
+    let plugin = "@acme/reload";
+    let id = synra_protocol::PluginId::parse(plugin).unwrap();
+    write_plugin(
+        &runtime.plugins_dir,
+        plugin,
+        r#"{"cap": "log:*"}, {"cap": "device:list"}"#,
+    );
+    install(&runtime, plugin, 1, 0);
+    let full = ["log:*".to_owned(), "device:list".to_owned()];
+    runtime.plugin_consent(plugin, &full).unwrap();
+    let list = synra_capability::Capability::parse("device:list").unwrap();
+    assert!(runtime.plugins.lock().grants(&id).unwrap().contains(&list));
+
+    runtime.plugin_consent(plugin, &full[..1]).unwrap();
+    assert!(!runtime.plugins.lock().grants(&id).unwrap().contains(&list));
+    runtime.plugin_consent(plugin, &full).unwrap();
+    assert!(runtime.plugins.lock().grants(&id).unwrap().contains(&list));
+
+    let folder = runtime
+        .plugins_dir
+        .join(synra_store::sanitise_component(plugin));
+    std::fs::remove_file(folder.join("plugin.wasm")).unwrap();
+    runtime.plugin_consent(plugin, &full[..1]).unwrap();
+    assert!(!runtime.plugins.lock().contains(&id));
+    assert!(runtime.plugin_loads.lock().refusal_for(plugin).is_some());
+}

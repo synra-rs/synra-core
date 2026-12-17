@@ -108,3 +108,45 @@ fn queued_work_rechecks_persisted_receive_and_emit_authority() {
         );
     }
 }
+
+#[test]
+fn a_warm_event_handler_loses_and_regains_its_storage_grant() {
+    let rig = Rig::new(false, None);
+    let emit = |text: &str| {
+        let payload = serde_json::json!({"text": text});
+        assert!(matches!(
+            rig.emit(payload, TraceId::new()),
+            CallOutcome::Ok(_)
+        ));
+    };
+    let grant = |allowed| {
+        rig.db
+            .lock()
+            .record_grants(
+                rig.receiver.id.as_str(),
+                &[("storage:local:write".to_owned(), allowed)],
+                2,
+                &synra_plugin_api::manifest_digest(&rig.receiver.manifest),
+            )
+            .unwrap();
+    };
+    emit("before");
+    wait(|| rig.service.report().delivered == 1);
+    let original = rig.stored("received").unwrap();
+    assert_eq!(rig.stored("calls").as_deref(), Some("1"));
+
+    // The subscription is still valid. Only the guest's host call should be denied.
+    grant(false);
+    emit("revoked");
+    wait(|| rig.service.report().refused > 0);
+    assert_eq!(rig.stored("received"), Some(original));
+    assert_eq!(rig.stored("calls").as_deref(), Some("1"));
+
+    grant(true);
+    emit("after");
+    wait(|| rig.service.report().delivered == 2);
+    assert_eq!(rig.stored("calls").as_deref(), Some("2"));
+    let received: serde_json::Value =
+        serde_json::from_str(&rig.stored("received").unwrap()).unwrap();
+    assert_eq!(received["payload"]["text"], "after");
+}

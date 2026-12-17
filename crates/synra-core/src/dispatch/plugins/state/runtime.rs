@@ -66,8 +66,15 @@ impl PluginSet {
                 id: execution.plugin.clone(),
             });
         }
-        if let Some(loaded) = self.loaded.get_mut(&execution.plugin) {
+        if let Some(loaded) = self.loaded.get_mut(&execution.plugin)
+            && loaded.authority.grants.iter().ne(grants.iter())
+        {
+            // The linker reads its own grant snapshot. Refresh every pooled instance,
+            // preserving guest state, shared rate budgets and the audit buffer.
             loaded.authority.grants = grants;
+            for instance in loaded.live.values_mut() {
+                instance.set_session(loaded.authority.session_for(&execution.plugin, &self.host));
+            }
         }
         self.call_traced(
             &execution.plugin,

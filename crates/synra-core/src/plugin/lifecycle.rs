@@ -81,3 +81,35 @@ pub fn deactivate(set: &mut PluginSet, id: &PluginId, now_ms: u64) {
     );
     set.unload(id);
 }
+
+/// Commit consent between guest calls and retire any instance built with older grants.
+/// The host then applies its normal load policy. A refused compilation must never
+/// leave a previously authorized instance callable, even through fault recovery.
+///
+/// Returns false if the installation has disappeared.
+///
+/// # Errors
+/// Propagates store failures. Failed writes leave the running guest unchanged.
+pub fn commit_consent(
+    plugins: Option<&parking_lot::Mutex<PluginSet>>,
+    db: &parking_lot::Mutex<synra_store::SynraDb>,
+    id: &PluginId,
+    decision: &crate::consent::Decision,
+    now_ms: i64,
+) -> Result<bool, synra_store::DbError> {
+    let pairs = decision.pairs();
+    // Match dispatch's lock order. No guest code runs inside this critical section,
+    // including deactivate, which would still have access to the old permissions.
+    let mut set = plugins.map(parking_lot::Mutex::lock);
+    let installed = db.lock().record_plugin_consent(
+        id.as_str(),
+        &pairs,
+        decision.trusted(),
+        now_ms,
+        decision.digest(),
+    )?;
+    if let Some(runtime) = set.as_mut() {
+        runtime.unload(id);
+    }
+    Ok(installed)
+}

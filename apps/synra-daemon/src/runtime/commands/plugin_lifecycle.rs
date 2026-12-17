@@ -46,51 +46,47 @@ impl Runtime {
         // with, so an enable cannot start a plugin the start-up pass would have refused.
         if let Ok(id) = synra_protocol::ids::PluginId::try_from(plugin_id.to_owned()) {
             if enabled {
-                let should_run = {
-                    let db = self.db.lock();
-                    let rows = db
-                        .plugins()
-                        .map_err(|error| Refusal::new(ErrorCode::Internal, error.to_string()))?;
-                    // The database lock is released before the plugin set is taken: the two are never held in one
-                    // order here, so there is no second order for another command to deadlock on.
-                    drop(db);
-                    rows.into_iter()
-                        .find(|row| row.plugin_id == plugin_id)
-                        .is_some_and(|row| row.should_run())
-                };
-                if should_run {
-                    // Snapshot the environment; the loader owns short store reads and releases them before guest code.
-                    let activation = {
-                        let set = self.plugins.lock();
-                        synra_core::plugin::activation_config(set.host().as_ref())
-                    };
-                    let outcome = {
-                        let mut set = self.plugins.lock();
-                        synra_core::plugin::load_plugin_with_config(
-                            &mut set,
-                            &self.db,
-                            &self.plugins_dir,
-                            plugin_id,
-                            &self.revocations,
-                            &activation,
-                        )
-                    };
-                    match outcome {
-                        Ok(loaded) => self.plugin_loads.lock().record_loaded(loaded),
-                        Err(reason) => {
-                            self.plugin_loads
-                                .lock()
-                                .record_refused(plugin_id, reason.clone());
-                            return Err(Refusal::new(ErrorCode::PluginTrapped, reason));
-                        }
-                    }
-                }
+                self.load_if_enabled(plugin_id)?;
             } else {
                 synra_core::plugin::deactivate(&mut self.plugins.lock(), &id, now_ms());
                 self.plugin_loads.lock().record_unloaded(&id);
             }
         }
         self.plugins_value()
+    }
+
+    fn load_if_enabled(&self, plugin_id: &str) -> Result<(), Refusal> {
+        let mut set = self.plugins.lock();
+        // Read the current decision under the runtime lock, in the same order
+        // as consent writes. Release the store before running guest code.
+        let allowed = self
+            .db
+            .lock()
+            .plugin_is_allowed(plugin_id)
+            .map_err(|error| Refusal::new(ErrorCode::Internal, error.to_string()))?;
+        if !allowed {
+            return Ok(());
+        }
+        let activation = synra_core::plugin::activation_config(set.host().as_ref());
+        let outcome = synra_core::plugin::load_plugin_with_config(
+            &mut set,
+            &self.db,
+            &self.plugins_dir,
+            plugin_id,
+            &self.revocations,
+            &activation,
+        );
+        drop(set);
+        match outcome {
+            Ok(loaded) => self.plugin_loads.lock().record_loaded(loaded),
+            Err(reason) => {
+                self.plugin_loads
+                    .lock()
+                    .record_refused(plugin_id, reason.clone());
+                return Err(Refusal::new(ErrorCode::PluginTrapped, reason));
+            }
+        }
+        Ok(())
     }
 
     /// Records the user's decision about a plugin's capabilities.
@@ -101,7 +97,7 @@ impl Runtime {
     ///
     /// ★ **What the decision means is not decided here.** `synra_core::consent` owns the rule — one row per declared
     /// capability, trusted when anything was allowed — because the shell asks the same question and the two hosts had
-    /// answered it differently. This method moves that decision into the store and nothing else.
+    /// answered it differently. A new decision retires instances carrying the old grants.
     pub(super) fn command_plugin_consent(
         &self,
         plugin_id: &str,
@@ -125,15 +121,24 @@ impl Runtime {
         let decision = synra_core::consent::decide(&manifest, &text, granted)
             .map_err(|error| Refusal::new(ErrorCode::InvalidArgument, error.to_string()))?;
 
-        let now = i64::try_from(now_ms()).unwrap_or(i64::MAX);
-        {
-            // Scoped so the guard is gone before `plugins_value` reads the same table: this mutex is not reentrant, and a
-            // second lock on this thread would be a hang rather than an error.
-            let db = self.db.lock();
-            db.record_grants(plugin_id, &decision.pairs(), now, decision.digest())
-                .map_err(|error| Refusal::new(ErrorCode::Internal, error.to_string()))?;
-            db.set_plugin_trusted(plugin_id, decision.trusted(), now)
-                .map_err(|error| Refusal::new(ErrorCode::Internal, error.to_string()))?;
+        let id = synra_protocol::PluginId::parse(plugin_id)
+            .map_err(|error| Refusal::new(ErrorCode::InvalidArgument, error.to_string()))?;
+        let installed = synra_core::plugin::commit_consent(
+            Some(&self.plugins),
+            &self.db,
+            &id,
+            &decision,
+            i64::try_from(now_ms()).unwrap_or(i64::MAX),
+        )
+        .map_err(|error| Refusal::new(ErrorCode::Internal, error.to_string()))?;
+        if !installed {
+            return Err(Refusal::new(ErrorCode::PluginNotInstalled, plugin_id));
+        }
+        self.plugin_loads.lock().record_unloaded(&id);
+        // Consent was saved even if the remaining grants cannot cover a required
+        // import. The load report carries that refusal, as it does in the shell.
+        if decision.trusted() && self.plugin_loads.lock().safe_mode.is_none() {
+            let _ = self.load_if_enabled(plugin_id);
         }
         self.plugins_value()
     }
