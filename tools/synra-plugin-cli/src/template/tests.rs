@@ -30,6 +30,11 @@ fn every_template_produces_a_manifest_the_kernel_accepts() {
             .expect("a Cargo manifest")
             .parse::<toml_edit::DocumentMut>()
             .expect("valid Cargo TOML");
+        assert!(
+            cargo
+                .get("workspace")
+                .is_some_and(toml_edit::Item::is_table)
+        );
         let sdk = cargo
             .get("dependencies")
             .and_then(|dependencies| dependencies.get("synra-plugin-sdk"))
@@ -165,8 +170,8 @@ fn an_empty_title_is_refused() {
 #[test]
 fn the_refusal_says_which_field_and_why() {
     // The message is what an author reads at the moment they are least able to guess.
-    let error = Scaffold::new("@synra/chat", "0.1.0", "X", TemplateKind::Headless)
-        .expect_err("refused");
+    let error =
+        Scaffold::new("@synra/chat", "0.1.0", "X", TemplateKind::Headless).expect_err("refused");
     let text = error.to_string();
     assert!(text.contains("plugin id"), "{text}");
     assert!(text.len() > 30, "{text}");

@@ -138,6 +138,9 @@ name = "{name}"
 version = "0.1.0"
 edition = "2024"
 
+# Allow the project to build inside another Cargo workspace.
+[workspace]
+
 # A plugin is a library, not a binary: the kernel loads it, nothing runs it.
 [lib]
 crate-type = ["cdylib"]
