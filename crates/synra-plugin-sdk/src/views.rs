@@ -4,6 +4,14 @@ pub use crate::generated::bindings::synra::plugin::types::{
     ViewTree,
 };
 
+impl ViewEffect {
+    /// Ask to review a missing installation. Pass the status request ID returned
+    /// by the host. The user still decides whether to send the package.
+    pub fn request_sync(ticket: impl Into<String>) -> Self {
+        Self::RequestSync(ticket.into().into_bytes())
+    }
+}
+
 impl ViewNode {
     /// Request a trusted single-file picker for one proposed device.
     /// An accepted interaction carries a handle for `host::transfer_send`.

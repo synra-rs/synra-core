@@ -90,4 +90,6 @@ pub enum ViewEffect {
     Unchanged,
     /// Read and validate a fresh snapshot.
     Refresh,
+    /// Ask the foreground host to review the peer bound to a status receipt.
+    RequestSync(synra_protocol::RequestId),
 }

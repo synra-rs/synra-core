@@ -68,6 +68,7 @@ pub(super) fn exercise(instance: &mut dyn PluginInstance, host: &Stub) {
         }
     }
     check_counter(run(ViewCall::Read(1)), 1);
+    sync_effects(&mut run);
     for (id, reason) in [
         (2, "node count"),
         (3, "text limit"),
@@ -101,6 +102,28 @@ pub(super) fn exercise(instance: &mut dyn PluginInstance, host: &Stub) {
         matches!(run(ViewCall::Read(1)), CallOutcome::Failed { code, .. } if code == "staleView")
     );
     assert_eq!(host.called(), ["platform", "platform", "platform"]);
+}
+
+fn sync_effects(run: &mut impl FnMut(ViewCall) -> CallOutcome) {
+    for request in 1..=3 {
+        let effect = run(ViewCall::Interact {
+            id: 1,
+            node: 3,
+            binding: "sync".into(),
+            request,
+            attachment: None,
+        });
+        if request < 3 {
+            assert!(matches!(effect, CallOutcome::Trap { .. }));
+        } else {
+            assert_eq!(
+                effect,
+                CallOutcome::Effect(ViewEffect::RequestSync(
+                    "00000000-0000-4000-8000-000000000007".parse().unwrap()
+                ))
+            );
+        }
+    }
 }
 
 fn check_counter(outcome: CallOutcome, count: u32) {

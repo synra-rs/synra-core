@@ -94,6 +94,20 @@ impl EventService {
         plugin: &PluginId,
         ticket: RequestId,
     ) -> Result<DeviceId, SynraError> {
+        self.missing_peer_until(plugin, ticket)
+            .map(|(peer, _)| peer)
+    }
+
+    /// Give a confirmation panel the original deadline without extending the receipt.
+    /// Revalidate on confirmation because a newer selection can revoke it earlier.
+    ///
+    /// # Errors
+    /// Fails under the same conditions as [`Self::missing_peer`].
+    pub fn missing_peer_until(
+        &self,
+        plugin: &PluginId,
+        ticket: RequestId,
+    ) -> Result<(DeviceId, Instant), SynraError> {
         let source = self
             .state
             .lock()
@@ -119,6 +133,6 @@ impl EventService {
         if Instant::now() >= expiry {
             return Err(stale());
         }
-        Ok(binding.peer)
+        Ok((binding.peer, expiry))
     }
 }

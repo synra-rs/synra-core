@@ -68,6 +68,13 @@ impl Guest for Fixture {
     }
 
     fn interact(event: Interaction) -> Result<ViewEffect, ViewError> {
+        if event.binding == "sync" {
+            return Ok(ViewEffect::request_sync(match event.request {
+                1 => "x".repeat(4096),
+                2 => "X".repeat(36),
+                _ => "00000000-0000-4000-8000-000000000007".into(),
+            }));
+        }
         if event.id != 1 || event.node != 3 || event.binding != "increment" || event.request != 42 {
             return Err(ViewError::Rejected);
         }

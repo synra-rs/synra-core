@@ -1,9 +1,7 @@
 //! Decode guest-owned lists before post-return. Generated owned bindings would copy
 //! repeated references before the host could inspect their lengths.
 use super::super::StoreData;
-use super::super::bindings::synra::plugin::types::{
-    Interaction, ViewContext, ViewEffect as GuestEffect, ViewError,
-};
+use super::super::bindings::synra::plugin::types::{Interaction, ViewContext, ViewError};
 use super::{CallFailure, CallOutcome, EngineInstance};
 use synra_plugin_api::manifest::MAX_NAME_LEN;
 use synra_plugin_api::view::{
@@ -12,6 +10,17 @@ use synra_plugin_api::view::{
 };
 use wasmtime::Store;
 use wasmtime::component::{ComponentNamedList, ComponentType, Func, Lift, Lower, WasmList};
+
+#[derive(ComponentType, Lift)]
+#[component(variant)]
+enum GuestEffect {
+    #[component(name = "unchanged")]
+    Unchanged,
+    #[component(name = "refresh")]
+    Refresh,
+    #[component(name = "request-sync")]
+    RequestSync(WasmList<u8>),
+}
 
 #[derive(ComponentType, Lift)]
 #[component(record)]
@@ -76,9 +85,9 @@ impl EngineInstance {
                     language: language.clone(),
                     dark: *dark,
                 };
-                self.snapshot(export, (context,))
+                self.bounded(export, (context,), GuestTree::copy_bounded)
             }
-            ViewCall::Read(id) => self.snapshot(export, (*id,)),
+            ViewCall::Read(id) => self.bounded(export, (*id,), GuestTree::copy_bounded),
             ViewCall::Close(id) => {
                 self.invoke::<_, ()>(export, (*id,))?;
                 Ok(CallOutcome::Ok(String::new()))
@@ -97,36 +106,47 @@ impl EngineInstance {
                     request: *request,
                     attachment: attachment.map(|id| id.to_string()),
                 };
-                let (effect,) =
-                    self.invoke::<_, (Result<GuestEffect, ViewError>,)>(export, (interaction,))?;
-                Ok(match effect {
-                    Ok(GuestEffect::Refresh) => CallOutcome::Effect(ViewEffect::Refresh),
-                    Ok(GuestEffect::Unchanged) => CallOutcome::Effect(ViewEffect::Unchanged),
-                    Err(error) => refusal(error),
-                })
+                self.bounded(export, (interaction,), GuestEffect::copy_bounded)
             }
         }
     }
 
-    fn snapshot<P: ComponentNamedList + Lower>(
+    fn bounded<P: ComponentNamedList + Lower, R: ComponentType + Lift>(
         &mut self,
         export: Func,
         params: P,
+        copy: fn(&R, &mut Store<StoreData>) -> anyhow::Result<CallOutcome>,
     ) -> Result<CallOutcome, CallFailure> {
         let func = export
-            .typed::<P, (Result<GuestTree, ViewError>,)>(&self.store)
+            .typed::<P, (Result<R, ViewError>,)>(&self.store)
             .map_err(CallFailure::Trap)?;
-        let (tree,) = func
+        let (answer,) = func
             .call(&mut self.store, params)
             .map_err(CallFailure::Trap)?;
         // A successful call needs post-return even when a nested list fails to lift.
-        let result = match tree {
-            Ok(tree) => tree.copy_bounded(&mut self.store),
+        let result = match answer {
+            Ok(value) => copy(&value, &mut self.store),
             Err(error) => Ok(refusal(error)),
         };
         func.post_return(&mut self.store)
             .map_err(CallFailure::Trap)?;
         result.map_err(CallFailure::Trap)
+    }
+}
+
+impl GuestEffect {
+    fn copy_bounded(&self, store: &mut Store<StoreData>) -> anyhow::Result<CallOutcome> {
+        Ok(CallOutcome::Effect(match self {
+            Self::Refresh => ViewEffect::Refresh,
+            Self::Unchanged => ViewEffect::Unchanged,
+            Self::RequestSync(bytes) => {
+                anyhow::ensure!(bytes.len() == 36, "invalid sync request size");
+                let raw = std::str::from_utf8(bytes.as_le_slice(&*store))?;
+                let id = raw.parse::<synra_protocol::RequestId>()?;
+                anyhow::ensure!(id.to_string() == raw, "invalid sync request");
+                ViewEffect::RequestSync(id)
+            }
+        }))
     }
 }
 

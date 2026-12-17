@@ -86,9 +86,12 @@ interface types {
         rejected,
     }
 
-    enum view-effect {
+    variant view-effect {
         unchanged,
         refresh,
+        /// Request the host's confirmation for a delivered missing result. The only
+        /// argument is the UTF-8 request UUID. This effect never sends a package.
+        request-sync(list<u8>),
     }
 
     /// How loud a log line is, matching the host's own levels.
