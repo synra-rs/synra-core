@@ -46,10 +46,10 @@ mod run;
 mod session;
 
 pub use errors::{CallError, CallResult};
-pub use host::Host;
-pub use platform::PlatformAction;
 #[cfg(test)]
 pub(crate) use helpers::{json_array, json_string};
+pub use host::Host;
+pub use platform::PlatformAction;
 
 /// What one host call is checked against.
 ///
@@ -124,6 +124,15 @@ pub fn implemented() -> Vec<(&'static str, &'static str)> {
         .collect();
     pairs.sort_unstable();
     pairs
+}
+
+/// Shared time base for guest deadlines and host-side wakeups, in whole milliseconds.
+/// It has no relationship to UTC and cannot be used across restarts.
+#[must_use]
+pub fn monotonic_ms() -> u64 {
+    use std::{sync::LazyLock, time::Instant};
+    static START: LazyLock<Instant> = LazyLock::new(Instant::now);
+    u64::try_from(START.elapsed().as_millis()).unwrap_or(u64::MAX)
 }
 
 #[cfg(test)]

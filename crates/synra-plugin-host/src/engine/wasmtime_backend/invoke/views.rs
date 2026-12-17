@@ -22,6 +22,8 @@ enum GuestEffect {
     Refresh,
     #[component(name = "request-sync")]
     RequestSync(WasmList<u8>),
+    #[component(name = "refresh-at")]
+    RefreshAt(u64),
 }
 
 #[derive(ComponentType, Lift)]
@@ -159,6 +161,7 @@ impl GuestEffect {
     fn copy_bounded(&self, store: &mut Store<StoreData>) -> anyhow::Result<CallOutcome> {
         Ok(CallOutcome::Effect(match self {
             Self::Refresh => ViewEffect::Refresh,
+            Self::RefreshAt(ms) => ViewEffect::RefreshAt(*ms),
             Self::Unchanged => ViewEffect::Unchanged,
             Self::RequestSync(bytes) => {
                 anyhow::ensure!(bytes.len() == 36, "invalid sync request size");

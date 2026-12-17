@@ -30,6 +30,8 @@ fn rust_guest_round_trips_through_the_sdk_and_generated_host() {
     assert_eq!(
         compiled.imports(),
         [
+            "synra:plugin/host#env-monotonic-ms",
+            "synra:plugin/host#env-request-id",
             "synra:plugin/host#env-sdk-version",
             "synra:plugin/host#platform-open-url"
         ]

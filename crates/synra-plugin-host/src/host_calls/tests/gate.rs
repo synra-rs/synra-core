@@ -91,7 +91,7 @@ fn a_gated_call_without_the_capability_is_refused_and_does_not_reach_the_host() 
 
 #[test]
 fn the_ungated_functions_reach_the_host_with_nothing_granted() {
-    // ★ The five `env-*` queries exist because a plugin needs the answers *before* it can decide what to ask for;
+    // ★ The `env-*` queries exist because a plugin needs the answers *before* it can decide what to ask for;
     // gating them would mean requesting a capability to discover whether it wants it.
     let host = Stub::default();
     let grants = CapabilitySet::new();
@@ -131,6 +131,21 @@ fn the_ungated_functions_reach_the_host_with_nothing_granted() {
         calls.call("synra:plugin/host#platform-capabilities", ""),
         Ok("[\"platform:notify\"]".to_owned())
     );
+    let before = crate::host_calls::monotonic_ms();
+    let reading = calls
+        .call("synra:plugin/host#env-monotonic-ms", "")
+        .expect("a clock read needs no grant")
+        .parse::<u64>()
+        .expect("milliseconds");
+    assert!((before..=crate::host_calls::monotonic_ms()).contains(&reading));
+    let mut id = || {
+        calls
+            .call("synra:plugin/host#env-request-id", "")
+            .expect("a correlation ID needs no grant")
+            .parse::<synra_protocol::RequestId>()
+            .expect("request ID")
+    };
+    assert_ne!(id(), id());
     // None of these is audited: there is no capability for them to be a record *about*.
     assert!(audit.is_empty(), "{audit:?}");
 }

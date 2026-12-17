@@ -65,10 +65,8 @@ impl<'a> HostCalls<'a> {
     ///
     /// # Why every gated function is rate limited and the ungated ones are not
     ///
-    /// Because the five `env-*` queries and the two `*-capabilities`/`plugin-id` calls are reads of a constant: a
-    /// plugin that called one a million times costs the host a million string copies and nothing else, and it needs
-    /// them *before* it knows what to ask for. Everything else either takes a lock, touches a disk or leaves the
-    /// process, which is what a rate limit is for.
+    /// Ungated queries read small local facts, including the process clock. Gated functions
+    /// can perform I/O, acquire application locks or communicate outside this process.
     #[must_use]
     pub fn rate_kind(import_name: &str) -> RateKind {
         // Grouped by what the call *costs*, not by which domain it is in: a storage write and a storage read are the

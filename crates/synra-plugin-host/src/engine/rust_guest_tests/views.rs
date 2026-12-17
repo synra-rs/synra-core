@@ -139,6 +139,19 @@ fn submissions(run: &mut impl FnMut(ViewCall) -> CallOutcome) {
 }
 
 fn sync_effects(run: &mut impl FnMut(ViewCall) -> CallOutcome) {
+    let start = crate::host_calls::monotonic_ms();
+    let effect = run(ViewCall::Interact {
+        id: 1,
+        node: 3,
+        binding: "wait".into(),
+        request: 44,
+        input: ViewInput::Press,
+    });
+    let CallOutcome::Effect(ViewEffect::RefreshAt(at)) = effect else {
+        panic!("missing refresh deadline: {effect:?}");
+    };
+    assert!((start + 5000..=crate::host_calls::monotonic_ms() + 5000).contains(&at));
+
     for request in 1..=3 {
         let effect = run(ViewCall::Interact {
             id: 1,

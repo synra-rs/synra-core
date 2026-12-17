@@ -45,6 +45,8 @@ impl HostCalls<'_> {
             "env-host-kind" => Ok(host.host_kind()),
             "env-locale" => Ok(host.locale()),
             "env-dark-mode" => Ok(host.dark_mode().to_string()),
+            "env-monotonic-ms" => Ok(super::monotonic_ms().to_string()),
+            "env-request-id" => Ok(synra_protocol::RequestId::new().to_string()),
             "env-can" => Ok(host.can(plugin, argument).to_string()),
             "platform-capabilities" => Ok(json_array(&host.platform_capabilities())),
             "plugin-id" => Ok(plugin.to_string()),

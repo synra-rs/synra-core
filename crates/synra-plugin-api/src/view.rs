@@ -137,4 +137,6 @@ pub enum ViewEffect {
     Refresh,
     /// Ask the foreground host to review the peer bound to a status receipt.
     RequestSync(synra_protocol::RequestId),
+    /// Refresh immediately and schedule one more read at a host-local monotonic deadline.
+    RefreshAt(u64),
 }

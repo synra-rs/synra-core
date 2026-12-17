@@ -1,17 +1,19 @@
 synra:plugin@1.0.0
 world plugin
-import host (37 function(s))
+import host (39 function(s))
 export lifecycle (5 function(s))
 export share (2 function(s))
 export actions (1 function(s))
 export views (4 function(s))
-30 gated function(s), 7 ungated, 25 distinct capabilit(ies)
+30 gated function(s), 9 ungated, 25 distinct capabilit(ies)
 
 ungated:
   env-sdk-version: reads a fact about the environment
   env-host-kind: reads a fact about the environment
   env-locale: reads a fact about the environment
   env-dark-mode: reads a fact about the environment
+  env-monotonic-ms: reads a fact about the environment
+  env-request-id: reads a fact about the environment
   env-can: reads a fact about the environment
   platform-capabilities: reads a fact about the environment
   plugin-id: reads a fact about the environment

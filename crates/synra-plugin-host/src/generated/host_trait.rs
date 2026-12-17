@@ -18,6 +18,10 @@ pub trait Host {
     fn env_locale() -> String;
     /// `env-dark-mode`. Ungated: it reads a fact about the environment.
     fn env_dark_mode() -> bool;
+    /// `env-monotonic-ms`. Ungated: it reads a fact about the environment.
+    fn env_monotonic_ms() -> u64;
+    /// `env-request-id`. Ungated: it reads a fact about the environment.
+    fn env_request_id() -> String;
     /// `env-can`. Ungated: it reads a fact about the environment.
     fn env_can(capability: String) -> bool;
     /// `log`. Requires `log:*`. The contract documents it.

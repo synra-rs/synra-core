@@ -20,6 +20,10 @@ pub const ENV_HOST_KIND_IMPORT: &str = "synra:plugin/host#env-host-kind";
 pub const ENV_LOCALE_IMPORT: &str = "synra:plugin/host#env-locale";
 /// The import name for `env-dark-mode`.
 pub const ENV_DARK_MODE_IMPORT: &str = "synra:plugin/host#env-dark-mode";
+/// The import name for `env-monotonic-ms`.
+pub const ENV_MONOTONIC_MS_IMPORT: &str = "synra:plugin/host#env-monotonic-ms";
+/// The import name for `env-request-id`.
+pub const ENV_REQUEST_ID_IMPORT: &str = "synra:plugin/host#env-request-id";
 /// The import name for `env-can`.
 pub const ENV_CAN_IMPORT: &str = "synra:plugin/host#env-can";
 /// The import name for `log`.

@@ -28,6 +28,8 @@ pub const HOST_FUNCTIONS: &[(&str, Option<&str>)] = &[
     ("synra:plugin/host#env-dark-mode", None),
     ("synra:plugin/host#env-host-kind", None),
     ("synra:plugin/host#env-locale", None),
+    ("synra:plugin/host#env-monotonic-ms", None),
+    ("synra:plugin/host#env-request-id", None),
     ("synra:plugin/host#env-sdk-version", None),
     ("synra:plugin/host#event-emit", Some("event:emit:*")),
     ("synra:plugin/host#input-session", Some("device:input")),

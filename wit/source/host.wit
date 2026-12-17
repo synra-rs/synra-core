@@ -1,15 +1,12 @@
 /// What the host offers a plugin.
 ///
-/// Every function except the five `env-*` queries is gated: the gate is checked before the call runs, and the
-/// capability it needs is the annotation above it.
+/// Each import declares its capability or explicitly identifies an ungated query.
 interface host {
     use types.{log-level, device-target, envelope, outcome, error};
 
     // ── Ungated: read-only facts about the environment ───────────────────────────────────────────────
     //
-    // These five are the exception the design document names. Each answers a question a plugin needs the answer to
-    // *before* it can decide what to ask for — what version of the host this is, whether a dark theme is set — so
-    // gating them would mean a plugin had to request a capability to discover whether it wants it.
+    // These queries expose no device, file or user content.
 
     /// The host SDK's version.
     /// @ungated
@@ -26,6 +23,15 @@ interface host {
     /// Whether the interface is in a dark theme.
     /// @ungated
     env-dark-mode: func() -> bool;
+
+    /// Milliseconds on a monotonic clock local to this host process. Never persist
+    /// a deadline or compare it with a timestamp from another device.
+    /// @ungated
+    env-monotonic-ms: func() -> u64;
+
+    /// Fresh opaque correlation ID for a new exchange. Carries no authority.
+    /// @ungated
+    env-request-id: func() -> string;
 
     /// Whether the plugin may use a capability, without using it.
     ///

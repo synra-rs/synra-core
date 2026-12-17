@@ -72,6 +72,14 @@ impl Guest for Fixture {
     }
 
     fn interact(event: Interaction) -> Result<ViewEffect, ViewError> {
+        if event.binding == "wait" {
+            if synra_plugin_sdk::host::env_request_id() == synra_plugin_sdk::host::env_request_id()
+            {
+                return Err(ViewError::Rejected);
+            }
+            let now = synra_plugin_sdk::host::env_monotonic_ms();
+            return Ok(ViewEffect::RefreshAt(now.saturating_add(5000)));
+        }
         if event.binding == "submit" {
             return match event.input {
                 synra_plugin_sdk::views::ViewInput::Submitted(value) if value == "输入🙂" => {

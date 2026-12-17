@@ -105,6 +105,9 @@ interface types {
         /// Request the host's confirmation for a delivered missing result. The only
         /// argument is the UTF-8 request UUID. This effect never sends a package.
         request-sync(list<u8>),
+        /// Read now and request one additional read at this env-monotonic-ms
+        /// deadline. Replaces the page's previous deadline. Never replay the action.
+        refresh-at(u64),
     }
 
     /// How loud a log line is, matching the host's own levels.

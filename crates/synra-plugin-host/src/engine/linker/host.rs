@@ -59,6 +59,7 @@ impl types::Host for StoreData {}
 impl host::Host for StoreData {
     text_zero! {
         env_sdk_version => "env-sdk-version",
+        env_request_id => "env-request-id",
         env_host_kind => "env-host-kind",
         env_locale => "env-locale",
         plugin_id => "plugin-id",
@@ -99,6 +100,10 @@ impl host::Host for StoreData {
 
     fn env_dark_mode(&mut self) -> wasmtime::Result<bool> {
         Ok(text(self, "env-dark-mode", "")?.parse()?)
+    }
+
+    fn env_monotonic_ms(&mut self) -> wasmtime::Result<u64> {
+        Ok(text(self, "env-monotonic-ms", "")?.parse()?)
     }
 
     fn env_can(&mut self, capability: String) -> wasmtime::Result<bool> {
