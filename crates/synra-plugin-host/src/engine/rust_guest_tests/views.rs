@@ -98,11 +98,42 @@ pub(super) fn exercise(instance: &mut dyn PluginInstance, host: &Stub) {
         if target.to_string() == "00000000-0000-4000-8000-000000000001" && &**binding == "send")
     );
     submissions(&mut run);
+    grid_and_schedule(&mut run);
     assert!(run(ViewCall::Close(1)).is_ok());
     assert!(
         matches!(run(ViewCall::Read(1)), CallOutcome::Failed { code, .. } if code == "staleView")
     );
     assert_eq!(host.called(), ["platform", "platform", "platform"]);
+}
+
+fn grid_and_schedule(run: &mut impl FnMut(ViewCall) -> CallOutcome) {
+    let CallOutcome::View { nodes, .. } = run(ViewCall::Read(20)) else {
+        panic!("grid")
+    };
+    assert_eq!(
+        nodes[0].component,
+        Component::Grid {
+            columns: 3,
+            children: Box::new([1])
+        }
+    );
+    for id in [21, 22] {
+        assert!(matches!(run(ViewCall::Read(id)), CallOutcome::Trap { .. }));
+    }
+    let mut schedule = |request| {
+        run(ViewCall::Interact {
+            id: 1,
+            node: 1,
+            binding: "schedule".into(),
+            request,
+            input: ViewInput::Press,
+        })
+    };
+    assert_eq!(
+        schedule(16),
+        CallOutcome::Effect(ViewEffect::RefreshSchedule((0..16).collect()))
+    );
+    assert!(matches!(schedule(17), CallOutcome::Trap { .. }));
 }
 
 fn submissions(run: &mut impl FnMut(ViewCall) -> CallOutcome) {

@@ -1,13 +1,13 @@
 use super::*;
 
 #[test]
-fn activation_carries_the_hosts_locale_and_theme() {
-    // ★ `activate` receives a JSON object, and the SDK's own example reads `config.locale`. An empty object withheld a
-    // fact the host already knows; this asserts the two fields are the host's own answers rather than constants.
+fn activation_carries_the_hosts_locale_theme_and_native_platform() {
+    // The host, not the remote device or the guest's wasm32 target, supplies the local OS.
     let config: serde_json::Value =
         serde_json::from_str(&activation_config(&RefusingHost)).expect("the config is JSON");
     assert_eq!(config["locale"], "en-GB");
     assert_eq!(config["darkMode"], false);
+    assert_eq!(config["platform"], std::env::consts::OS);
 }
 
 #[test]
@@ -24,7 +24,9 @@ fn a_plugin_that_refuses_to_activate_is_not_left_loaded() {
     let (mut set, backend) = set();
     backend.script_for(
         "@acme/hello",
-        &Work::Activate { config_json: activation_config(&RefusingHost) },
+        &Work::Activate {
+            config_json: activation_config(&RefusingHost),
+        },
         Scripted::Failed {
             code: "invalidArgument".to_owned(),
             message: "the settings are nonsense".to_owned(),
@@ -41,10 +43,19 @@ fn a_plugin_that_refuses_to_activate_is_not_left_loaded() {
         &activation_config(&RefusingHost),
     );
 
-    assert!(summary.is_empty(), "a plugin that refused to start was left loaded: {:?}", summary.loaded);
-    let reason = summary.refusal_for("@acme/hello").expect("a refusal, not silence");
+    assert!(
+        summary.is_empty(),
+        "a plugin that refused to start was left loaded: {:?}",
+        summary.loaded
+    );
+    let reason = summary
+        .refusal_for("@acme/hello")
+        .expect("a refusal, not silence");
     assert!(reason.contains("activate"), "{reason}");
-    assert!(reason.contains("the settings are nonsense"), "the plugin's own sentence is carried: {reason}");
+    assert!(
+        reason.contains("the settings are nonsense"),
+        "the plugin's own sentence is carried: {reason}"
+    );
     assert!(!set.contains(&PluginId::try_from("@acme/hello".to_owned()).expect("an id")));
     let _ = std::fs::remove_dir_all(&root);
 }
@@ -72,8 +83,17 @@ fn a_plugin_the_user_enabled_and_confirmed_loads_with_the_granted_capabilities()
 
     assert_eq!(summary.len(), 1, "refused: {:?}", summary.refused);
     let id = PluginId::try_from("@acme/hello".to_owned()).expect("an id");
-    let held: Vec<String> = set.grants(&id).expect("the plugin is loaded").iter().map(ToString::to_string).collect();
-    assert_eq!(held, vec!["log:info".to_owned()], "the granted set, not the requested one: {held:?}");
+    let held: Vec<String> = set
+        .grants(&id)
+        .expect("the plugin is loaded")
+        .iter()
+        .map(ToString::to_string)
+        .collect();
+    assert_eq!(
+        held,
+        vec!["log:info".to_owned()],
+        "the granted set, not the requested one: {held:?}"
+    );
     let _ = std::fs::remove_dir_all(&root);
 }
 
@@ -104,7 +124,10 @@ fn safe_mode_loads_nothing_and_says_why() {
             .expect("the report is written");
     }
     let safe = crashes.verdict(1_000);
-    assert!(!safe.allows_plugins(), "three crashes in one location did not reach safe mode: {safe:?}");
+    assert!(
+        !safe.allows_plugins(),
+        "three crashes in one location did not reach safe mode: {safe:?}"
+    );
 
     let (mut set, _backend) = set();
     let summary = load_installed(
@@ -115,11 +138,22 @@ fn safe_mode_loads_nothing_and_says_why() {
         &synra_plugin_api::revocation::RevocationList::empty(),
     );
 
-    assert!(summary.is_empty(), "safe mode loaded something: {:?}", summary.loaded);
+    assert!(
+        summary.is_empty(),
+        "safe mode loaded something: {:?}",
+        summary.loaded
+    );
     // ★ Not in `refused`: this plugin did not fail, it was never examined. Reporting it as a refusal would put a plugin
     // author on a bug report for the host's own decision.
-    assert!(summary.refused.is_empty(), "a plugin was blamed for the host's decision: {:?}", summary.refused);
-    let why = summary.safe_mode.as_deref().expect("safe mode must explain itself");
+    assert!(
+        summary.refused.is_empty(),
+        "a plugin was blamed for the host's decision: {:?}",
+        summary.refused
+    );
+    let why = summary
+        .safe_mode
+        .as_deref()
+        .expect("safe mode must explain itself");
     assert!(why.contains("crashed 3 times"), "{why}");
     let _ = std::fs::remove_dir_all(&root);
 }

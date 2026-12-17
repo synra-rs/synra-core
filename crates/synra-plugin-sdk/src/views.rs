@@ -1,7 +1,7 @@
 pub use crate::exports::synra::plugin::views::Guest;
 pub use crate::generated::bindings::synra::plugin::types::{
-    FileButton, Interaction, TextEntry, ViewButton, ViewContext, ViewControl, ViewEffect,
-    ViewError, ViewInput, ViewNode, ViewTree,
+    ButtonGrid, FileButton, Interaction, TextEntry, ViewButton, ViewContext, ViewControl,
+    ViewEffect, ViewError, ViewInput, ViewNode, ViewTree,
 };
 
 impl ViewEffect {
@@ -13,6 +13,17 @@ impl ViewEffect {
 }
 
 impl ViewNode {
+    /// Button IDs in reading order. Request 2–5 columns, including a partial last row.
+    pub fn grid(id: u32, columns: u8, children: impl Into<Vec<u32>>) -> Self {
+        Self {
+            id,
+            control: ViewControl::Grid(ButtonGrid {
+                columns,
+                children: children.into(),
+            }),
+        }
+    }
+
     /// Single-line editor with an explicit submit button. The limit is 1–4096 UTF-8 bytes.
     pub fn edit_text(
         id: u32,

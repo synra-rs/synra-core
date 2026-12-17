@@ -41,6 +41,7 @@ pub fn activation_config(host: &dyn Host) -> String {
     serde_json::json!({
         "locale": host.locale(),
         "darkMode": host.dark_mode(),
+        "platform": std::env::consts::OS,
     })
     .to_string()
 }

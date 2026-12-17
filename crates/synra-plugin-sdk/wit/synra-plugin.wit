@@ -60,7 +60,13 @@ interface types {
         max-bytes: u32,
     }
 
-    /// An ordered column can only refer to other records in the same flat table.
+    /// Buttons in row-major order. The host controls spacing, size and wrapping.
+    record button-grid {
+        columns: u8,
+        children: list<u32>,
+    }
+
+    /// Containers refer to other records in the same flat table.
     variant view-control {
         column(list<u32>),
         text(list<u8>),
@@ -68,6 +74,7 @@ interface types {
         button(view-button),
         select-file(file-button),
         edit-text(text-entry),
+        grid(button-grid),
     }
 
     record view-node {
@@ -111,6 +118,9 @@ interface types {
         /// Read now and request one additional read at this env-monotonic-ms
         /// deadline. Replaces the page's previous deadline. Never replay the action.
         refresh-at(u64),
+        /// Replace pending read deadlines for concurrent operations. Up to 16
+        /// host-local instants. An empty list cancels the schedule.
+        refresh-schedule(list<u64>),
     }
 
     /// How loud a log line is, matching the host's own levels.

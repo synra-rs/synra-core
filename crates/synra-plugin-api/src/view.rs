@@ -7,6 +7,10 @@ pub const MAX_NODES: usize = 512;
 pub const MAX_DEPTH: usize = 24;
 /// Maximum direct children of one layout.
 pub const MAX_CHILDREN: usize = 64;
+/// Allowed width of a native button grid.
+pub const GRID_COLUMNS: std::ops::RangeInclusive<u8> = 2..=5;
+/// Maximum outstanding read deadlines from a single page.
+pub const MAX_REFRESH_TIMES: usize = 16;
 /// Sum of visible UTF-8 bytes in a snapshot.
 pub const MAX_TEXT_BYTES: usize = 64 * 1024;
 /// Maximum UTF-8 bytes in a text paragraph.
@@ -23,6 +27,13 @@ pub const MAX_EDITORS: usize = 8;
 pub enum Component {
     /// Ordered, nonempty group of child IDs.
     Column(Box<[u32]>),
+    /// A bounded set of action buttons in reading order.
+    Grid {
+        /// Preferred number of columns on a sufficiently wide surface.
+        columns: u8,
+        /// IDs of button nodes in row-major order.
+        children: Box<[u32]>,
+    },
     /// Read-only paragraph.
     Text(Arc<str>),
     /// Short status with neutral presentation.
@@ -129,7 +140,7 @@ pub enum ViewCall {
 }
 
 /// Presentation change requested after an interaction.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq)]
 pub enum ViewEffect {
     /// Keep the published contents.
     Unchanged,
@@ -139,4 +150,6 @@ pub enum ViewEffect {
     RequestSync(synra_protocol::RequestId),
     /// Refresh immediately and schedule one more read at a host-local monotonic deadline.
     RefreshAt(u64),
+    /// Refresh now and replace the list of additional host-local deadlines.
+    RefreshSchedule(Box<[u64]>),
 }

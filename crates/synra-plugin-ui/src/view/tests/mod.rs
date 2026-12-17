@@ -1,3 +1,4 @@
+mod grid;
 mod limits;
 mod text_entry;
 

@@ -66,12 +66,23 @@ impl Guest for Fixture {
             17 => vec![ViewNode::edit_text(0, "内容", "submit", 0)],
             18 => vec![ViewNode::edit_text(0, "内容", "submit", 4097)],
             19 => vec![ViewNode::edit_text(0, "a".repeat(129), "submit", 80)],
+            20..=22 => vec![
+                ViewNode::grid(
+                    0,
+                    if id == 21 { 6 } else { 3 },
+                    if id == 22 { vec![1; 65] } else { vec![1] },
+                ),
+                ViewNode::button(1, "Send", "send", true),
+            ],
             _ => return Err(ViewError::Rejected),
         };
         Ok(ViewTree { root: 0, nodes })
     }
 
     fn interact(event: Interaction) -> Result<ViewEffect, ViewError> {
+        if event.binding == "schedule" {
+            return Ok(ViewEffect::RefreshSchedule((0..event.request).collect()));
+        }
         if event.binding == "wait" {
             if synra_plugin_sdk::host::env_request_id() == synra_plugin_sdk::host::env_request_id()
             {

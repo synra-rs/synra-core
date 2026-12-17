@@ -18,7 +18,7 @@ pub use synra_plugin_api::view::{
 pub struct Tree {
     /// Identifier of the single entry node.
     pub root: u32,
-    /// Records in arbitrary order. Only a column determines paint order.
+    /// Records in arbitrary order. Containers determine paint order.
     pub nodes: Vec<Node>,
 }
 
@@ -34,6 +34,9 @@ pub enum InvalidView {
     /// Empty or over-wide layout.
     #[error("invalid child count")]
     Children,
+    /// Unsupported column count or non-button grid content.
+    #[error("invalid button grid")]
+    Grid,
     /// Reference to an absent root or child.
     #[error("unknown view node")]
     MissingNode,

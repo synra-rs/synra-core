@@ -53,16 +53,20 @@ impl View {
         visited.insert(self.root);
         while let Some((id, depth)) = pending.pop() {
             let component = self.component(id).ok_or(InvalidView::MissingNode)?;
-            let Component::Column(children) = component else {
-                continue;
+            let children = match component {
+                Component::Column(children) | Component::Grid { children, .. } => children,
+                _ => continue,
             };
             if depth >= MAX_DEPTH {
                 return Err(InvalidView::Depth);
             }
             for &child in children {
                 // Mark before scheduling, so repeated edges cannot inflate the work list.
-                if !self.nodes.contains_key(&child) {
-                    return Err(InvalidView::MissingNode);
+                let child_node = self.component(child).ok_or(InvalidView::MissingNode)?;
+                if matches!(component, Component::Grid { .. })
+                    && !matches!(child_node, Component::Button { .. })
+                {
+                    return Err(InvalidView::Grid);
                 }
                 if !visited.insert(child) {
                     return Err(InvalidView::Graph);
@@ -79,7 +83,12 @@ impl View {
 
 fn validate_component(component: &Component, bindings: &[&str]) -> Result<usize, InvalidView> {
     match component {
-        Component::Column(ids) => {
+        Component::Grid { columns, .. }
+            if !synra_plugin_api::view::GRID_COLUMNS.contains(columns) =>
+        {
+            Err(InvalidView::Grid)
+        }
+        Component::Column(ids) | Component::Grid { children: ids, .. } => {
             if !(1..=MAX_CHILDREN).contains(&ids.len()) {
                 return Err(InvalidView::Children);
             }
