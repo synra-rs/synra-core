@@ -18,6 +18,7 @@ use super::{PluginSet, PluginSpec};
 
 mod admission;
 mod audit;
+mod changes;
 mod fault_tolerance;
 mod instrumentation;
 mod matching;
@@ -58,7 +59,6 @@ fn candidate_for(plugin: &str) -> crate::intent::IntentCandidate {
 pub(super) fn host() -> std::sync::Arc<dyn synra_plugin_host::host_calls::Host> {
     std::sync::Arc::new(Refusing)
 }
-
 
 /// A plugin id, from a name, for a test that does not care about scopes.
 fn id(name: &str) -> PluginId {

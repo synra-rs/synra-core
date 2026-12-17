@@ -161,6 +161,7 @@ impl PluginSet {
             audit_sink: None,
             metrics: None,
             health_sink: None,
+            change_sink: None,
         }
     }
 }

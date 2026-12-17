@@ -49,6 +49,7 @@ pub struct PluginSet {
     /// that constructed IPC events would depend on the interface's vocabulary. The host passes what it wants done; the
     /// event's field names are the host's business.
     pub(super) health_sink: Option<HealthSink>,
+    pub(super) change_sink: Option<ChangeSink>,
 }
 
 /// Where one health change goes.
@@ -88,5 +89,7 @@ impl Drop for PluginSet {
 }
 
 mod audit;
+mod changes;
+pub use changes::{ChangeSink, PluginChange};
 mod query;
 mod runtime;

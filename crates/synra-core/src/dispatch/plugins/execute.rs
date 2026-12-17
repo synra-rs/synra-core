@@ -178,6 +178,11 @@ impl PluginSet {
         // ★ Drained **after** the call, not inside it: the entries are produced while the guest runs, and the ring lives
         // behind the set that the caller is borrowing. Collecting here is also what keeps the buffer one call deep.
         Self::drain_audit(loaded, &mut self.audit, self.audit_sink.as_ref(), trace);
+        if let (Some(sink), Ok(result)) = (&self.change_sink, &outcome)
+            && let Some(change) = super::PluginChange::after(work, result)
+        {
+            sink(id, change);
+        }
         outcome
     }
 
