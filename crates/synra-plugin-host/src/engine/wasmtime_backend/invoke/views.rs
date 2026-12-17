@@ -38,6 +38,15 @@ enum Control {
     Status(WasmList<u8>),
     #[component(name = "button")]
     Button(Button),
+    #[component(name = "select-file")]
+    SelectFile(FileButton),
+}
+
+#[derive(ComponentType, Lift)]
+#[component(record)]
+struct FileButton {
+    target: WasmList<u8>,
+    binding: WasmList<u8>,
 }
 
 #[derive(ComponentType, Lift)]
@@ -79,12 +88,14 @@ impl EngineInstance {
                 node,
                 binding,
                 request,
+                attachment,
             } => {
                 let interaction = Interaction {
                     id: *id,
                     node: *node,
                     binding: binding.clone(),
                     request: *request,
+                    attachment: attachment.map(|id| id.to_string()),
                 };
                 let (effect,) =
                     self.invoke::<_, (Result<GuestEffect, ViewError>,)>(export, (interaction,))?;
@@ -166,14 +177,21 @@ impl GuestTree {
                 Control::Status(bytes) => {
                     Component::Status(label(&bytes, store, MAX_LABEL_BYTES, &mut text_left)?.into())
                 }
-                Control::Button(button) => {
-                    anyhow::ensure!(button.binding.len() <= MAX_NAME_LEN, "view binding limit");
-                    Component::Button {
-                        label: label(&button.label, store, MAX_LABEL_BYTES, &mut text_left)?.into(),
-                        enabled: button.enabled,
-                        binding: std::str::from_utf8(button.binding.as_le_slice(&*store))?.into(),
+                Control::SelectFile(button) => {
+                    anyhow::ensure!(button.target.len() == 36, "invalid view target size");
+                    let raw = std::str::from_utf8(button.target.as_le_slice(&*store))?;
+                    let target = raw.parse::<synra_protocol::DeviceId>()?;
+                    anyhow::ensure!(target.to_string() == raw, "invalid view target");
+                    Component::SelectFile {
+                        target,
+                        binding: binding(&button.binding, store)?,
                     }
                 }
+                Control::Button(button) => Component::Button {
+                    label: label(&button.label, store, MAX_LABEL_BYTES, &mut text_left)?.into(),
+                    enabled: button.enabled,
+                    binding: binding(&button.binding, store)?,
+                },
             };
             nodes.push(Node {
                 id: node.id,
@@ -185,6 +203,11 @@ impl GuestTree {
             nodes,
         })
     }
+}
+
+fn binding(bytes: &WasmList<u8>, store: &Store<StoreData>) -> anyhow::Result<Box<str>> {
+    anyhow::ensure!(bytes.len() <= MAX_NAME_LEN, "view binding limit");
+    Ok(std::str::from_utf8(bytes.as_le_slice(store))?.into())
 }
 
 fn label<'a>(

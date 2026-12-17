@@ -1,9 +1,22 @@
 pub use crate::exports::synra::plugin::views::Guest;
 pub use crate::generated::bindings::synra::plugin::types::{
-    Interaction, ViewButton, ViewContext, ViewControl, ViewEffect, ViewError, ViewNode, ViewTree,
+    FileButton, Interaction, ViewButton, ViewContext, ViewControl, ViewEffect, ViewError, ViewNode,
+    ViewTree,
 };
 
 impl ViewNode {
+    /// Request a trusted single-file picker for one proposed device.
+    /// An accepted interaction carries a handle for `host::transfer_send`.
+    pub fn select_file(id: u32, target: impl Into<String>, binding: impl Into<String>) -> Self {
+        Self {
+            id,
+            control: ViewControl::SelectFile(FileButton {
+                target: target.into().into_bytes(),
+                binding: binding.into().into_bytes(),
+            }),
+        }
+    }
+
     /// A vertical group in the specified order.
     pub fn column(id: u32, children: impl Into<Vec<u32>>) -> Self {
         Self {

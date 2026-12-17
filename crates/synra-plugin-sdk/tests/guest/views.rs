@@ -26,6 +26,13 @@ impl Guest for Fixture {
     }
 
     fn read(id: u64) -> Result<ViewTree, ViewError> {
+        match id {
+            14 => loop {
+                std::hint::spin_loop();
+            },
+            15 => core::arch::wasm32::unreachable(),
+            _ => {}
+        }
         let count = COUNT.get().ok_or(ViewError::Stale)?;
         let nodes = match id {
             1 if effect_denied() => vec![
@@ -48,6 +55,13 @@ impl Guest for Fixture {
             8 => vec![ViewNode::status(0, "x".repeat(129))],
             9 => vec![ViewNode::text(0, "x".repeat(4096))],
             10 => vec![ViewNode::column(0, vec![1; 65])],
+            11 => vec![ViewNode::select_file(0, "bad", "send")],
+            12 => vec![ViewNode::select_file(0, "X".repeat(36), "send")],
+            13 => vec![ViewNode::select_file(
+                0,
+                "00000000-0000-4000-8000-000000000001",
+                "send",
+            )],
             _ => return Err(ViewError::Rejected),
         };
         Ok(ViewTree { root: 0, nodes })

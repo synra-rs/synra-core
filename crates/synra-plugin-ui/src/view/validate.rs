@@ -78,16 +78,25 @@ fn validate_component(component: &Component, bindings: &[&str]) -> Result<usize,
         }
         Component::Text(text) => label_size(text, MAX_PARAGRAPH_BYTES),
         Component::Status(text) => label_size(text, MAX_LABEL_BYTES),
+        Component::SelectFile { binding, .. } => {
+            check_binding(binding, bindings)?;
+            Ok(0)
+        }
         Component::Button { label, binding, .. } => {
-            if binding.len() > MAX_NAME_LEN
-                || validate_action_name(binding).is_err()
-                || !bindings.contains(&binding.as_ref())
-            {
-                return Err(InvalidView::Binding);
-            }
+            check_binding(binding, bindings)?;
             label_size(label, MAX_LABEL_BYTES)
         }
     }
+}
+
+fn check_binding(binding: &str, bindings: &[&str]) -> Result<(), InvalidView> {
+    if binding.len() > MAX_NAME_LEN
+        || validate_action_name(binding).is_err()
+        || !bindings.contains(&binding)
+    {
+        return Err(InvalidView::Binding);
+    }
+    Ok(())
 }
 
 fn label_size(text: &str, limit: usize) -> Result<usize, InvalidView> {

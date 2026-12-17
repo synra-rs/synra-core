@@ -2,6 +2,40 @@ use super::{CallBudget, CallOutcome, Stub, Work};
 use crate::engine::types::PluginInstance;
 use synra_plugin_api::view::{Component, ViewCall, ViewEffect};
 
+#[test]
+fn view_faults_obey_the_same_limits_as_actions() {
+    use super::{Arc, Backend, BackendKind, WasmBackend, WasmtimeBackend};
+    use std::time::Duration;
+
+    let backend = Arc::new(WasmtimeBackend::new(BackendKind::WasmtimeCranelift).unwrap());
+    let compiled = backend
+        .compile(&super::component_bytes(), "@acme/rust-guest")
+        .unwrap();
+    let read = |id, fuel, millis| {
+        let mut guest = Backend::new(backend.clone())
+            .instantiate(compiled.as_ref())
+            .unwrap();
+        let budget = CallBudget {
+            fuel: Some(fuel),
+            timeout: Some(Duration::from_millis(millis)),
+            max_memory_growth: None,
+        };
+        guest.call(&Work::View(ViewCall::Read(id)), budget).unwrap()
+    };
+    assert!(matches!(
+        read(14, 1000, 1000),
+        CallOutcome::FuelExhausted { .. }
+    ));
+    assert!(matches!(
+        read(14, 1_000_000_000, 50),
+        CallOutcome::Timeout { .. }
+    ));
+    assert!(matches!(
+        read(15, 1_000_000, 1000),
+        CallOutcome::Trap { .. }
+    ));
+}
+
 pub(super) fn exercise(instance: &mut dyn PluginInstance, host: &Stub) {
     let mut run = |call| {
         instance
@@ -25,6 +59,7 @@ pub(super) fn exercise(instance: &mut dyn PluginInstance, host: &Stub) {
             node: 3,
             binding: "increment".into(),
             request,
+            attachment: None,
         });
         if request == 41 {
             assert!(matches!(outcome, CallOutcome::Failed { code, .. } if code == "viewRejected"));
@@ -42,6 +77,7 @@ pub(super) fn exercise(instance: &mut dyn PluginInstance, host: &Stub) {
         (7, "text limit"),
         (8, "text limit"),
         (10, "edge limit"),
+        (11, "target size"),
     ] {
         let outcome = run(ViewCall::Read(id));
         assert!(
@@ -52,6 +88,14 @@ pub(super) fn exercise(instance: &mut dyn PluginInstance, host: &Stub) {
         check_counter(run(ViewCall::Read(1)), 1);
     }
     assert!(matches!(run(ViewCall::Read(9)), CallOutcome::View { .. }));
+    assert!(matches!(run(ViewCall::Read(12)), CallOutcome::Trap { .. }));
+    let CallOutcome::View { nodes, .. } = run(ViewCall::Read(13)) else {
+        panic!("missing file control")
+    };
+    assert!(
+        matches!(&nodes[0].component, Component::SelectFile { target, binding }
+        if target.to_string() == "00000000-0000-4000-8000-000000000001" && &**binding == "send")
+    );
     assert!(run(ViewCall::Close(1)).is_ok());
     assert!(
         matches!(run(ViewCall::Read(1)), CallOutcome::Failed { code, .. } if code == "staleView")

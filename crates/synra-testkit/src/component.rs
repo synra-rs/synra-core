@@ -71,7 +71,7 @@ pub fn headless_module(source: &str) -> Result<Vec<u8>, String> {
     wat::parse_str(format!(r#"{body}
       (func (export "synra:plugin/views@1.0.0#open") (param i64 i32 i32 i32 i32 i32) (result i32) unreachable)
       (func (export "synra:plugin/views@1.0.0#read") (param i64) (result i32) unreachable)
-      (func (export "synra:plugin/views@1.0.0#interact") (param i64 i32 i32 i32 i64) (result i32) unreachable)
+      (func (export "synra:plugin/views@1.0.0#interact") (param i64 i32 i32 i32 i64 i32 i32 i32) (result i32) unreachable)
       (func (export "synra:plugin/views@1.0.0#close") (param i64) unreachable))"#))
         .map_err(|error| error.to_string())
 }

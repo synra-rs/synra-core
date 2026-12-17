@@ -47,12 +47,19 @@ interface types {
         binding: list<u8>,
     }
 
+    /// UTF-8 device and event identifiers. The host owns the label and approval surface.
+    record file-button {
+        target: list<u8>,
+        binding: list<u8>,
+    }
+
     /// An ordered column can only refer to other records in the same flat table.
     variant view-control {
         column(list<u32>),
         text(list<u8>),
         status(list<u8>),
         button(view-button),
+        select-file(file-button),
     }
 
     record view-node {
@@ -70,6 +77,8 @@ interface types {
         node: u32,
         binding: string,
         request: u64,
+        /// Present only after a trusted foreground file and recipient confirmation.
+        attachment: option<string>,
     }
 
     enum view-error {

@@ -23,6 +23,13 @@ pub enum Component {
     Text(Arc<str>),
     /// Short status with neutral presentation.
     Status(Arc<str>),
+    /// Host-controlled recipient confirmation and native single-file picker.
+    SelectFile {
+        /// Proposed peer. A host still checks current pairing, route and permissions.
+        target: synra_protocol::DeviceId,
+        /// Event invoked once with the resulting handle.
+        binding: Box<str>,
+    },
     /// Local activation. A binding grants no host capabilities.
     Button {
         /// Visible text and accessible name.
@@ -69,6 +76,8 @@ pub enum ViewCall {
         binding: String,
         /// Unique request within this view.
         request: u64,
+        /// One-time host selection, scoped to the approved destination.
+        attachment: Option<synra_protocol::RequestId>,
     },
     /// Release guest-local resources for a view.
     Close(u64),

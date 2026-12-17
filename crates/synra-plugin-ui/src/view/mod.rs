@@ -79,7 +79,8 @@ impl View {
                 enabled: true,
                 binding,
                 ..
-            } => Some(binding),
+            }
+            | Component::SelectFile { binding, .. } => Some(binding),
             _ => None,
         }
     }

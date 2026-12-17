@@ -10,17 +10,21 @@ use synra_protocol::ids::PluginId;
 
 mod views;
 
-#[test]
-fn rust_guest_round_trips_through_the_sdk_and_generated_host() {
+fn component_bytes() -> Vec<u8> {
     let path = std::env::var_os("SYNRA_RUST_GUEST")
         .expect("set SYNRA_RUST_GUEST to the freshly built wasm32-unknown-unknown SDK core module");
     let module = std::fs::read(path).expect("the compiled Rust guest core module");
-    let bytes = wit_component::ComponentEncoder::default()
+    wit_component::ComponentEncoder::default()
         .module(&module)
         .unwrap()
         .validate(true)
         .encode()
-        .unwrap();
+        .unwrap()
+}
+
+#[test]
+fn rust_guest_round_trips_through_the_sdk_and_generated_host() {
+    let bytes = component_bytes();
     let backend = Arc::new(WasmtimeBackend::new(BackendKind::WasmtimeCranelift).unwrap());
     let compiled = backend.compile(&bytes, "@acme/rust-guest").unwrap();
     assert_eq!(
