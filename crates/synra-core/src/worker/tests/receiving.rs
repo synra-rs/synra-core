@@ -1,8 +1,8 @@
-use std::net::{Ipv4Addr, SocketAddr};
-use std::time::{Duration, Instant};
+use super::{A, B, announcement, device, host, service};
 use crate::discovery::Absorbed;
 use crate::socket::DiscoverySocket;
-use super::{A, B, announcement, device, host, service};
+use std::net::{Ipv4Addr, SocketAddr};
+use std::time::{Duration, Instant};
 
 #[test]
 fn the_responder_and_the_querier_are_different_sockets() {
@@ -82,24 +82,21 @@ fn this_devices_own_broadcast_is_not_a_candidate() {
 }
 
 #[test]
-fn a_datagram_that_is_not_an_announcement_ends_the_drain_without_a_fault() {
-    // A well-known port is sent to by anything. A stray packet ends this pass and is not reported as a fault, because
-    // a scan that failed because a printer answered would be one that fails on a real network.
+fn unrelated_lan_traffic_does_not_delay_a_valid_query_in_the_same_pass() {
     let mut service = service(A, Duration::from_secs(60));
     let responder = service.responder_address().expect("an address");
     let mut kernel = host(A, "Laptop");
 
-    let stray = DiscoverySocket::bind(SocketAddr::from((Ipv4Addr::LOCALHOST, 0))).expect("a stray");
-    stray
-        .send_query(&announcement(B, "Phone", 47_101), responder)
-        .expect("a real one first");
-    // Then something that is not this protocol at all.
     let raw = std::net::UdpSocket::bind((Ipv4Addr::LOCALHOST, 0)).expect("a raw socket");
     raw.send_to(b"not a synra datagram", responder)
         .expect("sends");
+    let sender = DiscoverySocket::bind(SocketAddr::from((Ipv4Addr::LOCALHOST, 0))).expect("peer");
+    sender
+        .send_query(&announcement(B, "Phone", 47_101), responder)
+        .expect("a real query");
 
     let ticked = service.tick(&mut kernel, 5_000, Instant::now(), 0);
-    // The good one was absorbed; the stray one stopped the drain rather than being reported.
+    assert_eq!(ticked.askers.len(), 1, "reply to the valid query");
     assert_eq!(
         ticked.absorbed,
         vec![Absorbed::New {

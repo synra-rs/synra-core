@@ -20,9 +20,8 @@
 //!
 //! # What the thread does, once per tick
 //!
-//! 1. Reads whatever is waiting on the responder, one datagram at a time, and answers each query. The read has a timeout
-//!    so the loop can also do the rest of its work; a socket with no timeout would sit here until a packet arrived and
-//!    never broadcast.
+//! 1. Reads pending datagrams on the responder without waiting under the host lock.
+//!    Each tick has a per-socket work limit so other commands get a turn even on a busy LAN.
 //! 2. Reads whatever is waiting on the querier, which is where the answers to this device's own queries arrive.
 //! 3. Broadcasts a query if the interval has come round again.
 //!
@@ -50,10 +49,7 @@ use crate::socket::{DiscoverySocket, SocketError};
 /// network read a broadcast every second for a device it already knows about.
 pub const QUERY_INTERVAL: Duration = Duration::from_secs(20);
 
-/// How long the responder waits for a datagram before doing the rest of its work.
-///
-/// Short, because it is not a deadline for anything: the loop comes back round, reads again, and in between checks
-/// whether it is time to broadcast. A long timeout here would delay the broadcast, and a zero one would spin.
+/// Pause between nonblocking discovery passes, outside the shared host lock.
 pub const POLL_INTERVAL: Duration = Duration::from_millis(200);
 
 /// What one pass of the worker did.

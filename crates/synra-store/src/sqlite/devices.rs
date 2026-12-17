@@ -67,6 +67,44 @@ impl SynraDb {
         })
     }
 
+    /// Read one paired device without materializing the discovery history.
+    ///
+    /// # Errors
+    /// As [`SynraDb::paired_devices`].
+    pub fn paired_device(&self, id: &str) -> Result<Option<DeviceRow>, DbError> {
+        let sql = format!(
+            "SELECT {} FROM paired_devices WHERE device_id = ?1",
+            crate::records::columns::DEVICE.join(", ")
+        );
+        self.connection
+            .prepare_cached(&sql)
+            .and_then(|mut query| query.query_row([id], decode_paired_device).optional())
+            .map_err(|error| DbError::Statement {
+                why: error.to_string(),
+            })?
+            .transpose()
+            .map_err(DbError::from)
+    }
+
+    /// Read one seen device without materializing the discovery history.
+    ///
+    /// # Errors
+    /// As [`SynraDb::paired_devices`].
+    pub fn seen_device(&self, id: &str) -> Result<Option<SeenDeviceRow>, DbError> {
+        let sql = format!(
+            "SELECT {} FROM devices_seen WHERE device_id = ?1",
+            crate::records::columns::SEEN_DEVICE.join(", ")
+        );
+        self.connection
+            .prepare_cached(&sql)
+            .and_then(|mut query| query.query_row([id], decode_seen_device).optional())
+            .map_err(|error| DbError::Statement {
+                why: error.to_string(),
+            })?
+            .transpose()
+            .map_err(DbError::from)
+    }
+
     /// Every paired device, ordered by name so two runs agree.
     ///
     /// # Errors
@@ -80,29 +118,22 @@ impl SynraDb {
         let mut statement = self
             .connection
             .prepare(&sql)
-            .map_err(|error| DbError::Statement { why: error.to_string() })?;
+            .map_err(|error| DbError::Statement {
+                why: error.to_string(),
+            })?;
         let rows = statement
-            .query_map([], |row| {
-                Ok(DeviceRow::from_columns(
-                    crate::records::DeviceText {
-                        device_id: row.get::<_, Option<String>>(0)?.as_deref(),
-                        display_name: row.get::<_, Option<String>>(1)?.as_deref(),
-                        platform: row.get::<_, Option<String>>(2)?.as_deref(),
-                        features: row.get::<_, Option<String>>(3)?.as_deref(),
-                        address: row.get::<_, Option<String>>(7)?.as_deref(),
-                    },
-                    crate::records::DeviceNumbers {
-                        paired_at_ms: row.get::<_, Option<i64>>(4)?,
-                        last_seen_ms: row.get::<_, Option<i64>>(5)?,
-                        blocked: row.get::<_, Option<i64>>(6)?,
-                    },
-                ))
-            })
-            .map_err(|error| DbError::Statement { why: error.to_string() })?
+            .query_map([], decode_paired_device)
+            .map_err(|error| DbError::Statement {
+                why: error.to_string(),
+            })?
             .collect::<Result<Vec<Result<DeviceRow, RowError>>, _>>()
-            .map_err(|error| DbError::Statement { why: error.to_string() })?;
+            .map_err(|error| DbError::Statement {
+                why: error.to_string(),
+            })?;
 
-        rows.into_iter().collect::<Result<Vec<DeviceRow>, RowError>>().map_err(DbError::from)
+        rows.into_iter()
+            .collect::<Result<Vec<DeviceRow>, RowError>>()
+            .map_err(DbError::from)
     }
 
     /// Every device the kernel has merely heard from.
@@ -110,30 +141,30 @@ impl SynraDb {
     /// # Errors
     ///
     /// As [`SynraDb::paired_devices`].
-    pub fn seen_devices(&self) -> Result<Vec<SeenDeviceRow>, DbError> {        let sql = format!(
+    pub fn seen_devices(&self) -> Result<Vec<SeenDeviceRow>, DbError> {
+        let sql = format!(
             "SELECT {} FROM devices_seen ORDER BY last_seen_ms DESC, device_id",
             crate::records::columns::SEEN_DEVICE.join(", ")
         );
         let mut statement = self
             .connection
             .prepare(&sql)
-            .map_err(|error| DbError::Statement { why: error.to_string() })?;
+            .map_err(|error| DbError::Statement {
+                why: error.to_string(),
+            })?;
         let rows = statement
-            .query_map([], |row| {
-                Ok(SeenDeviceRow::from_columns(
-                    row.get::<_, Option<String>>(0)?.as_deref(),
-                    row.get::<_, Option<String>>(1)?.as_deref(),
-                    row.get::<_, Option<String>>(2)?.as_deref(),
-                    row.get::<_, Option<i64>>(3)?,
-                    row.get::<_, Option<i64>>(4)?,
-                    row.get::<_, Option<String>>(5)?.as_deref(),
-                ))
-            })
-            .map_err(|error| DbError::Statement { why: error.to_string() })?
+            .query_map([], decode_seen_device)
+            .map_err(|error| DbError::Statement {
+                why: error.to_string(),
+            })?
             .collect::<Result<Vec<Result<SeenDeviceRow, RowError>>, _>>()
-            .map_err(|error| DbError::Statement { why: error.to_string() })?;
+            .map_err(|error| DbError::Statement {
+                why: error.to_string(),
+            })?;
 
-        rows.into_iter().collect::<Result<Vec<SeenDeviceRow>, RowError>>().map_err(DbError::from)
+        rows.into_iter()
+            .collect::<Result<Vec<SeenDeviceRow>, RowError>>()
+            .map_err(DbError::from)
     }
 
     /// Forgets all but the most recently heard `keep` devices.
@@ -174,4 +205,34 @@ impl SynraDb {
                 .map_err(|error| DbError::Statement { why: error.to_string() })
         })
     }
+}
+
+fn decode_paired_device(row: &rusqlite::Row<'_>) -> rusqlite::Result<Result<DeviceRow, RowError>> {
+    Ok(DeviceRow::from_columns(
+        crate::records::DeviceText {
+            device_id: row.get::<_, Option<String>>(0)?.as_deref(),
+            display_name: row.get::<_, Option<String>>(1)?.as_deref(),
+            platform: row.get::<_, Option<String>>(2)?.as_deref(),
+            features: row.get::<_, Option<String>>(3)?.as_deref(),
+            address: row.get::<_, Option<String>>(7)?.as_deref(),
+        },
+        crate::records::DeviceNumbers {
+            paired_at_ms: row.get::<_, Option<i64>>(4)?,
+            last_seen_ms: row.get::<_, Option<i64>>(5)?,
+            blocked: row.get::<_, Option<i64>>(6)?,
+        },
+    ))
+}
+
+fn decode_seen_device(
+    row: &rusqlite::Row<'_>,
+) -> rusqlite::Result<Result<SeenDeviceRow, RowError>> {
+    Ok(SeenDeviceRow::from_columns(
+        row.get::<_, Option<String>>(0)?.as_deref(),
+        row.get::<_, Option<String>>(1)?.as_deref(),
+        row.get::<_, Option<String>>(2)?.as_deref(),
+        row.get::<_, Option<i64>>(3)?,
+        row.get::<_, Option<i64>>(4)?,
+        row.get::<_, Option<String>>(5)?.as_deref(),
+    ))
 }

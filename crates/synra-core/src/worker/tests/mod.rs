@@ -21,9 +21,9 @@ pub(super) const B: &str = "22222222-2222-4222-8222-222222222222";
 /// takes the address it is given; only `bind` uses the well-known port.
 pub(super) fn service(id: &str, interval: Duration) -> DiscoveryService {
     DiscoveryService {
-        responder: DiscoverySocket::bind(SocketAddr::from((Ipv4Addr::LOCALHOST, 0)))
+        responder: DiscoverySocket::bind_worker(SocketAddr::from((Ipv4Addr::LOCALHOST, 0)))
             .expect("a responder"),
-        querier: DiscoverySocket::bind(SocketAddr::from((Ipv4Addr::LOCALHOST, 0)))
+        querier: DiscoverySocket::bind_worker(SocketAddr::from((Ipv4Addr::LOCALHOST, 0)))
             .expect("a querier"),
         ours: announcement(id, "Laptop", 47_100),
         next_query: Instant::now(),
@@ -32,6 +32,7 @@ pub(super) fn service(id: &str, interval: Duration) -> DiscoveryService {
     }
 }
 
+mod profile;
 mod runtime;
 mod ticks;
 mod receiving;

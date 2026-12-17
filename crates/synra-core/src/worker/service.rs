@@ -1,6 +1,8 @@
+use std::task::Poll;
+
 use super::{
     DeviceAnnouncement, DiscoveryService, DiscoverySocket, Duration, Host, Instant,
-    OfflineAnnouncement, POLL_INTERVAL, QUERY_INTERVAL, SocketError, Ticked,
+    OfflineAnnouncement, QUERY_INTERVAL, SocketError, Ticked,
 };
 
 impl DiscoveryService {
@@ -49,11 +51,11 @@ impl DiscoveryService {
         interval: Duration,
     ) -> Result<Self, SocketError> {
         Ok(Self {
-            responder: DiscoverySocket::bind(std::net::SocketAddr::from((
+            responder: DiscoverySocket::bind_worker(std::net::SocketAddr::from((
                 std::net::Ipv4Addr::UNSPECIFIED,
                 responder_port,
             )))?,
-            querier: DiscoverySocket::bind(std::net::SocketAddr::from((
+            querier: DiscoverySocket::bind_worker(std::net::SocketAddr::from((
                 std::net::Ipv4Addr::UNSPECIFIED,
                 0,
             )))?,
@@ -92,6 +94,12 @@ impl DiscoveryService {
     /// `on_demand` is a deadline another thread has published — a client that asked for a scan — and a tick before it
     /// broadcasts whatever the interval says.
     pub fn tick(&mut self, host: &mut Host, now_ms: i64, now: Instant, on_demand: i64) -> Ticked {
+        let mut ticked = self.receive_pending(host, now_ms);
+        self.query_if_due(now_ms, now, on_demand, &mut ticked);
+        ticked
+    }
+
+    pub(super) fn receive_pending(&self, host: &mut Host, now_ms: i64) -> Ticked {
         let mut ticked = Ticked::default();
 
         // The responder first: a query that arrives while this device is broadcasting is another device waiting for an
@@ -99,7 +107,16 @@ impl DiscoveryService {
         self.drain(host, now_ms, &mut ticked, Which::Responder);
         // Then the querier, where the answers to this device's own queries arrive.
         self.drain(host, now_ms, &mut ticked, Which::Querier);
+        ticked
+    }
 
+    pub(super) fn query_if_due(
+        &mut self,
+        now_ms: i64,
+        now: Instant,
+        on_demand: i64,
+        ticked: &mut Ticked,
+    ) {
         // ★ A client's scan is why this exists. Without it the answer to "look for devices now" would be "wait up to
         // `QUERY_INTERVAL` for the next scheduled broadcast", which is a scan that finds nothing for twenty seconds and
         // then finds everything — the worst of both.
@@ -127,8 +144,6 @@ impl DiscoveryService {
         } else {
             self.broadcasting = false;
         }
-
-        ticked
     }
 
     /// Reads every datagram waiting on one socket.
@@ -137,17 +152,11 @@ impl DiscoveryService {
             Which::Responder => &self.responder,
             Which::Querier => &self.querier,
         };
-        // A short timeout rather than a blocking read, so a socket with nothing waiting does not hold the loop.
-        if let Err(error) = socket.set_read_timeout(Some(POLL_INTERVAL / 8)) {
-            ticked.errors.push(error);
-            return;
-        }
-
         // Bounded, so a device flooding the port cannot hold the loop for ever. Whatever is left waits for the next tick,
         // and a peer that filled this budget has already been heard from.
         for _ in 0..MAX_DATAGRAMS_PER_TICK {
             match socket.receive_packet(host, now_ms) {
-                Ok(Some(packet)) => {
+                Ok(Poll::Ready(Some(packet))) => {
                     // Every query gets an answer, including unchanged announcements. Responses and goodbyes never do.
                     if let Some(source) = packet.reply_to {
                         ticked.askers.push(source);
@@ -155,15 +164,10 @@ impl DiscoveryService {
                     ticked.absorbed.push(packet.absorbed);
                 }
                 // A datagram about this device, which is the ordinary case for a broadcast.
-                Ok(None) => {}
-                // A timeout, which is what an idle socket does and is not news.
-                // A timeout is what an idle socket does and is not news. Windows reports it as `WSAETIMEDOUT` rather
-                // than as a would-block, which is why this is matched on the variant rather than on an error kind.
-                Err(SocketError::Receive { .. }) => return,
-                // ★ A query has to be *answered*, and this is the only place that can: it needs the socket it arrived on
-                // and this device's own announcement. The table has already absorbed it, because a device that asks is a
-                // device that exists.
-                Err(SocketError::Malformed { .. }) => return,
+                Ok(Poll::Ready(None)) => {}
+                Ok(Poll::Pending) => return,
+                // Ignore unrelated LAN traffic without delaying a valid query behind it.
+                Err(SocketError::Malformed { .. }) => {}
                 Err(error) => {
                     ticked.errors.push(error);
                     return;

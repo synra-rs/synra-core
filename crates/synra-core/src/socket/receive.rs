@@ -1,3 +1,5 @@
+use std::task::Poll;
+
 use super::{Absorbed, DiscoveryDatagram, DiscoverySocket, Host, SocketAddr, SocketError, limits};
 
 /// A received announcement and the UDP return address of a query.
@@ -7,6 +9,19 @@ pub(crate) struct Received {
 }
 
 impl DiscoverySocket {
+    /// Background discovery must never wait for UDP while holding the host mutex.
+    pub(crate) fn bind_worker(address: SocketAddr) -> Result<Self, SocketError> {
+        let bound = Self::bind(address)?;
+        bound
+            .socket
+            .set_nonblocking(true)
+            .map_err(|error| SocketError::Bind {
+                address,
+                why: error.to_string(),
+            })?;
+        Ok(bound)
+    }
+
     /// Receives one datagram and decides what it means.
     ///
     /// # The decisions, and where each one lives
@@ -25,8 +40,12 @@ impl DiscoverySocket {
     /// announcement. A receive that timed out is reported as `Receive`, because a caller that set a timeout asked for one
     /// and has to be able to tell it from a socket that broke.
     pub fn receive(&self, host: &mut Host, now_ms: i64) -> Result<Option<Absorbed>, SocketError> {
-        self.receive_packet(host, now_ms)
-            .map(|packet| packet.map(|packet| packet.absorbed))
+        match self.receive_packet(host, now_ms)? {
+            Poll::Ready(packet) => Ok(packet.map(|packet| packet.absorbed)),
+            Poll::Pending => Err(SocketError::Receive {
+                why: "no datagram before the read deadline".to_owned(),
+            }),
+        }
     }
 
     /// Keeps the UDP source separate from the announced TCP listening address.
@@ -34,14 +53,19 @@ impl DiscoverySocket {
         &self,
         host: &mut Host,
         now_ms: i64,
-    ) -> Result<Option<Received>, SocketError> {
+    ) -> Result<Poll<Option<Received>>, SocketError> {
         let mut buffer = [0u8; synra_protocol::discovery::MAX_DATAGRAM_LEN];
-        let (read, from) =
-            self.socket
-                .recv_from(&mut buffer)
-                .map_err(|error| SocketError::Receive {
+        let (read, from) = match self.socket.recv_from(&mut buffer) {
+            Ok(packet) => packet,
+            Err(error) if error.kind() == std::io::ErrorKind::WouldBlock => {
+                return Ok(Poll::Pending);
+            }
+            Err(error) => {
+                return Err(SocketError::Receive {
                     why: error.to_string(),
-                })?;
+                });
+            }
+        };
         let bytes = buffer.get(..read).ok_or_else(|| SocketError::Receive {
             why: "a receive reported more bytes than the buffer".to_owned(),
         })?;
@@ -56,7 +80,9 @@ impl DiscoverySocket {
             } else {
                 None
             };
-        Ok(absorb(host, &datagram, from, now_ms).map(|absorbed| Received { absorbed, reply_to }))
+        Ok(Poll::Ready(
+            absorb(host, &datagram, from, now_ms).map(|absorbed| Received { absorbed, reply_to }),
+        ))
     }
 
     /// Reads until a datagram about another device arrives, or the budget runs out.

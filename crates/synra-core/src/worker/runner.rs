@@ -46,42 +46,35 @@ pub fn run_recording(
     // [`crate::supervisor::run_task`] is *given* a token and is required to honour it — a closure that ignores one leaves a
     // thread running after the supervisor has recorded the task as stopped, which is a report that lies.
     //
-    // The check is at the top rather than after the sleep: a stop request that arrives while the loop is asleep is seen on
-    // the next turn, and `POLL_INTERVAL` is the longest anything waits.
+    // Check before the first pass, then let cancellation wake every wait between passes.
     while !cancel.is_cancelled() {
         let now = Instant::now();
         let wall = now_ms();
 
-        // ★ The two locks are taken **one at a time, never nested**. The table is behind the host's lock and the sockets
-        // are behind the service's, and holding both while sending would mean a device listing waits for a network. The
-        // tick takes the host and releases it; the answering takes the service alone.
-        let ticked = {
-            let deadline = on_demand.load(Ordering::Relaxed);
+        // Only nonblocking reads and the table update need the host. Release it before
+        // sending replies, enumerating broadcast interfaces or touching caller storage.
+        let candidates = {
             let mut service = service.lock();
             let mut host = host.lock();
-            service.tick(&mut host, wall, now, deadline)
+            let mut ticked = service.receive_pending(&mut host, wall);
+            let candidates = presence_changes(&host, &ticked.absorbed, wall, &mut present);
+            drop(host);
+            for (address, result) in service.answer_pending(&ticked) {
+                if let Err(error) = result {
+                    eprintln!("synra-daemon: could not answer {address}: {error}");
+                }
+            }
+            service.query_if_due(wall, now, on_demand.load(Ordering::Relaxed), &mut ticked);
+            drop(service);
+            candidates
         };
-
-        // ★ The callback runs with **no lock held**. It is a caller-supplied closure that will usually write to a
-        // database, and nesting a third lock inside this loop — which the daemon's control socket also takes — is how a
-        // worker ends up blocking a device listing behind a write.
-        //
-        let candidates = presence_changes(&host.lock(), &ticked.absorbed, wall, &mut present);
         if !candidates.is_empty() {
             heard(&candidates);
         }
 
-        let service = service.lock();
-        for (address, result) in service.answer_pending(&ticked) {
-            if let Err(error) = result {
-                // Reported rather than retried: the device that asked will ask again on its next broadcast, and a kernel
-                // that stopped its loop for one failed send would stop discovering entirely.
-                eprintln!("synra-daemon: could not answer {address}: {error}");
-            }
+        if cancel.wait(POLL_INTERVAL) {
+            break;
         }
-        drop(service);
-
-        std::thread::sleep(POLL_INTERVAL);
     }
 }
 
