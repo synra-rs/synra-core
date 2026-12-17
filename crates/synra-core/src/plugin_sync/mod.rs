@@ -42,9 +42,10 @@ pub use receiver_check::*;
 pub use receiver_inbox::*;
 pub use receiver_round::*;
 pub use record_models::*;
-pub use status::{StatusError, answer_plugin_status, ask_plugin_status, local_status};
 pub use record_table::*;
 pub use session::*;
+pub(crate) use status::exchange_status;
+pub use status::{StatusError, answer_plugin_status, ask_plugin_status, local_status};
 
 #[cfg(test)]
 mod tests;

@@ -82,6 +82,7 @@ fn receive_body(peer: &mut PeerLink) -> synra_protocol::envelope::Envelope {
     }
 }
 
-mod window;
+mod approval;
 mod confirmation;
 mod deadlines;
+mod window;

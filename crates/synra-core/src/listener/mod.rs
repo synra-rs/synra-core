@@ -41,7 +41,7 @@ mod types;
 
 pub use crate::inbound::{Decision, Inbox};
 pub use accept::{bind, is_open, serve, serve_with};
-pub use attachment::{IncomingAttachment, IncomingRequest, receive_request};
+pub use attachment::{IncomingRequest, IncomingTransfer, receive_request};
 pub use connection::{handle, handle_with, handle_within, handle_within_with};
 pub use event::IncomingPluginEvent;
 pub use incoming::Incoming;

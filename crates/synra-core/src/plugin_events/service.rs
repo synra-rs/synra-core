@@ -124,7 +124,7 @@ impl EventService {
         })
     }
 
-    fn enqueue(self: &Arc<Self>, pending: Pending) -> Result<(), SynraError> {
+    pub(super) fn enqueue(self: &Arc<Self>, pending: Pending) -> Result<(), SynraError> {
         let mut state = self.state.lock();
         self.enqueue_locked(&mut state, pending)?;
         drop(state);
@@ -173,7 +173,8 @@ impl EventService {
             }
         }
         state.bytes += pending.bytes;
-        let subscribers = match pending.source {
+        let subscribers = match &pending.source {
+            Origin::Probe(recipient) => Arc::from([Arc::clone(&recipient.source)]),
             Origin::Devices(_) => Arc::clone(&state.device_subscribers),
             _ => Arc::clone(&state.subscribers),
         };

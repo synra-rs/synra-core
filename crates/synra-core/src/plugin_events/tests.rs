@@ -30,6 +30,7 @@ fn pending() -> Pending {
         event: EventName::parse("_plugin.@acme/emitter.ready").unwrap(),
         from: DeviceId::new(),
         source: Origin::Local(Arc::new(context::Execution {
+            probe: Mutex::default(),
             runtime,
             generation: RequestId::new(),
             plugin: PluginId::parse("@acme/emitter").unwrap(),
@@ -55,6 +56,7 @@ fn device_notifications_coalesce_only_for_the_same_runtime_membership() {
     let runtime = service.state.lock().runtime.unwrap();
     let listeners = || -> Subscribers {
         vec![Arc::new(context::Execution {
+            probe: Mutex::default(),
             runtime,
             plugin: PluginId::parse("@acme/picker").unwrap(),
             version: "1".into(),

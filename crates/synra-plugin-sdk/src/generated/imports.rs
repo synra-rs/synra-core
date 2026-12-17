@@ -28,6 +28,8 @@ pub const LOG_IMPORT: &str = "synra:plugin/host#log";
 pub const EVENT_EMIT_IMPORT: &str = "synra:plugin/host#event-emit";
 /// The import name for `device-list`.
 pub const DEVICE_LIST_IMPORT: &str = "synra:plugin/host#device-list";
+/// The import name for `device-plugin-status`.
+pub const DEVICE_PLUGIN_STATUS_IMPORT: &str = "synra:plugin/host#device-plugin-status";
 /// The import name for `device-send`.
 pub const DEVICE_SEND_IMPORT: &str = "synra:plugin/host#device-send";
 /// The import name for `input-session`.

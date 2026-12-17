@@ -20,14 +20,14 @@ pub enum IncomingRequest {
     /// The pairing service has finished processing the peer's request.
     Pairing(PairingResult),
     /// No file or block plan has been created yet.
-    Attachment(Box<IncomingAttachment>),
-    /// A scoped plugin event awaiting pairing checks and a queue receipt.
+    Transfer(Box<IncomingTransfer>),
+    /// A scoped event or a single-package setup question awaiting pairing checks.
     Plugin(Box<super::IncomingPluginEvent>),
 }
 
 /// A single, still unanswered proposal. Neither an asserted peer ID nor
 /// the file name is sufficient authority to store bytes.
-pub struct IncomingAttachment {
+pub struct IncomingTransfer {
     link: PeerLink,
     address: SocketAddr,
     envelope: Envelope,
@@ -37,7 +37,7 @@ pub struct IncomingAttachment {
 /// Accept one handshake and route the first envelope without retaining a session.
 ///
 /// # Errors
-/// Rejects blocked peers, invalid proposals, bundles and unsupported events.
+/// Rejects blocked peers, invalid proposals and unsupported events.
 /// The caller must check the current pairing record and ask for consent.
 pub fn receive_request(
     host: &SharedHost,
@@ -65,7 +65,9 @@ pub fn receive_request(
             &mut link, &desk, &envelope, data_dir, &peer,
         )));
     }
-    if envelope.event.plugin_scope().is_some() {
+    if envelope.event.plugin_scope().is_some()
+        || envelope.event.as_str() == synra_protocol::event::events::PLUGIN_STATUS_REQUEST
+    {
         return Ok(IncomingRequest::Plugin(Box::new(
             super::IncomingPluginEvent { link, envelope },
         )));
@@ -79,14 +81,14 @@ pub fn receive_request(
         .ok_or("missing transfer proposal")?;
     let request: TransferRequest =
         serde_json::from_str(payload.get()).map_err(|e| e.to_string())?;
-    if request.kind != TransferKind::Attachment
-        || !matches!(request.meta, TransferMeta::Attachment { .. })
-        || request.sync_session_id.is_some()
+    if envelope.target != link.local()
+        || envelope.reply_to.is_some()
+        || !valid_kind(&request)
         || !valid_plan(request.byte_length, request.chunk_size)
     {
-        return Err("invalid attachment proposal".into());
+        return Err("invalid transfer proposal".into());
     }
-    Ok(IncomingRequest::Attachment(Box::new(IncomingAttachment {
+    Ok(IncomingRequest::Transfer(Box::new(IncomingTransfer {
         link,
         address,
         envelope,
@@ -100,7 +102,19 @@ const fn valid_plan(bytes: u64, chunk: u32) -> bool {
         && bytes.div_ceil(chunk as u64) <= MAX_BLOCKS
 }
 
-impl IncomingAttachment {
+fn valid_kind(request: &TransferRequest) -> bool {
+    match (&request.kind, &request.meta, request.sync_session_id) {
+        (TransferKind::Attachment, TransferMeta::Attachment { .. }, None) => true,
+        (TransferKind::PluginBundle, TransferMeta::PluginBundle { version, .. }, Some(_)) => {
+            (1..=crate::install::MAX_PACKAGE_BYTES).contains(&request.byte_length)
+                && version.len() <= 64
+                && synra_plugin_api::manifest::compare_versions(version, version).is_ok()
+        }
+        _ => false,
+    }
+}
+
+impl IncomingTransfer {
     /// Device ID asserted during the handshake.
     #[must_use]
     pub const fn peer(&self) -> DeviceId {
@@ -148,6 +162,10 @@ impl IncomingAttachment {
     ) -> Result<(), SessionError> {
         let trace = self.envelope.trace_id;
         let mut receiving = Receiving::accept(&self.envelope, destination, trace)?;
+        if self.request.kind == TransferKind::PluginBundle {
+            // Only the host's explicit acceptance reaches this point.
+            crate::report_progress(&mut self.link, receiving.receiver(), trace, clock())?;
+        }
         let mut deadline = Instant::now() + IDLE;
         loop {
             if Instant::now() >= deadline {
@@ -168,13 +186,13 @@ impl IncomingAttachment {
                 Received::Aborted { reason, .. } => return Err(SessionError::Aborted { reason }),
                 Received::Failed { why, .. } => {
                     return Err(SessionError::Payload {
-                        message: "attachment",
+                        message: "transfer",
                         why,
                     });
                 }
                 _ => {
                     return Err(SessionError::Payload {
-                        message: "attachment",
+                        message: "transfer",
                         why: "unexpected frame".into(),
                     });
                 }

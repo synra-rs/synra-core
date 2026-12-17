@@ -156,6 +156,13 @@ interface host {
     /// @capability("device:list")
     device-list: func() -> result<list<device-target>, error>;
 
+    /// Ask one paired device about this plugin and an optional declared capability.
+    /// Requires device:list and device:send:<target>. Returns a request ID immediately.
+    /// Only this instance receives _synra.plugin.status.checked through lifecycle.on-event.
+    /// The payload contains either status or error. A timeout never implies absence.
+    /// @capability("device:send:*")
+    device-plugin-status: func(target: string, capability: option<string>) -> outcome;
+
     /// Send an event to one device.
     /// The target is a canonical device UUID, not a display name or alias. The import's family
     /// label permits scoped grants; each call checks device:send:<target> and event ownership.

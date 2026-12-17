@@ -1,7 +1,7 @@
 use super::super::{CallError, HostCalls, implemented};
-use crate::host_surface::{provides, provided};
-use crate::test_host::Stub;
 use super::{all_capabilities, budget, session};
+use crate::host_surface::{provided, provides};
+use crate::test_host::Stub;
 
 #[test]
 fn every_function_in_the_contract_reaches_the_host_rather_than_an_unknown_function_refusal() {
@@ -10,7 +10,9 @@ fn every_function_in_the_contract_reaches_the_host_rather_than_an_unknown_functi
     // `unknownFunction`, which is the failure that would otherwise reach a plugin author as their own mistake.
     let host = Stub::with_devices(&[("device-a", "Laptop", "desktop")]);
     let mut grants = all_capabilities();
-    grants.insert_str("network:fetch:example").expect("concrete fetch grant");
+    grants
+        .insert_str("network:fetch:example")
+        .expect("concrete fetch grant");
     let budget = budget();
     let mut audit = Vec::new();
     let mut calls = session(&host, &grants, &budget, &mut audit);
@@ -22,6 +24,10 @@ fn every_function_in_the_contract_reaches_the_host_rather_than_an_unknown_functi
         (
             "event-emit",
             r#"{"event":"_plugin.@acme/chat.something","payload":"{}"}"#,
+        ),
+        (
+            "device-plugin-status",
+            r#"{"target":"00000000-0000-4000-8000-000000000001"}"#,
         ),
         (
             "device-send",
@@ -40,7 +46,10 @@ fn every_function_in_the_contract_reaches_the_host_rather_than_an_unknown_functi
         ("secret-delete", "token"),
         ("network-fetch", r#"{"url":"https://example"}"#),
         ("network-websocket", "wss://example"),
-        ("transfer-send", r#"{"target":"device-a","event":"file","payload":"{}"}"#),
+        (
+            "transfer-send",
+            r#"{"target":"device-a","event":"file","payload":"{}"}"#,
+        ),
         ("transfer-status", "transfer-1"),
         ("platform-open-url", "https://example"),
         ("platform-open-path", "/tmp/a"),
@@ -50,7 +59,10 @@ fn every_function_in_the_contract_reaches_the_host_rather_than_an_unknown_functi
         ("platform-read-clipboard", ""),
         ("platform-write-clipboard", "text"),
         ("action-declare", r#"{"name":"greet","schema":"{}"}"#),
-        ("action-invoke", r#"{"plugin":"@acme/other","name":"greet","args":"{}"}"#),
+        (
+            "action-invoke",
+            r#"{"plugin":"@acme/other","name":"greet","args":"{}"}"#,
+        ),
     ]);
 
     let mut refusals: Vec<(String, &'static str)> = Vec::new();
@@ -99,19 +111,40 @@ fn work_carries_whether_it_may_act() {
     // Asserted per entry point rather than as "not CanHandle", so a new `Work` variant has to be considered here.
     use crate::Work;
 
-    assert!(!Work::CanHandle { item_json: "{}".to_owned() }.allows_side_effects());
+    assert!(
+        !Work::CanHandle {
+            item_json: "{}".to_owned()
+        }
+        .allows_side_effects()
+    );
     for work in [
         Work::Event {
             event_json: "{}".to_owned(),
         },
         Work::Deactivate,
-        Work::Activate { config_json: "{}".to_owned() },
-        Work::Tick { tick_json: "{}".to_owned() },
-        Work::Execute { action: "open".to_owned(), args_json: "{}".to_owned() },
-        Work::Migrate { from_version: "1".to_owned(), to_version: "2".to_owned() },
-        Work::InvokeAction { name: "greet".to_owned(), args_json: "{}".to_owned() },
+        Work::Activate {
+            config_json: "{}".to_owned(),
+        },
+        Work::Tick {
+            tick_json: "{}".to_owned(),
+        },
+        Work::Execute {
+            action: "open".to_owned(),
+            args_json: "{}".to_owned(),
+        },
+        Work::Migrate {
+            from_version: "1".to_owned(),
+            to_version: "2".to_owned(),
+        },
+        Work::InvokeAction {
+            name: "greet".to_owned(),
+            args_json: "{}".to_owned(),
+        },
     ] {
-        assert!(work.allows_side_effects(), "{work:?} is something somebody asked for");
+        assert!(
+            work.allows_side_effects(),
+            "{work:?} is something somebody asked for"
+        );
     }
 }
 
@@ -159,8 +192,7 @@ fn every_action_shaped_name_is_one_the_contract_declares() {
     ];
     for name in &declared {
         assert!(
-            HostCalls::ACTION_SHAPED.contains(name)
-                || NOT_ACTION_SHAPED.contains(name),
+            HostCalls::ACTION_SHAPED.contains(name) || NOT_ACTION_SHAPED.contains(name),
             "`{name}` is declared and nobody decided whether it acts"
         );
     }
@@ -174,9 +206,12 @@ fn the_host_implements_every_function_the_contract_declares_and_no_others() {
     assert_eq!(implemented.len(), provided().len());
     // The count is written down as well as derived, because a *contract* change is a decision rather than a
     // consequence: a function added to the WIT file without anybody noticing is what this number is here to catch.
-    assert_eq!(implemented.len(), 35, "the contract's own count");
+    assert_eq!(implemented.len(), 36, "the contract's own count");
     for (function, import) in &implemented {
-        assert!(import.ends_with(&format!("#{function}")), "{function} -> {import}");
+        assert!(
+            import.ends_with(&format!("#{function}")),
+            "{function} -> {import}"
+        );
         assert!(provides(import));
     }
 }

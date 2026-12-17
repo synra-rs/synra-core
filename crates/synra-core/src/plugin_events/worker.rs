@@ -69,7 +69,7 @@ impl EventService {
             return Err(expired());
         }
         self.check_source(pending, &plugins.lock())?;
-        if !matches!(pending.source, Origin::Devices(_)) {
+        if matches!(pending.source, Origin::Local(_) | Origin::Remote { .. }) {
             self.observe(pending)?;
         }
         let event_json = serde_json::to_string(&EventContext {
@@ -98,7 +98,9 @@ impl EventService {
                     continue;
                 }
             };
-            if !policy.accepts(pending.event.as_str(), &pending.payload) {
+            if !matches!(pending.source, Origin::Probe(_))
+                && !policy.accepts(pending.event.as_str(), &pending.payload)
+            {
                 continue;
             }
             matched = true;
@@ -203,13 +205,18 @@ impl EventService {
             pending.trace,
         )
         .map_err(|error| SynraError::new(error.code(), error.to_string()))?
-        .into_result()
-        .map(|_| ())
+        .into_result()?;
+        drop(set);
+        if let Origin::Probe(recipient) = &pending.source {
+            recipient.delivered()?;
+        }
+        Ok(())
     }
 
     fn check_source(&self, pending: &Pending, set: &PluginSet) -> Result<(), SynraError> {
         match &pending.source {
             Origin::Devices(_) => Ok(()),
+            Origin::Probe(recipient) => recipient.check(self, set),
             Origin::Local(source) => {
                 if !set.event_execution_current(source) {
                     return Err(stopped());

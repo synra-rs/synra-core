@@ -110,6 +110,16 @@ impl Host for Stub {
             .clone()
             .map_or_else(|| Ok(self.devices.clone()), Err)
     }
+    fn device_plugin_status(
+        &self,
+        _plugin: &PluginId,
+        target: synra_protocol::DeviceId,
+        capability: Option<&str>,
+    ) -> Result<synra_protocol::RequestId, CallError> {
+        self.record("device-plugin-status", &format!("{target}/{capability:?}"));
+        Ok(synra_protocol::RequestId::new())
+    }
+
     fn device_send(
         &self,
         _plugin: &PluginId,

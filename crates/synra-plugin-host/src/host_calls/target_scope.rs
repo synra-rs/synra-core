@@ -49,6 +49,11 @@ pub(super) fn declare(grants: &CapabilitySet, argument: &str) -> Result<(), Call
     require(grants, &format!("action:declare:{}", request.name))
 }
 
+pub(super) fn status(grants: &CapabilitySet, argument: &str) -> Result<(), CallError> {
+    require(grants, "device:list")?;
+    device(grants, argument)
+}
+
 pub(super) fn device(grants: &CapabilitySet, argument: &str) -> Result<(), CallError> {
     // A caller without any send authority gets a permission refusal, even for malformed arguments.
     require_family(grants, DEVICE_FAMILY)?;

@@ -142,6 +142,9 @@ impl<'a> HostCalls<'a> {
                 }
                 "synra:plugin/host#log" => log_scope::authorize(self.grants, argument),
                 "synra:plugin/host#device-send" => target_scope::device(self.grants, argument),
+                "synra:plugin/host#device-plugin-status" => {
+                    target_scope::status(self.grants, argument)
+                }
                 "synra:plugin/host#action-invoke" => target_scope::action(self.grants, argument),
                 "synra:plugin/host#action-declare" => target_scope::declare(self.grants, argument),
                 "synra:plugin/host#event-emit" => {

@@ -1,7 +1,7 @@
 use super::{CallError, HostCalls, PluginId};
 
 impl HostCalls<'_> {
-/// A session that refuses the calls a pure function may not make.
+    /// A session that refuses the calls a pure function may not make.
     ///
     /// # ★ Why this is a separate constructor rather than a field a caller sets
     ///
@@ -18,7 +18,7 @@ impl HostCalls<'_> {
         self
     }
 
-/// The host functions that change something outside the plugin.
+    /// The host functions that change something outside the plugin.
     ///
     /// # ★ Why this list exists, and why it is written by hand
     ///
@@ -37,6 +37,7 @@ impl HostCalls<'_> {
     /// suite — which is the only thing that keeps a hand-written list honest.
     pub(super) const ACTION_SHAPED: &'static [&'static str] = &[
         "event-emit",
+        "device-plugin-status",
         "device-send",
         "device-broadcast",
         "input-session",

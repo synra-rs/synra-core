@@ -139,6 +139,18 @@ pub fn ask_plugin_status(
 ) -> Result<PluginSummary, SessionError> {
     let request = plugin_status_request(query, link.local(), link.peer(), TraceId::new(), now_ms)
         .map_err(|error| invalid(error.to_string()))?;
+    exchange_status(link, query, &request, deadline)
+}
+
+pub(crate) fn exchange_status(
+    link: &mut PeerLink,
+    query: &PluginQuery,
+    request: &Envelope,
+    deadline: Instant,
+) -> Result<PluginSummary, SessionError> {
+    if link.local() != request.from || link.peer() != request.target {
+        return Err(invalid("connection changed"));
+    }
     let (read, write) = link.timeout_overrides();
     let remaining = || {
         deadline
@@ -148,12 +160,13 @@ pub fn ask_plugin_status(
     };
     let result = (|| {
         link.set_write_timeout(Some(remaining()?));
-        link.send(&request)?;
+        link.send(request)?;
         link.set_read_timeout(Some(remaining()?));
         let Inbound::Envelope(reply) = link.receive_inbound()? else {
             return Err(invalid("expected a status response"));
         };
-        decode(&request, &reply, query)
+        remaining()?;
+        decode(request, &reply, query)
     })();
     link.set_read_timeout(read);
     link.set_write_timeout(write);

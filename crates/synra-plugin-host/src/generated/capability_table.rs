@@ -22,6 +22,7 @@ pub const HOST_FUNCTIONS: &[(&str, Option<&str>)] = &[
     ("synra:plugin/host#action-list", Some("action:list")),
     ("synra:plugin/host#device-broadcast", Some("device:broadcast")),
     ("synra:plugin/host#device-list", Some("device:list")),
+    ("synra:plugin/host#device-plugin-status", Some("device:send:*")),
     ("synra:plugin/host#device-send", Some("device:send:*")),
     ("synra:plugin/host#env-can", None),
     ("synra:plugin/host#env-dark-mode", None),

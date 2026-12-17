@@ -43,6 +43,17 @@ pub trait Host: Send + Sync {
 
     /// Paired, unblocked targets for the calling plugin. A failed read is distinct from an empty list.
     fn devices(&self, plugin: &PluginId) -> Result<Vec<synra_plugin_api::DeviceTarget>, CallError>;
+    /// Queue a status check owned by the calling plugin and return its request ID.
+    /// # Errors
+    /// Hosts without a status worker must refuse the call.
+    fn device_plugin_status(
+        &self,
+        _plugin: &PluginId,
+        _target: synra_protocol::DeviceId,
+        _capability: Option<&str>,
+    ) -> Result<synra_protocol::RequestId, CallError> {
+        Err(CallError::unknown("device-plugin-status"))
+    }
     /// Send an event to one device.
     fn device_send(
         &self,

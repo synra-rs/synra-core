@@ -10,6 +10,7 @@ use std::{
 use synra_protocol::{PluginId, RequestId};
 
 pub(crate) struct Execution {
+    pub probe: parking_lot::Mutex<Option<super::probe::Current>>,
     pub runtime: RequestId,
     pub generation: RequestId,
     pub plugin: PluginId,

@@ -66,6 +66,7 @@ impl PluginSet {
             spec.id.clone(),
             Loaded {
                 execution: Arc::new(crate::plugin_events::context::Execution {
+                    probe: Mutex::default(),
                     runtime: self.runtime_id,
                     generation: synra_protocol::RequestId::new(),
                     plugin: spec.id.clone(),

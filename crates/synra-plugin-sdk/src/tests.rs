@@ -122,7 +122,7 @@ fn every_host_function_the_contract_declares_has_a_binding_and_an_import_name() 
         .collect();
     assert_eq!(
         declared.len(),
-        35,
+        36,
         "the contract's own count: {}",
         declared.len()
     );
@@ -136,6 +136,7 @@ fn every_host_function_the_contract_declares_has_a_binding_and_an_import_name() 
         generated::imports::LOG_IMPORT,
         generated::imports::EVENT_EMIT_IMPORT,
         generated::imports::DEVICE_LIST_IMPORT,
+        generated::imports::DEVICE_PLUGIN_STATUS_IMPORT,
         generated::imports::DEVICE_SEND_IMPORT,
         generated::imports::INPUT_SESSION_IMPORT,
         generated::imports::DEVICE_BROADCAST_IMPORT,

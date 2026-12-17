@@ -17,6 +17,14 @@ pub(super) struct EventArguments {
     pub(super) payload: String,
 }
 
+/// The host obtains the plugin identity from its execution context.
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+pub(super) struct StatusArguments {
+    pub(super) target: synra_protocol::DeviceId,
+    pub(super) capability: Option<String>,
+}
+
 /// The arguments `device-send` and `transfer-send` take.
 #[derive(Debug, Deserialize)]
 pub(super) struct SendArguments {

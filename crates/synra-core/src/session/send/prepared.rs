@@ -1,4 +1,5 @@
 //! The complete sending workflow shared by interactive and headless hosts.
+mod approval;
 
 use std::time::{Duration, Instant};
 
@@ -25,6 +26,9 @@ pub struct SendOptions {
     pub deadline: Instant,
     /// Maximum time without a newly acknowledged block or final confirmation.
     pub idle_timeout: Duration,
+    /// Require a matching empty progress bitmap before sending bytes.
+    /// Interactive review ends at verified receipt. Installation is a separate decision.
+    pub interactive_review: bool,
 }
 
 impl SendOptions {
@@ -36,6 +40,7 @@ impl SendOptions {
             now_ms,
             deadline,
             idle_timeout: SessionTimeouts::default().transfer_idle,
+            interactive_review: false,
         }
     }
 }
@@ -97,6 +102,9 @@ fn run(
         context.options.trace_id,
         context.options.now_ms,
     )?];
+    if context.options.interactive_review {
+        context.await_approval(link, sender)?;
+    }
     events.extend(send_observed(link, sender, context)?);
     context.prepare_write(link)?;
     events.push(complete(
@@ -134,7 +142,7 @@ fn run(
         transfer_id: sender.transfer_id(),
         digest: sender.digest().encoded().to_owned(),
     });
-    if sender.request().kind == TransferKind::PluginBundle {
+    if !context.options.interactive_review && sender.request().kind == TransferKind::PluginBundle {
         // Bundle installation results are distinct from the required file confirmation.
         if let Some(result) = bundle_result(link, context)? {
             events.push(SessionEvent::SyncResult { result });
@@ -237,7 +245,11 @@ impl<C: Fn() -> bool, P: FnMut(AcknowledgedProgress)> SendContext<C, P> {
 
     pub(super) fn read(&self, link: &mut PeerLink) -> Result<Option<Control>, SessionError> {
         link.set_read_timeout(Some(self.remaining()?.min(Duration::from_millis(100))));
-        let control = read_control(link)?;
+        let trace = self
+            .options
+            .interactive_review
+            .then_some(self.options.trace_id);
+        let control = read_control(link, trace)?;
         self.remaining()?;
         Ok(control)
     }

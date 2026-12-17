@@ -63,7 +63,7 @@ impl EventService {
         })
     }
 
-    fn send_revision(&self, plugin: &PluginId) -> Result<i64, SynraError> {
+    pub(super) fn send_revision(&self, plugin: &PluginId) -> Result<i64, SynraError> {
         let authority = self
             .db
             .lock()
@@ -163,7 +163,7 @@ fn receipt(request: &Envelope, answer: &Envelope) -> Result<(), SynraError> {
     }
 }
 
-fn remaining(deadline: Instant) -> Result<Duration, SynraError> {
+pub(super) fn remaining(deadline: Instant) -> Result<Duration, SynraError> {
     deadline
         .checked_duration_since(Instant::now())
         .filter(|left| left.as_millis() > 0)

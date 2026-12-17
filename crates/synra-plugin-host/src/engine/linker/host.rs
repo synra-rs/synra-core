@@ -147,6 +147,15 @@ impl host::Host for StoreData {
         Ok(outcome(self, "platform-read-clipboard", ""))
     }
 
+    fn device_plugin_status(
+        &mut self,
+        target: String,
+        capability: Option<String>,
+    ) -> wasmtime::Result<Outcome> {
+        let argument = serde_json::json!({"target": target, "capability": capability});
+        Ok(outcome(self, "device-plugin-status", &argument.to_string()))
+    }
+
     fn device_list(&mut self) -> wasmtime::Result<Result<Vec<DeviceTarget>, types::Error>> {
         let answer = with_calls(self, |calls| calls.device_list());
         Ok(answer

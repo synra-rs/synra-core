@@ -8,6 +8,7 @@ use synra_protocol::{ErrorCode, SynraError, inbound::HandlePattern};
 
 pub(super) struct Policy {
     generation: synra_protocol::RequestId,
+    pub(super) declared: Vec<String>,
     events: HashMap<String, Option<PayloadSchema>>,
     handles: Vec<(HandlePattern, Option<PayloadSchema>)>,
 }
@@ -45,6 +46,10 @@ impl Policy {
 
 impl super::Pending {
     pub(super) fn authorize_subscription(&self, grants: &CapabilitySet) -> Result<(), SynraError> {
+        // A private completion belongs only to its original caller. No other subscriber sees it.
+        if let super::Origin::Probe(recipient) = &self.source {
+            return recipient.authorize(grants);
+        }
         require(grants, &format!("event:subscribe:{}", self.event.as_str()))?;
         if matches!(self.source, super::Origin::Devices(_)) {
             require(grants, "device:list")?;
@@ -202,6 +207,11 @@ impl EventService {
         }
         let policy = Arc::new(Policy {
             generation: execution.generation,
+            declared: manifest
+                .capabilities
+                .into_iter()
+                .map(|cap| cap.cap)
+                .collect(),
             events,
             handles,
         });

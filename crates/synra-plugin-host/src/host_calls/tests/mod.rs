@@ -22,6 +22,7 @@ mod matching;
 mod network;
 mod rate;
 mod responses;
+mod status;
 
 /// A session with a generous budget and the given grants.
 fn session<'a>(

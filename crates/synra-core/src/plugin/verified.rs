@@ -11,6 +11,15 @@ use crate::dispatch::PluginSet;
 use crate::install::{MAX_ARTIFACT_BYTES, is_artifact_path};
 use crate::transfer::ObjectDigest;
 
+pub(super) struct Verified {
+    pub manifest: Manifest,
+    pub text: String,
+    pub bytes: Vec<u8>,
+    pub grants: Vec<synra_store::PluginGrantRow>,
+    pub version: synra_store::ActiveVersion,
+    pub dir: std::path::PathBuf,
+}
+
 /// Read one enabled package into memory, check the bytes, then activate those exact bytes.
 /// The caller serializes runtime mutations with consent, disable and replacement.
 /// No application database lock should be held while calling the guest.
@@ -25,6 +34,24 @@ pub fn load_authorized(
     revoked: &RevocationList,
     activation: &str,
 ) -> Result<(), String> {
+    let package = authorized(db, plugins_dir, id, revoked)?;
+    loader::start(
+        set,
+        &package.manifest,
+        package.bytes,
+        &package.grants,
+        synra_plugin_api::manifest_digest(&package.text),
+        activation,
+    )?;
+    Ok(())
+}
+
+pub(super) fn authorized(
+    db: &SynraDb,
+    plugins_dir: &Path,
+    id: &PluginId,
+    revoked: &RevocationList,
+) -> Result<Verified, String> {
     let key = id.as_str();
     let snapshot = db
         .plugin_ui_snapshot(key)
@@ -81,6 +108,15 @@ pub fn load_authorized(
         return Err("capability decisions are incomplete".into());
     }
     let dir = plugins_dir.join(synra_store::sanitise_component(key));
+    let mut path = plugins_dir.to_owned();
+    for part in std::iter::once(dir.file_name().ok_or("invalid installation path")?)
+        .chain(Path::new(&component.artifact).iter())
+    {
+        path.push(part);
+        if path.is_symlink() {
+            return Err("linked installation path".into());
+        }
+    }
     let limit = u64::try_from(text.len()).map_err(|e| e.to_string())?;
     if read(&dir.join("manifest.json"), limit)? != text.as_bytes() {
         return Err("the installed manifest changed".into());
@@ -89,18 +125,24 @@ pub fn load_authorized(
     if ObjectDigest::of(&bytes).as_sri().to_string() != version.digest {
         return Err("the installed component digest changed".into());
     }
-    loader::start(
-        set,
-        &manifest,
+    Ok(Verified {
+        manifest,
+        text,
         bytes,
-        &snapshot.grants,
-        synra_plugin_api::manifest_digest(&text),
-        activation,
-    )?;
-    Ok(())
+        grants: snapshot.grants,
+        version,
+        dir,
+    })
 }
 
-fn read(path: &Path, limit: u64) -> Result<Vec<u8>, String> {
+pub(super) fn read(path: &Path, limit: u64) -> Result<Vec<u8>, String> {
+    if !path
+        .symlink_metadata()
+        .map_err(|e| e.to_string())?
+        .is_file()
+    {
+        return Err("expected a regular plugin file".into());
+    }
     let file = std::fs::File::open(path).map_err(|e| e.to_string())?;
     if !file.metadata().map_err(|e| e.to_string())?.is_file() {
         return Err("expected a regular plugin file".into());

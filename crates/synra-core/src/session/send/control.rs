@@ -12,7 +12,10 @@ pub(super) enum Control {
     Abort(TransferAbort),
 }
 
-pub(super) fn read_control(link: &mut PeerLink) -> Result<Option<Control>, SessionError> {
+pub(super) fn read_control(
+    link: &mut PeerLink,
+    trace: Option<synra_protocol::TraceId>,
+) -> Result<Option<Control>, SessionError> {
     match link.receive_inbound() {
         Err(LinkError::TimedOut) => Ok(None),
         Err(error) => Err(error.into()),
@@ -20,6 +23,16 @@ pub(super) fn read_control(link: &mut PeerLink) -> Result<Option<Control>, Sessi
             message: "control",
             why: "a block arrived at the sending end".to_owned(),
         }),
+        Ok(Inbound::Envelope(e))
+            if trace.is_some_and(|id| {
+                e.trace_id != id || e.from != link.peer() || e.target != link.local()
+            }) =>
+        {
+            Err(SessionError::Payload {
+                message: "control",
+                why: "unrelated receiver response".into(),
+            })
+        }
         Ok(Inbound::Envelope(envelope)) => match classify(&envelope) {
             Some(Message::Progress) => {
                 Ok(Some(Control::Progress(payload_of(&envelope, "progress")?)))

@@ -1,10 +1,10 @@
 synra:plugin@1.0.0
 world plugin
-import host (35 function(s))
+import host (36 function(s))
 export lifecycle (5 function(s))
 export share (2 function(s))
 export actions (1 function(s))
-28 gated function(s), 7 ungated, 25 distinct capabilit(ies)
+29 gated function(s), 7 ungated, 25 distinct capabilit(ies)
 
 ungated:
   env-sdk-version: reads a fact about the environment
@@ -21,6 +21,7 @@ gated:
   action-list: action:list
   device-broadcast: device:broadcast
   device-list: device:list
+  device-plugin-status: device:send:*
   device-send: device:send:*
   event-emit: event:emit:*
   input-session: device:input

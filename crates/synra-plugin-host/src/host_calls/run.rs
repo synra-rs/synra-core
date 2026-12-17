@@ -58,6 +58,12 @@ impl HostCalls<'_> {
             }
             // ── Devices ───────────────────────────────────────────────────────────────────────────────
             "input-session" => host.input_session(plugin, argument),
+            "device-plugin-status" => {
+                let request: super::arguments::StatusArguments = serde_json::from_str(argument)
+                    .map_err(|error| CallError::new(CallError::BAD_ARGUMENT, error.to_string()))?;
+                host.device_plugin_status(plugin, request.target, request.capability.as_deref())
+                    .map(|ticket| ticket.to_string())
+            }
             "device-send" => {
                 let parsed: SendArguments = serde_json::from_str(argument)
                     .map_err(|error| CallError::new(CallError::BAD_ARGUMENT, error.to_string()))?;
