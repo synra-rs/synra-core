@@ -1,6 +1,9 @@
-//! UI plugin artifacts, and the session tokens that gate their calls.
+//! Platform independent UI policy for Synra plugins.
 //!
-//! # Two halves, and only one of them is about files
+//! Native adapters consume [validated trees](view::View). Only the host resolves
+//! activation bindings. The native surface has no document, page token or IPC bridge.
+//!
+//! # Web artifacts and sessions for the existing CLI and kernel
 //!
 //! A UI plugin ships an artifact — a bundle of files with an entry document. Managing it is bookkeeping: which files
 //! a version contains, whether the entry exists, how large the bundle is.
@@ -28,7 +31,6 @@
 
 #![forbid(unsafe_code)]
 #![warn(missing_docs)]
-
 // Test code is exempt from the no-panic rules; see `synra-protocol` for the reasoning.
 #![cfg_attr(
     test,
@@ -43,9 +45,11 @@
 
 pub mod artifact;
 pub mod session;
+pub mod view;
 
 pub use artifact::{
-    ArtifactError, ArtifactFile, UiArtifact, UiArtifactIndex, MAX_ARTIFACT_BYTES, MAX_ARTIFACT_FILES,
+    ArtifactError, ArtifactFile, MAX_ARTIFACT_BYTES, MAX_ARTIFACT_FILES, UiArtifact,
+    UiArtifactIndex,
 };
 pub use session::{
     SESSION_LIFETIME_MS, SessionRefusal, SessionReport, UiSessionRegistry, UiSessionToken,

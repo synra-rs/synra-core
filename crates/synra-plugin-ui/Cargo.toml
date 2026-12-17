@@ -1,6 +1,6 @@
 [package]
 name = "synra-plugin-ui"
-description = "UI plugin artifacts and the per-WebView session tokens that gate their calls"
+description = "Native plugin view validation, UI artifacts and session tokens"
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
