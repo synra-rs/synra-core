@@ -8,6 +8,7 @@ mod discovery;
 mod lifecycle;
 mod loader;
 mod model;
+mod verified;
 
 pub use discovery::{Discovered, record_discovered_plugins};
 pub use lifecycle::{activation_config, commit_consent, deactivate, migrate, reactivate_loaded};
@@ -15,6 +16,7 @@ pub use loader::{
     load_installed, load_installed_with_config, load_plugin, load_plugin_with_config,
 };
 pub use model::{LoadedSummary, Refused};
+pub use verified::load_authorized;
 
 /// How many instances one plugin may have.
 pub const INSTANCE_LIMIT: u32 = 4;

@@ -32,17 +32,21 @@ mod automatic;
 mod directory;
 mod package;
 mod replacement;
+mod review;
 mod security;
 mod writing;
 
 pub use archive::{artifact_names, package_directory};
 pub use automatic::{PreparedUpdate, prepare_automatic_update};
 pub use directory::{from_directory, update_from_directory};
-pub use package::{from_package, package_manifest, unpack_published_tarball, update_from_package, UnpackedTarball};
+pub use package::{
+    UnpackedTarball, from_package, package_manifest, unpack_published_tarball, update_from_package,
+};
 pub use replacement::{PreparedReplacement, prepare_replacement};
+pub use review::{ReviewedPackage, review_package};
 
 pub(crate) use archive::{discard, discard_unpacked, is_artifact_path};
-pub(crate) use directory::{prepare, Prepared};
+pub(crate) use directory::{Prepared, prepare};
 pub(crate) use security::{signed_publisher, trust_store};
 
 use std::path::PathBuf;
@@ -103,7 +107,10 @@ pub struct InstallRefusal {
 
 impl InstallRefusal {
     fn new(stage: &'static str, reason: impl Into<String>) -> Self {
-        Self { stage, reason: reason.into() }
+        Self {
+            stage,
+            reason: reason.into(),
+        }
     }
 
     /// The wire code this refusal carries.
@@ -129,7 +136,6 @@ impl InstallRefusal {
         }
     }
 }
-
 
 #[cfg(test)]
 use std::path::Path;

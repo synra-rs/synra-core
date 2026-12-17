@@ -1,5 +1,7 @@
 //! Commit verified bytes, keeping the previous directory until the version row lands.
 
+mod consent;
+use consent::continued_consent;
 use std::path::Path;
 
 use super::{InstallRefusal, Installed, Prepared, discard, signed_publisher};
@@ -8,6 +10,8 @@ use super::{InstallRefusal, Installed, Prepared, discard, signed_publisher};
 pub(super) enum WriteMode<'a> {
     Install,
     Replace,
+    /// A local package review never grants the replacement permission to run.
+    ReviewReplacement,
     Automatic(&'a synra_store::PluginUpdateCheck),
 }
 
@@ -162,6 +166,7 @@ pub(super) fn write(
     // the consent screen asks again. The version, enabled flag and inherited decisions commit in one transaction.
     let previous_digest = backup
         .as_deref()
+        .filter(|_| !matches!(mode, WriteMode::ReviewReplacement))
         .and_then(|directory| continued_consent(directory, &manifest, signature.as_deref()));
     let manifest_digest = synra_plugin_api::manifest_digest(&manifest_json);
     let capabilities: Vec<String> = manifest
@@ -187,11 +192,15 @@ pub(super) fn write(
             manifest_digest: &manifest_digest,
             previous_manifest_digest: previous_digest.as_deref(),
             capabilities: &capabilities,
-            publisher_id: signed_by.as_ref().map(|publisher| publisher.publisher_id.as_str()),
-            fingerprint: signed_by.as_ref().map(|publisher| publisher.fingerprint.as_str()),
+            publisher_id: signed_by
+                .as_ref()
+                .map(|publisher| publisher.publisher_id.as_str()),
+            fingerprint: signed_by
+                .as_ref()
+                .map(|publisher| publisher.fingerprint.as_str()),
             expected_update: match mode {
                 WriteMode::Automatic(check) => Some(check),
-                WriteMode::Replace | WriteMode::Install => None,
+                WriteMode::Replace | WriteMode::Install | WriteMode::ReviewReplacement => None,
             },
             now_ms,
         })
@@ -204,8 +213,12 @@ pub(super) fn write(
                     artifact: headless.as_deref().unwrap_or_default(),
                     digest: &active_digest,
                     manifest: &manifest_json,
-                    publisher_id: signed_by.as_ref().map(|publisher| publisher.publisher_id.as_str()),
-                    fingerprint: signed_by.as_ref().map(|publisher| publisher.fingerprint.as_str()),
+                    publisher_id: signed_by
+                        .as_ref()
+                        .map(|publisher| publisher.publisher_id.as_str()),
+                    fingerprint: signed_by
+                        .as_ref()
+                        .map(|publisher| publisher.fingerprint.as_str()),
                     installed_ms: now_ms,
                 })
             })
@@ -246,38 +259,4 @@ pub(super) fn write(
         warnings,
         signed_by,
     })
-}
-
-fn continued_consent(
-    directory: &Path,
-    candidate: &synra_plugin_api::Manifest,
-    signature: Option<&str>,
-) -> Option<String> {
-    let previous_text = std::fs::read_to_string(directory.join("manifest.json")).ok()?;
-    let previous = synra_plugin_api::Manifest::from_json(&previous_text).ok()?;
-    if previous.publisher.id != candidate.publisher.id
-        || candidate
-            .capabilities
-            .iter()
-            .any(|cap| !previous.capabilities.iter().any(|old| old.cap == cap.cap))
-    {
-        return None;
-    }
-    let previous_signature = match std::fs::read_to_string(directory.join("signature.json")) {
-        Ok(text) => Some(text),
-        Err(error) if error.kind() == std::io::ErrorKind::NotFound => None,
-        Err(_) => return None,
-    };
-    match (previous_signature.as_deref(), signature) {
-        (None, None) => {}
-        (Some(old), Some(new)) => {
-            let old = signed_publisher(old)?;
-            let new = signed_publisher(new)?;
-            if old.publisher_id != new.publisher_id || old.fingerprint != new.fingerprint {
-                return None;
-            }
-        }
-        _ => return None,
-    }
-    Some(synra_plugin_api::manifest_digest(&previous_text))
 }

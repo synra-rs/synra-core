@@ -19,13 +19,33 @@ pub fn deactivation_component(looping: bool) -> Result<Vec<u8>, String> {
     } else {
         ""
     };
+    lifecycle("", "(i32.const 0)", deactivate)
+}
+
+/// Store the real activation configuration under `activation`. The call returns
+/// the host result, so a refusal is observable during activation.
+///
+/// # Errors
+/// Returns the assembler or WIT encoder diagnostic.
+pub fn storage_component() -> Result<Vec<u8>, String> {
+    lifecycle(
+        r#"(import "synra:plugin/host@1.0.0" "storage-set" (func $save (param i32 i32 i32 i32 i32)))"#,
+        r#"(call $save (i32.const 2048) (i32.const 10) (local.get 0) (local.get 1) (i32.const 512))
+           (i32.const 512)"#,
+        "",
+    )
+}
+
+fn lifecycle(imports: &str, activate: &str, deactivate: &str) -> Result<Vec<u8>, String> {
     let module = wat::parse_str(format!(r#"(module
+      {imports}
       (memory (export "memory") 4)
+      (data (i32.const 2048) "activation")
       (global $next (mut i32) (i32.const 8192))
       (func (export "cabi_realloc") (param i32 i32 i32 i32) (result i32)
         (local $ptr i32) (local.set $ptr (global.get $next))
         (global.set $next (i32.add (global.get $next) (i32.mul (local.get 3) (i32.const 4)))) (local.get $ptr))
-      (func (export "synra:plugin/lifecycle@1.0.0#activate") (param i32 i32) (result i32) (i32.const 0))
+      (func (export "synra:plugin/lifecycle@1.0.0#activate") (param i32 i32) (result i32) {activate})
       (func (export "synra:plugin/lifecycle@1.0.0#deactivate") {deactivate})
       (func (export "synra:plugin/lifecycle@1.0.0#migrate") (param i32 i32 i32 i32) (result i32) (i32.const 0))
       (func (export "synra:plugin/lifecycle@1.0.0#on-tick") (param i32 i32) (result i32) (i32.const 0))

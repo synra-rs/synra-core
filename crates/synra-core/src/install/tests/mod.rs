@@ -7,7 +7,11 @@ use synra_plugin_host::Backend;
 
 /// A scratch directory for one test, removed by the test.
 fn scratch(label: &str) -> PathBuf {
-    std::env::temp_dir().join(format!("synra-package-{label}-{}-{}", std::process::id(), crate::reading_millis(synra_store::sqlite::now_ms())))
+    std::env::temp_dir().join(format!(
+        "synra-package-{label}-{}-{}",
+        std::process::id(),
+        crate::reading_millis(synra_store::sqlite::now_ms())
+    ))
 }
 
 /// A manifest naming one headless artifact, in the shape the verifier accepts.
@@ -51,3 +55,4 @@ fn database() -> synra_store::SynraDb {
 mod installation;
 mod integrity;
 mod packaging;
+mod review;

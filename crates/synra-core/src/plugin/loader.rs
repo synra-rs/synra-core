@@ -8,9 +8,8 @@ use synra_protocol::ids::PluginId;
 use crate::dispatch::{PluginSet, PluginSpec};
 
 use super::{
-    lifecycle,
+    INSTANCE_LIMIT, lifecycle,
     model::{LoadedSummary, Refused},
-    INSTANCE_LIMIT,
 };
 
 /// Loads every plugin the database says should run.
@@ -95,6 +94,9 @@ pub fn load_plugin_with_config(
         .map_err(|error| format!("the manifest could not be read: {error}"))?;
     let manifest: synra_plugin_api::Manifest = serde_json::from_str(&manifest_text)
         .map_err(|error| format!("the manifest is not readable: {error}"))?;
+    if manifest.id != id {
+        return Err("the manifest belongs to another plugin".to_owned());
+    }
 
     if let Some(reason) = revocations.revokes(plugin_id, &manifest.version) {
         let now = synra_store::sqlite::now_ms();
@@ -116,6 +118,23 @@ pub fn load_plugin_with_config(
         .lock()
         .plugin_grants(plugin_id)
         .map_err(|error| format!("the decisions could not be read: {error}"))?;
+    start(set, &manifest, wasm, &decisions, digest, activation)
+}
+
+pub(super) fn start(
+    set: &mut PluginSet,
+    manifest: &synra_plugin_api::Manifest,
+    wasm: Vec<u8>,
+    decisions: &[synra_store::PluginGrantRow],
+    digest: String,
+    activation: &str,
+) -> Result<PluginId, String> {
+    let id = manifest.id.clone();
+    let headless = manifest
+        .runtime
+        .headless
+        .as_ref()
+        .ok_or("missing Wasm component")?;
     if decisions.is_empty() && !manifest.capabilities.is_empty() {
         return Err("it has not been confirmed by the user".to_owned());
     }
@@ -128,7 +147,7 @@ pub fn load_plugin_with_config(
         );
     }
 
-    let grants = granted_of(&decisions)?;
+    let grants = granted_of(decisions)?;
     let partially_denied = decisions.iter().any(|decision| !decision.granted);
     let policy = if headless.stateful {
         InstancePolicy::Stateful
@@ -151,9 +170,8 @@ pub fn load_plugin_with_config(
     )
     .map_err(|error| error.to_string())?;
 
-    let config = activation.to_owned();
     let now = u64::try_from(synra_store::sqlite::now_ms()).unwrap_or(0);
-    if let Err(reason) = lifecycle::activate(set, &id, &quota, now, &config) {
+    if let Err(reason) = lifecycle::activate(set, &id, &quota, now, activation) {
         set.unload(&id);
         return Err(format!("it loaded but did not activate: {reason}"));
     }
