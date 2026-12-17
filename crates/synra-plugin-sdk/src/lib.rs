@@ -87,7 +87,7 @@ pub use generated::bindings::host;
 /// The WIT guest traits implemented by a plugin's entry point.
 pub use generated::bindings::exports;
 pub use generated::bindings::synra::plugin::types::{
-    DeviceKind, DeviceTarget, Error, LogLevel, Outcome,
+    DeviceKind, DevicePlatform, DeviceTarget, Error, LogLevel, Outcome,
 };
 
 /// Exports a plugin implementing the lifecycle, share and actions WIT guest traits.

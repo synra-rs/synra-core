@@ -1,9 +1,11 @@
+use super::arguments::{
+    DeclareArguments, EventArguments, InvokeArguments, KeyValue, LogArguments, SendArguments,
+};
+use super::helpers::json_array;
 use super::{CallError, CallResult, HostCalls, PlatformAction};
-use super::arguments::{DeclareArguments, EventArguments, InvokeArguments, KeyValue, LogArguments, SendArguments};
-use super::helpers::{json_array, json_devices};
 
 impl HostCalls<'_> {
-/// Performs the call, with the gate and the rate limit already passed.
+    /// Performs the call, with the gate and the rate limit already passed.
     pub(super) fn run(&self, import_name: &str, argument: &str) -> CallResult {
         // The capability a call is audited against, which is the one the gate names — the audit record is *about* the
         // permission, so it says which one.
@@ -55,7 +57,6 @@ impl HostCalls<'_> {
                 Ok(String::new())
             }
             // ── Devices ───────────────────────────────────────────────────────────────────────────────
-            "device-list" => Ok(json_devices(&host.devices())),
             "input-session" => host.input_session(plugin, argument),
             "device-send" => {
                 let parsed: SendArguments = serde_json::from_str(argument)

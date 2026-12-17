@@ -20,7 +20,12 @@ fn a_refusal_carries_a_code_and_a_key() {
     assert_eq!(refused.error_code(), Some("device_offline"));
     // A key rather than a sentence: a sentence composed here would be composed once, in whatever language the
     // kernel was built for.
-    assert!(refused.message.as_deref().is_some_and(|key| key.starts_with("error.")));
+    assert!(
+        refused
+            .message
+            .as_deref()
+            .is_some_and(|key| key.starts_with("error."))
+    );
 }
 
 #[test]
@@ -45,7 +50,11 @@ fn the_wire_shape_omits_what_is_absent() {
 
 #[test]
 fn an_outcome_round_trips() {
-    for outcome in [Outcome::done(), Outcome::ok("payload"), Outcome::refused("code", "error.key")] {
+    for outcome in [
+        Outcome::done(),
+        Outcome::ok("payload"),
+        Outcome::refused("code", "error.key"),
+    ] {
         let json = serde_json::to_string(&outcome).expect("serialises");
         let back: Outcome = serde_json::from_str(&json).expect("deserialises");
         assert_eq!(back, outcome);
@@ -93,45 +102,49 @@ fn a_level_spells_itself_lower_case_on_the_wire() {
 // ── DeviceTarget ──────────────────────────────────────────────────────────────────────────────
 
 #[test]
-fn a_device_target_carries_identifiers_and_not_addresses() {
-    // ★ The rule this type exists for. An address is a capability the plugin was not granted: `device:send:*` says
-    // it may send to a device, not that it may learn the shape of the user's network. A device list carrying
-    // addresses would leak that to every plugin holding `device:list`.
-    let target = DeviceTarget::new("dev_a");
-    let json = serde_json::to_string(&target).expect("serialises");
-    for forbidden in ["address", "addr", "ip", "port", "host", "socket"] {
-        assert!(!json.contains(forbidden), "a device target carries {forbidden}: {json}");
+fn a_device_target_exposes_only_picker_fields_and_rejects_network_metadata() {
+    let target = DeviceTarget::new(
+        "dev_a".into(),
+        "Laptop".into(),
+        DevicePlatform::Desktop,
+        false,
+    );
+    let mut json = serde_json::to_value(&target).unwrap();
+    assert_eq!(
+        json,
+        serde_json::json!({
+            "id": "dev_a", "name": "Laptop", "platform": "desktop", "online": false
+        })
+    );
+    assert_eq!(
+        serde_json::from_value::<DeviceTarget>(json.clone()).unwrap(),
+        target
+    );
+    json["address"] = serde_json::json!("private");
+    assert!(serde_json::from_value::<DeviceTarget>(json).is_err());
+}
+
+#[test]
+fn platform_labels_round_trip_without_guessing_an_operating_system() {
+    for (name, kind) in [
+        ("desktop", DeviceKind::Desktop),
+        ("macos", DeviceKind::Desktop),
+        ("windows", DeviceKind::Desktop),
+        ("linux", DeviceKind::Desktop),
+        ("mobile", DeviceKind::Mobile),
+        ("android", DeviceKind::Mobile),
+        ("ios", DeviceKind::Mobile),
+        ("headless", DeviceKind::Headless),
+    ] {
+        let platform = DevicePlatform::parse(name).unwrap();
+        assert_eq!(platform.kind(), kind);
+        assert_eq!(serde_json::to_value(platform).unwrap(), name);
     }
-    // What it does carry, which is what a plugin needs to address a call and to show a row.
-    assert_eq!(target.device_id, "dev_a");
-    assert!(target.online);
-    assert!(target.paired);
-}
-
-#[test]
-fn a_device_target_omits_a_name_it_does_not_have() {
-    // The kernel has a name for a paired device and often not for one it has merely seen. A `null` where the
-    // contract says "omitted" is a difference the component model does not accept.
-    let json = serde_json::to_string(&DeviceTarget::new("dev_a")).expect("serialises");
-    assert!(!json.contains("displayName"), "{json}");
-
-    let named = DeviceTarget {
-        display_name: Some("Laptop".to_owned()),
-        ..DeviceTarget::new("dev_a")
-    };
-    let json = serde_json::to_string(&named).expect("serialises");
-    assert!(json.contains("\"displayName\":\"Laptop\""), "{json}");
-}
-
-#[test]
-fn a_device_target_round_trips() {
-    let target = DeviceTarget {
-        display_name: Some("Laptop".to_owned()),
-        ..DeviceTarget::new("dev_a")
-    };
-    let json = serde_json::to_string(&target).expect("serialises");
-    let back: DeviceTarget = serde_json::from_str(&json).expect("deserialises");
-    assert_eq!(back, target);
+    assert_eq!(
+        DevicePlatform::parse("desktop"),
+        Some(DevicePlatform::Desktop)
+    );
+    assert!(DevicePlatform::parse("private-label").is_none());
 }
 
 #[test]
@@ -145,5 +158,5 @@ fn every_type_is_non_exhaustive_for_the_plugin_side() {
     let _ = Outcome::done();
     let _ = Outcome::ok("x");
     let _ = Outcome::refused("c", "k");
-    let _ = DeviceTarget::new("d");
+    let _ = DeviceTarget::new("d".into(), "Phone".into(), DevicePlatform::Ios, true);
 }

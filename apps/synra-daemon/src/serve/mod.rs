@@ -75,7 +75,8 @@ pub fn serve(decision: &crate::Startup) -> ExitCode {
     // ★ And the store reports every write's duration to the same recorder. Installed here, once, rather than at each call
     // site — the store's write methods are the one funnel every write goes through.
     crate::runtime::observe_db_writes(&mut shared_db.lock(), &metrics);
-    let plugins = match crate::runtime::build_set(&shared_db, &metrics)
+    let host = Arc::new(Mutex::new(host));
+    let plugins = match crate::runtime::build_set(&shared_db, Arc::clone(&host), &metrics)
         .map_err(|error| error.to_string())
         .and_then(|set| set.into_shared().map_err(|error| error.to_string()))
     {
@@ -111,7 +112,7 @@ pub fn serve(decision: &crate::Startup) -> ExitCode {
         discovery_port: plan.discovery_port,
         started_at_ms: now_ms(),
         identity,
-        host: Arc::new(Mutex::new(host)),
+        host,
         discovery,
         scan_until_ms,
         db: Arc::clone(&shared_db),

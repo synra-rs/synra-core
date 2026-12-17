@@ -11,9 +11,17 @@ use crate::host_calls::{CallError, HostCalls};
 use crate::host_surface;
 use wasmtime::component::{HasSelf, Linker};
 
+mod devices;
 mod host;
 
-fn run(state: &mut StoreData, import_name: &str, argument: &str) -> Answer {
+fn run(state: &mut StoreData, name: &str, argument: &str) -> Result<String, CallError> {
+    with_calls(state, |calls| calls.call(&import_name(name), argument))
+}
+
+fn with_calls<T>(
+    state: &mut StoreData,
+    dispatch: impl FnOnce(&mut HostCalls<'_>) -> Result<T, CallError>,
+) -> Result<T, CallError> {
     state.host_calls = state.host_calls.saturating_add(1);
     let Some(session) = state
         .session
@@ -23,7 +31,7 @@ fn run(state: &mut StoreData, import_name: &str, argument: &str) -> Answer {
         // ★ No session means no plugin: a host function called by an instance the host did not hand a session to is
         // refused rather than run ungated. This is the only way to reach a definition without a gate, and it answers
         // with a refusal — which is why the invariant holds even here.
-        return Answer::Denied(CallError::new(
+        return Err(CallError::new(
             CallError::HOST_FAILED,
             "this instance has no plugin session, so the call cannot be authorised",
         ));
@@ -50,20 +58,12 @@ fn run(state: &mut StoreData, import_name: &str, argument: &str) -> Answer {
     if let Some(metrics) = session.metrics.as_deref() {
         calls = calls.with_metrics(metrics);
     }
-    let answer = match calls.call(import_name, argument) {
-        Ok(answer) => Answer::Ok(answer),
-        Err(error) => Answer::Denied(error),
-    };
+    let answer = dispatch(&mut calls);
     // Both are released here rather than at the end of the function: the answer is a value the caller will render, and
     // a session lock held while that happens is a lock the next host call of the *same* guest would wait on.
     drop(calls);
     drop(audit);
     answer
-}
-
-enum Answer {
-    Ok(String),
-    Denied(CallError),
 }
 
 /// Registers the exact host interface generated from the production WIT contract.

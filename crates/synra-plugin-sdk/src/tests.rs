@@ -74,8 +74,11 @@ fn public_boundary_types_are_the_generated_host_function_types() {
         id: "dev_a".to_owned(),
         name: "Device".to_owned(),
         kind: DeviceKind::Desktop,
+        platform: DevicePlatform::Desktop,
+        online: false,
     };
     assert_eq!(target.id, "dev_a");
+    let _: fn() -> Result<Vec<DeviceTarget>, Error> = host::device_list;
 }
 
 #[test]

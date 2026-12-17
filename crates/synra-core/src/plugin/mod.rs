@@ -4,12 +4,14 @@
 //! authority is the kernel's answer. Every plugin is loaded independently so one broken artifact does not stop the
 //! remaining plugins from starting.
 
+mod devices;
 mod discovery;
 mod lifecycle;
 mod loader;
 mod model;
 mod verified;
 
+pub use devices::device_targets;
 pub use discovery::{Discovered, record_discovered_plugins};
 pub use lifecycle::{activation_config, commit_consent, deactivate, migrate, reactivate_loaded};
 pub use loader::{

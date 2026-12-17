@@ -43,6 +43,16 @@ impl Policy {
     }
 }
 
+impl super::Pending {
+    pub(super) fn authorize_subscription(&self, grants: &CapabilitySet) -> Result<(), SynraError> {
+        require(grants, &format!("event:subscribe:{}", self.event.as_str()))?;
+        if matches!(self.source, super::Origin::Devices(_)) {
+            require(grants, "device:list")?;
+        }
+        Ok(())
+    }
+}
+
 impl EventService {
     pub(super) fn policy(
         &self,

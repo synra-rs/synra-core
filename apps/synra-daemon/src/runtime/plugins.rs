@@ -57,6 +57,7 @@ pub use synra_core::plugin::{
 /// host, so asking is both shorter and harder to get wrong than naming a variant.
 pub fn build_set(
     db: &std::sync::Arc<parking_lot::Mutex<synra_store::SynraDb>>,
+    kernel: synra_core::SharedHost,
     metrics: &std::sync::Arc<synra_observe::metrics::RingRecorder>,
 ) -> Result<PluginSet, BackendError> {
     let kind = synra_plugin_host::BackendKind::default_for(synra_plugin_host::HostKind::Headless);
@@ -74,10 +75,13 @@ pub fn build_set(
     )?;
     // ★ The host is what makes the capability gate run. Without one there is no session, and `linker::run` refuses
     // every host call — so the gate never ran and nothing was audited.
-    let host = std::sync::Arc::new(crate::runtime::plugin_host::KernelHost::new(
-        std::sync::Arc::clone(db),
-        env!("CARGO_PKG_VERSION"),
-    ));
+    let host = std::sync::Arc::new(
+        crate::runtime::plugin_host::KernelHost::new(
+            std::sync::Arc::clone(db),
+            env!("CARGO_PKG_VERSION"),
+        )
+        .with_kernel(kernel),
+    );
     let events = host.events();
 
     // ★ And the audit gets its durable half, which it has never had.
@@ -98,7 +102,9 @@ pub fn build_set(
             capability: entry.capability.to_string(),
             outcome: entry.outcome.as_str().to_owned(),
             at_ms: entry.at_ms,
-            elapsed_ms: entry.elapsed_ms.map(|elapsed| i64::try_from(elapsed).unwrap_or(i64::MAX)),
+            elapsed_ms: entry
+                .elapsed_ms
+                .map(|elapsed| i64::try_from(elapsed).unwrap_or(i64::MAX)),
             // ★ The action's trace, when the call had one. `can-handle` and lifecycle calls do not, and `None` says that
             // rather than making every audit row look like part of a user action.
             trace_id: entry.trace.map(|trace| trace.to_string()),

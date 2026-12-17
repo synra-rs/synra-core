@@ -54,88 +54,43 @@ impl Host for RefusingHost {
     ) -> Result<(), CallError> {
         refuse()
     }
-    fn devices(&self) -> Vec<(String, String, String)> {
-        Vec::new()
-    }
-    fn device_send(
+    fn devices(
         &self,
-        _p: &PluginId,
-        _t: &str,
-        _e: &str,
-        _pl: &str,
-    ) -> Result<(), CallError> {
+        _plugin: &PluginId,
+    ) -> Result<Vec<synra_plugin_api::DeviceTarget>, CallError> {
         refuse()
     }
-    fn device_broadcast(
-        &self,
-        _p: &PluginId,
-        _e: &str,
-        _pl: &str,
-    ) -> Result<(), CallError> {
+    fn device_send(&self, _p: &PluginId, _t: &str, _e: &str, _pl: &str) -> Result<(), CallError> {
         refuse()
     }
-    fn storage_get(
-        &self,
-        _p: &PluginId,
-        _k: &str,
-    ) -> Result<Option<String>, CallError> {
+    fn device_broadcast(&self, _p: &PluginId, _e: &str, _pl: &str) -> Result<(), CallError> {
         refuse()
     }
-    fn storage_set(
-        &self,
-        _p: &PluginId,
-        _k: &str,
-        _v: &str,
-    ) -> Result<(), CallError> {
+    fn storage_get(&self, _p: &PluginId, _k: &str) -> Result<Option<String>, CallError> {
         refuse()
     }
-    fn storage_delete(
-        &self,
-        _p: &PluginId,
-        _k: &str,
-    ) -> Result<(), CallError> {
+    fn storage_set(&self, _p: &PluginId, _k: &str, _v: &str) -> Result<(), CallError> {
         refuse()
     }
-    fn storage_keys(
-        &self,
-        _p: &PluginId,
-        _prefix: Option<&str>,
-    ) -> Result<Vec<String>, CallError> {
+    fn storage_delete(&self, _p: &PluginId, _k: &str) -> Result<(), CallError> {
         refuse()
     }
-    fn storage_used(
-        &self,
-        _p: &PluginId,
-    ) -> Result<u64, CallError> {
+    fn storage_keys(&self, _p: &PluginId, _prefix: Option<&str>) -> Result<Vec<String>, CallError> {
         refuse()
     }
-    fn secret_get(
-        &self,
-        _p: &PluginId,
-        _k: &str,
-    ) -> Result<Option<String>, CallError> {
+    fn storage_used(&self, _p: &PluginId) -> Result<u64, CallError> {
         refuse()
     }
-    fn secret_set(
-        &self,
-        _p: &PluginId,
-        _k: &str,
-        _v: &str,
-    ) -> Result<(), CallError> {
+    fn secret_get(&self, _p: &PluginId, _k: &str) -> Result<Option<String>, CallError> {
         refuse()
     }
-    fn secret_delete(
-        &self,
-        _p: &PluginId,
-        _k: &str,
-    ) -> Result<(), CallError> {
+    fn secret_set(&self, _p: &PluginId, _k: &str, _v: &str) -> Result<(), CallError> {
         refuse()
     }
-    fn fetch(
-        &self,
-        _p: &PluginId,
-        _request_json: &str,
-    ) -> Result<String, CallError> {
+    fn secret_delete(&self, _p: &PluginId, _k: &str) -> Result<(), CallError> {
+        refuse()
+    }
+    fn fetch(&self, _p: &PluginId, _request_json: &str) -> Result<String, CallError> {
         refuse()
     }
     fn transfer_send(
@@ -147,11 +102,7 @@ impl Host for RefusingHost {
     ) -> Result<String, CallError> {
         refuse()
     }
-    fn transfer_status(
-        &self,
-        _p: &PluginId,
-        _id: &str,
-    ) -> Result<String, CallError> {
+    fn transfer_status(&self, _p: &PluginId, _id: &str) -> Result<String, CallError> {
         refuse()
     }
     fn platform(
@@ -162,18 +113,10 @@ impl Host for RefusingHost {
     ) -> Result<Option<String>, CallError> {
         refuse()
     }
-    fn action_declare(
-        &self,
-        _p: &PluginId,
-        _n: &str,
-        _s: &str,
-    ) -> Result<(), CallError> {
+    fn action_declare(&self, _p: &PluginId, _n: &str, _s: &str) -> Result<(), CallError> {
         refuse()
     }
-    fn action_list(
-        &self,
-        _p: &PluginId,
-    ) -> Result<String, CallError> {
+    fn action_list(&self, _p: &PluginId) -> Result<String, CallError> {
         refuse()
     }
     fn action_invoke(

@@ -3,14 +3,16 @@ use synra_observe::audit::AuditOutcome;
 
 use crate::host_surface;
 
+use super::helpers::clock_ms;
 use super::{
-    AuditEntry, Budget, CallError, CallResult, CapabilitySet, Host, HostCalls, Health, PluginId,
+    AuditEntry, Budget, CallError, CallResult, CapabilitySet, Health, Host, HostCalls, PluginId,
     RateKind, event_scope, log_scope, network_scope, target_scope,
 };
-use super::helpers::clock_ms;
+
+const DEVICE_LIST: &str = "synra:plugin/host#device-list";
 
 impl<'a> HostCalls<'a> {
-/// A session of host calls for one plugin.
+    /// A session of host calls for one plugin.
     ///
     /// The audit record is a `&mut Vec` the caller owns: a plugin's calls are recorded while it runs and handed to the
     /// kernel when it stops, so a call that outlives its plugin cannot leave a record attributed to a plugin that is
@@ -105,6 +107,27 @@ impl<'a> HostCalls<'a> {
     /// Calls associated with capabilities are audited, including refusals. Unknown imports and ungated queries
     /// have no capability to record, so no capability is fabricated for them.
     pub fn call(&mut self, import_name: &str, argument: &str) -> CallResult {
+        if import_name == DEVICE_LIST {
+            return super::helpers::json_devices(&self.device_list()?);
+        }
+        self.checked(import_name, argument, |session| {
+            session.run(import_name, argument)
+        })
+    }
+
+    /// Keep native WIT records typed through the same audit, capability and quota checks.
+    pub(crate) fn device_list(&mut self) -> Result<Vec<synra_plugin_api::DeviceTarget>, CallError> {
+        self.checked(DEVICE_LIST, "", |session| {
+            session.host.devices(&session.plugin)
+        })
+    }
+
+    fn checked<T>(
+        &mut self,
+        import_name: &str,
+        argument: &str,
+        execute: impl FnOnce(&Self) -> Result<T, CallError>,
+    ) -> Result<T, CallError> {
         let Some(gate) = host_surface::gate(import_name) else {
             let error = CallError::unknown(import_name);
             self.record(import_name, AuditOutcome::Denied, None);
@@ -176,7 +199,7 @@ impl<'a> HostCalls<'a> {
         }
 
         let started = clock_ms();
-        let result = self.run(import_name, argument);
+        let result = execute(self);
         let elapsed = clock_ms().saturating_sub(started);
         let outcome = match &result {
             Ok(_) => AuditOutcome::Allowed,

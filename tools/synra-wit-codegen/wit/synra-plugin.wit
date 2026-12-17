@@ -41,19 +41,33 @@ interface types {
 
     /// What kind of machine a device is.
     ///
-    /// Three kinds rather than a platform string: a plugin deciding whether to offer a file transfer cares whether the
-    /// other end can show a dialog, not whether it runs Windows.
+    /// This broad class is independent of the particular operating system.
     enum device-kind {
         desktop,
         mobile,
         headless,
     }
 
-    /// A device this kernel can see.
+    /// Only the detail the peer actually reported. A generic desktop can run any desktop OS.
+    enum device-platform {
+        desktop,
+        windows,
+        macos,
+        linux,
+        mobile,
+        android,
+        ios,
+        headless,
+    }
+
+    /// A paired, unblocked device. Neither addresses nor credentials cross this boundary.
     record device-target {
         id: string,
         name: string,
         kind: device-kind,
+        platform: device-platform,
+        /// Recent discovery is a hint. Sending checks reachability again.
+        online: bool,
     }
 
     /// A message crossing the boundary.
@@ -90,7 +104,7 @@ interface types {
 /// Every function except the five `env-*` queries is gated: the gate is checked before the call runs, and the
 /// capability it needs is the annotation above it.
 interface host {
-    use types.{log-level, device-target, envelope, outcome};
+    use types.{log-level, device-target, envelope, outcome, error};
 
     // ── Ungated: read-only facts about the environment ───────────────────────────────────────────────
     //
@@ -137,9 +151,10 @@ interface host {
 
     // ── device:list / device:send[:target] / device:broadcast ───────────────────────────────────────
 
-    /// Every device this kernel can see.
+    /// Paired devices, including offline peers. An empty list is a successful read.
+    /// A failed read preserves the distinction between unavailable data and no devices.
     /// @capability("device:list")
-    device-list: func() -> list<device-target>;
+    device-list: func() -> result<list<device-target>, error>;
 
     /// Send an event to one device.
     /// The target is a canonical device UUID, not a display name or alias. The import's family

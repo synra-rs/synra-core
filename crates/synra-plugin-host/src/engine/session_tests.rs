@@ -42,14 +42,28 @@ impl Host for Silent {
     fn platform_capabilities(&self) -> Vec<String> {
         Vec::new()
     }
-    fn log(&self, _plugin: &PluginId, _level: &str, _message: &str, _ctx: Option<&str>) -> Result<(), CallError> {
+    fn log(
+        &self,
+        _plugin: &PluginId,
+        _level: &str,
+        _message: &str,
+        _ctx: Option<&str>,
+    ) -> Result<(), CallError> {
         Ok(())
     }
-    fn event_emit(&self, _plugin: &PluginId, _event: &str, _payload: &str) -> Result<(), CallError> {
+    fn event_emit(
+        &self,
+        _plugin: &PluginId,
+        _event: &str,
+        _payload: &str,
+    ) -> Result<(), CallError> {
         Err(CallError::new(CallError::NOT_IMPLEMENTED, "no host"))
     }
-    fn devices(&self) -> Vec<(String, String, String)> {
-        Vec::new()
+    fn devices(
+        &self,
+        _plugin: &PluginId,
+    ) -> Result<Vec<synra_plugin_api::DeviceTarget>, CallError> {
+        Err(CallError::new(CallError::NOT_IMPLEMENTED, "no host"))
     }
     fn device_send(&self, _p: &PluginId, _t: &str, _e: &str, _pl: &str) -> Result<(), CallError> {
         Err(CallError::new(CallError::NOT_IMPLEMENTED, "no host"))
@@ -70,7 +84,10 @@ impl Host for Silent {
         Err(CallError::new(CallError::NOT_IMPLEMENTED, "no host"))
     }
     fn storage_used(&self, _p: &PluginId) -> Result<u64, CallError> {
-        Err(CallError::new(CallError::NOT_IMPLEMENTED, "this double has no storage"))
+        Err(CallError::new(
+            CallError::NOT_IMPLEMENTED,
+            "this double has no storage",
+        ))
     }
     fn secret_get(&self, _p: &PluginId, _k: &str) -> Result<Option<String>, CallError> {
         Err(CallError::new(CallError::NOT_IMPLEMENTED, "no host"))
@@ -84,7 +101,13 @@ impl Host for Silent {
     fn fetch(&self, _p: &PluginId, _request_json: &str) -> Result<String, CallError> {
         Err(CallError::new(CallError::NOT_IMPLEMENTED, "no host"))
     }
-    fn transfer_send(&self, _p: &PluginId, _k: &str, _t: &str, _m: &str) -> Result<String, CallError> {
+    fn transfer_send(
+        &self,
+        _p: &PluginId,
+        _k: &str,
+        _t: &str,
+        _m: &str,
+    ) -> Result<String, CallError> {
         Err(CallError::new(CallError::NOT_IMPLEMENTED, "no host"))
     }
     fn transfer_status(&self, _p: &PluginId, _id: &str) -> Result<String, CallError> {
@@ -104,7 +127,13 @@ impl Host for Silent {
     fn action_list(&self, _p: &PluginId) -> Result<String, CallError> {
         Err(CallError::new(CallError::NOT_IMPLEMENTED, "no host"))
     }
-    fn action_invoke(&self, _p: &PluginId, _t: &str, _n: &str, _a: &str) -> Result<String, CallError> {
+    fn action_invoke(
+        &self,
+        _p: &PluginId,
+        _t: &str,
+        _n: &str,
+        _a: &str,
+    ) -> Result<String, CallError> {
         Err(CallError::new(CallError::NOT_IMPLEMENTED, "no host"))
     }
 }
@@ -127,7 +156,11 @@ fn a_session_holds_what_it_was_built_with() {
 
     assert_eq!(session.plugin.as_str(), "@acme/notes");
     assert_eq!(session.grants.len(), 1);
-    assert!(session.grants.contains(&synra_capability::Capability::parse("log:info").expect("a capability")));
+    assert!(
+        session
+            .grants
+            .contains(&synra_capability::Capability::parse("log:info").expect("a capability"))
+    );
 }
 
 #[test]
@@ -185,17 +218,24 @@ fn a_session_can_record_into_a_buffer_its_caller_keeps() {
     );
 
     // What a host call would do, from the outside.
-    session.audit.lock().push(synra_observe::audit::AuditEntry::new(
-        1,
-        plugin(),
-        synra_capability::Capability::parse("log:info").expect("a capability"),
-        synra_observe::audit::AuditOutcome::Allowed,
-        Some(1),
-    ));
+    session
+        .audit
+        .lock()
+        .push(synra_observe::audit::AuditEntry::new(
+            1,
+            plugin(),
+            synra_capability::Capability::parse("log:info").expect("a capability"),
+            synra_observe::audit::AuditOutcome::Allowed,
+            Some(1),
+        ));
 
     let drained = std::mem::take(&mut *audit.lock());
     assert_eq!(drained.len(), 1, "the caller's handle saw nothing");
-    assert_eq!(session.recorded().len(), 0, "draining took the entry with it");
+    assert_eq!(
+        session.recorded().len(),
+        0,
+        "draining took the entry with it"
+    );
 }
 
 #[test]

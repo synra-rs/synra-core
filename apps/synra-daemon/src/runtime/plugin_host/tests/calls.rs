@@ -34,10 +34,22 @@ fn can_answers_from_what_the_user_actually_granted() {
     // judge its calls. Reading the same consent table is what makes that true rather than merely likely.
     let host = host_with(&[("log:*", true), ("device:list", false)]);
 
-    assert!(host.can(&id("@acme/notes"), "log:info"), "a granted wildcard covers the specific");
-    assert!(!host.can(&id("@acme/notes"), "device:list"), "a denied capability is denied");
-    assert!(!host.can(&id("@acme/notes"), "storage:local:read"), "and one never asked about");
-    assert!(!host.can(&id("@acme/other"), "log:info"), "an unknown plugin holds nothing");
+    assert!(
+        host.can(&id("@acme/notes"), "log:info"),
+        "a granted wildcard covers the specific"
+    );
+    assert!(
+        !host.can(&id("@acme/notes"), "device:list"),
+        "a denied capability is denied"
+    );
+    assert!(
+        !host.can(&id("@acme/notes"), "storage:local:read"),
+        "and one never asked about"
+    );
+    assert!(
+        !host.can(&id("@acme/other"), "log:info"),
+        "an unknown plugin holds nothing"
+    );
 }
 
 #[test]
@@ -68,25 +80,45 @@ fn the_groups_this_build_does_not_implement_refuse_with_one_code() {
         // `"NOT_IMPLEMENTED"`, which this host had invented — upper case with an underscore, when every code the
         // contract defines is camelCase. A test that asserts the implementation's own spelling cannot catch the
         // implementation spelling it wrong.
-        assert_eq!(error.code, synra_plugin_host::host_calls::CallError::NOT_IMPLEMENTED, "{error:?}");
+        assert_eq!(
+            error.code,
+            synra_plugin_host::host_calls::CallError::NOT_IMPLEMENTED,
+            "{error:?}"
+        );
     }
 
     // ★ Storage is **not** in that list any more, and its absence is the point: it was the largest group in it, and a
     // plugin could not persist a byte. Asserted positively here, so that removing it from the loop cannot be mistaken
     // for removing the feature.
-    assert_eq!(host.storage_get(&plugin, "k").expect("reads"), None, "an empty store reads as absent");
+    assert_eq!(
+        host.storage_get(&plugin, "k").expect("reads"),
+        None,
+        "an empty store reads as absent"
+    );
     host.storage_set(&plugin, "k", "v").expect("writes");
-    assert_eq!(host.storage_get(&plugin, "k").expect("reads").as_deref(), Some("v"));
+    assert_eq!(
+        host.storage_get(&plugin, "k").expect("reads").as_deref(),
+        Some("v")
+    );
     assert_eq!(host.storage_used(&plugin).expect("measures"), 1);
-    assert_eq!(host.storage_keys(&plugin, None).expect("lists"), vec!["k".to_owned()]);
+    assert_eq!(
+        host.storage_keys(&plugin, None).expect("lists"),
+        vec!["k".to_owned()]
+    );
     host.storage_delete(&plugin, "k").expect("removes");
     assert_eq!(host.storage_used(&plugin).expect("measures"), 0);
 
     // ★ And network is not in that list either. Asserted positively the same way: the refusal below is a **capability**
     // answer rather than a "this build cannot" one, which is the difference this test exists to protect — and it is
     // reachable without a network, because the guard refuses before anything is sent.
-    let refused = host.fetch(&plugin, r#"{"url":"https://api.github.com/"}"#).expect_err("no grant");
-    assert_eq!(refused.code, synra_plugin_host::host_calls::CallError::CAPABILITY_DENIED, "{refused:?}");
+    let refused = host
+        .fetch(&plugin, r#"{"url":"https://api.github.com/"}"#)
+        .expect_err("no grant");
+    assert_eq!(
+        refused.code,
+        synra_plugin_host::host_calls::CallError::CAPABILITY_DENIED,
+        "{refused:?}"
+    );
 }
 
 #[test]
@@ -131,7 +163,11 @@ fn a_bad_address_is_the_plugins_mistake_rather_than_a_missing_feature() {
 fn the_daemon_reports_a_malformed_keyboard_chord_as_a_bad_argument() {
     let host = host_with(&[("platform:simulate-keys", true)]);
     let refused = host
-        .platform(&id("@acme/notes"), synra_plugin_host::PlatformAction::SimulateKeys, "Ctrl++")
+        .platform(
+            &id("@acme/notes"),
+            synra_plugin_host::PlatformAction::SimulateKeys,
+            "Ctrl++",
+        )
         .expect_err("invalid chord");
     assert_eq!(refused.code, synra_plugin_host::CallError::BAD_ARGUMENT);
     assert!(refused.message.contains("empty part"));
@@ -141,11 +177,40 @@ fn the_daemon_reports_a_malformed_keyboard_chord_as_a_bad_argument() {
 fn the_answers_that_exist_are_the_daemons_own() {
     let host = host_with(&[]);
 
-    assert_eq!(host.sdk_version(), "9.9.9", "the version this host was built at");
-    assert_eq!(host.host_kind(), "headless", "the daemon has no window, and saying desktop would be a claim");
+    assert_eq!(
+        host.sdk_version(),
+        "9.9.9",
+        "the version this host was built at"
+    );
+    assert_eq!(
+        host.host_kind(),
+        "headless",
+        "the daemon has no window, and saying desktop would be a claim"
+    );
     // ★ Empty rather than invented. A list of plausible platform capabilities would be a promise a plugin could
     // build a feature on, and this build has no platform integration to keep it.
     assert!(host.platform_capabilities().is_empty());
-    // A fresh database has paired with nothing, so the list is empty — and it is empty because it is true.
-    assert!(host.devices().is_empty());
+}
+
+#[test]
+fn device_list_requires_consent_and_never_assumes_a_saved_address_is_online() {
+    let plugin = id("@acme/notes");
+    assert!(host_with(&[]).devices(&plugin).is_err());
+    let host = host_with(&[("device:list", true)]);
+    assert!(host.devices(&plugin).unwrap().is_empty());
+    let phone = synra_store::Paired {
+        device_id: synra_protocol::DeviceId::new().to_string(),
+        display_name: "Phone".into(),
+        platform: "android".into(),
+        address: Some("192.0.2.1:1234".into()),
+        features: "[]".into(),
+        paired_at_ms: 1,
+    };
+    host.db.lock().pair_device(&phone).unwrap();
+    let devices = host.devices(&plugin).unwrap();
+    assert_eq!(devices.len(), 1);
+    assert_eq!(devices[0].id, phone.device_id);
+    assert!(!devices[0].online);
+    host.db.lock().block_device(&phone).unwrap();
+    assert!(host.devices(&plugin).unwrap().is_empty());
 }

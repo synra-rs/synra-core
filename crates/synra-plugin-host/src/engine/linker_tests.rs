@@ -63,11 +63,13 @@ fn typed_storage_results_include_payloads_and_actual_host_calls_only() {
 fn typed_device_lists_and_quota_are_not_flattened_into_other_component_types() {
     let host = Arc::new(Stub::with_devices(&[("device", "Desktop", "desktop")]));
     let mut data = state(&["device:list", "storage:local:read"], Arc::clone(&host));
-    let devices = data.device_list().unwrap();
+    let devices = data.device_list().unwrap().unwrap();
     assert_eq!(devices.len(), 1);
     let device = devices.first().unwrap();
     assert_eq!(device.id, "device");
     assert!(matches!(device.kind, types::DeviceKind::Desktop));
+    assert!(matches!(device.platform, types::DevicePlatform::Desktop));
+    assert!(device.online);
     let quota = data.storage_quota().unwrap();
     assert_eq!(quota.0, 0);
     assert_eq!(quota.1, Quota::default().max_storage_bytes);
@@ -138,7 +140,7 @@ fn typed_argument_adapters_preserve_multi_argument_meanings_and_string_payloads(
 }
 
 #[test]
-fn typed_lists_preserve_optional_prefixes_and_invalid_device_kinds_are_refused() {
+fn typed_lists_preserve_optional_prefixes_and_report_invalid_platforms() {
     let host = Arc::new(Stub::with_devices(&[(
         "device",
         "Unknown",
@@ -155,7 +157,21 @@ fn typed_lists_preserve_optional_prefixes_and_invalid_device_kinds_are_refused()
         data.action_list().unwrap(),
         r#"[{"plugin":"@acme/other","name":"greet"}]"#
     );
-    assert!(data.device_list().is_err());
+    let error = data.device_list().unwrap().unwrap_err();
+    assert_eq!(error.code, CallError::HOST_FAILED);
+}
+
+#[test]
+fn a_denied_list_is_recoverable_and_never_reads_the_host() {
+    let host = Arc::new(Stub::default());
+    let mut denied = state(&[], Arc::clone(&host));
+    let error = denied.device_list().unwrap().unwrap_err();
+    assert_eq!(error.code, CallError::CAPABILITY_DENIED);
+    assert!(host.called().is_empty());
+    assert_eq!(denied.host_calls, 1);
+    let mut granted = state(&["device:list"], Arc::clone(&host));
+    assert!(granted.device_list().unwrap().unwrap().is_empty());
+    assert_eq!(host.called(), ["device-list"]);
 }
 
 #[test]

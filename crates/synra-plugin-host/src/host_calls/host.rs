@@ -41,8 +41,8 @@ pub trait Host: Send + Sync {
     /// Publish an event to whoever subscribed.
     fn event_emit(&self, plugin: &PluginId, event: &str, payload: &str) -> Result<(), CallError>;
 
-    /// Every device this kernel can see, as `(id, name, kind)`.
-    fn devices(&self) -> Vec<(String, String, String)>;
+    /// Paired, unblocked targets for the calling plugin. A failed read is distinct from an empty list.
+    fn devices(&self, plugin: &PluginId) -> Result<Vec<synra_plugin_api::DeviceTarget>, CallError>;
     /// Send an event to one device.
     fn device_send(
         &self,

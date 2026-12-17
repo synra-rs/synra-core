@@ -1,4 +1,4 @@
-//! The three types the plugin boundary exchanges, and nothing else.
+//! Shared data types for the plugin boundary.
 //!
 //! # Why these live here and not in the SDK
 //!
@@ -61,7 +61,12 @@ impl Outcome {
     /// A success carrying a payload.
     #[must_use]
     pub fn ok(payload: impl Into<String>) -> Self {
-        Self { ok: true, payload: Some(payload.into()), code: None, message: None }
+        Self {
+            ok: true,
+            payload: Some(payload.into()),
+            code: None,
+            message: None,
+        }
     }
 
     /// A success carrying nothing.
@@ -71,7 +76,12 @@ impl Outcome {
     /// the payload's emptiness would get it wrong for the one function that legitimately returns `""`.
     #[must_use]
     pub const fn done() -> Self {
-        Self { ok: true, payload: None, code: None, message: None }
+        Self {
+            ok: true,
+            payload: None,
+            code: None,
+            message: None,
+        }
     }
 
     /// A refusal.
@@ -81,7 +91,12 @@ impl Outcome {
     /// kernel was built for.
     #[must_use]
     pub fn refused(code: impl Into<String>, message: impl Into<String>) -> Self {
-        Self { ok: false, payload: None, code: Some(code.into()), message: Some(message.into()) }
+        Self {
+            ok: false,
+            payload: None,
+            code: Some(code.into()),
+            message: Some(message.into()),
+        }
     }
 
     /// Whether the call succeeded.
@@ -134,7 +149,13 @@ impl LogLevel {
     /// error here, which is the point — a level added to the contract and not to this list would be one nothing emits.
     #[must_use]
     pub const fn all() -> &'static [Self] {
-        &[Self::Trace, Self::Debug, Self::Info, Self::Warn, Self::Error]
+        &[
+            Self::Trace,
+            Self::Debug,
+            Self::Info,
+            Self::Warn,
+            Self::Error,
+        ]
     }
 
     /// The wire spelling, which is the lower-case name.
@@ -156,40 +177,8 @@ impl std::fmt::Display for LogLevel {
     }
 }
 
-/// A device, as a plugin may name one.
-///
-/// # Why a plugin gets identifiers and not addresses
-///
-/// The kernel knows where every device is — an address, a port, a transport — and a plugin has no business knowing any
-/// of it. Two reasons, and the second is the one that matters:
-///
-/// * An address is not stable. It changes with the network, and a plugin that cached one would be one that breaks when
-///   the user moves to a different one.
-/// * ★ **Addresses are a capability the plugin was not granted.** `device:send:*` says a plugin may send to a device,
-///   not that it may learn the shape of the user's network. A device list carrying addresses would leak that to every
-///   plugin holding `device:list` — and a plugin's capability list is the thing the user read before installing it.
-#[derive(Debug, Clone, PartialEq, Eq, Hash, Serialize, Deserialize)]
-#[serde(rename_all = "camelCase")]
-#[non_exhaustive]
-pub struct DeviceTarget {
-    /// The device's stable identifier.
-    pub device_id: String,
-    /// What to show a user, when the kernel has a name for it.
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub display_name: Option<String>,
-    /// Whether the device is reachable now.
-    pub online: bool,
-    /// Whether this device is paired with the one the plugin is running on.
-    pub paired: bool,
-}
-
-impl DeviceTarget {
-    /// A target with identifiers only.
-    #[must_use]
-    pub fn new(device_id: impl Into<String>) -> Self {
-        Self { device_id: device_id.into(), display_name: None, online: true, paired: true }
-    }
-}
+mod devices;
+pub use devices::{DeviceKind, DevicePlatform, DeviceTarget};
 
 #[cfg(test)]
 mod tests;

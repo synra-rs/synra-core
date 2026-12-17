@@ -69,7 +69,9 @@ impl EventService {
             return Err(expired());
         }
         self.check_source(pending, &plugins.lock())?;
-        self.observe(pending)?;
+        if !matches!(pending.source, Origin::Devices(_)) {
+            self.observe(pending)?;
+        }
         let event_json = serde_json::to_string(&EventContext {
             event: &pending.event,
             from: pending.from,
@@ -103,7 +105,7 @@ impl EventService {
             // Same-plugin traffic is independently checked against the receiving
             // version's contract. A peer's copy of the manifest is not authority.
             if matches!(pending.source, Origin::Remote { .. })
-                && pending.source.plugin() == &target.plugin
+                && pending.source.plugin() == Some(&target.plugin)
                 && let Err(error) = policy.emitted(pending.event.as_str(), &pending.payload)
             {
                 self.record(
@@ -114,8 +116,7 @@ impl EventService {
                 );
                 continue;
             }
-            let capability = format!("event:subscribe:{}", pending.event.as_str());
-            if let Err(error) = policy::require(&grants, &capability) {
+            if let Err(error) = pending.authorize_subscription(&grants) {
                 self.record(
                     pending,
                     Some(target.plugin.clone()),
@@ -181,10 +182,7 @@ impl EventService {
         // Recheck persisted authority at the execution boundary, then release DB locks before Wasm.
         self.check_source(pending, &set)?;
         let (_, grants) = self.policy(target)?;
-        policy::require(
-            &grants,
-            &format!("event:subscribe:{}", pending.event.as_str()),
-        )?;
+        pending.authorize_subscription(&grants)?;
         let remaining = pending
             .deadline
             .checked_duration_since(Instant::now())
@@ -211,6 +209,7 @@ impl EventService {
 
     fn check_source(&self, pending: &Pending, set: &PluginSet) -> Result<(), SynraError> {
         match &pending.source {
+            Origin::Devices(_) => Ok(()),
             Origin::Local(source) => {
                 if !set.event_execution_current(source) {
                     return Err(stopped());

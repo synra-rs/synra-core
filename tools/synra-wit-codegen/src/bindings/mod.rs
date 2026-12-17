@@ -54,7 +54,7 @@ pub enum BindingError {
 ///
 /// # Why the list is short and why it refuses
 ///
-/// The contract uses ten types, and each has exactly one Rust spelling. A generator that guessed at an eleventh would
+/// Each supported type has exactly one Rust spelling. A generator that guessed at another would
 /// be one whose output compiles and is wrong — and the wrongness surfaces inside the component model, where the
 /// message is about a signature mismatch rather than about the type that was not understood.
 fn rust_type(wit: &str, function: &str) -> Result<String, BindingError> {
@@ -67,7 +67,9 @@ fn rust_type(wit: &str, function: &str) -> Result<String, BindingError> {
         "log-level" => "LogLevel".to_owned(),
         "device-target" => "DeviceTarget".to_owned(),
         "list<string>" => "Vec<String>".to_owned(),
-        "list<device-target>" => "Vec<DeviceTarget>".to_owned(),
+        "result<list<device-target>, error>" => {
+            "Result<Vec<DeviceTarget>, crate::host_calls::CallError>".to_owned()
+        }
         "tuple<u64, u64>" => "(u64, u64)".to_owned(),
         other => {
             // `option<T>` is the one shape rather than a list of instantiations, because the element is itself a WIT

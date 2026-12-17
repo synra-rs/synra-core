@@ -40,18 +40,27 @@ pub(crate) fn json_string(value: &str) -> String {
     out
 }
 
-/// The device list, as the JSON the contract's `list<device-target>` becomes.
-pub(crate) fn json_devices(devices: &[(String, String, String)]) -> String {
-    let body: Vec<String> = devices
-        .iter()
-        .map(|(id, name, kind)| {
-            format!(
-                "{{\"id\":{},\"name\":{},\"kind\":{}}}",
-                json_string(id),
-                json_string(name),
-                json_string(kind)
-            )
-        })
-        .collect();
-    format!("[{}]", body.join(","))
+/// Only the string dispatcher needs JSON. Wasmtime receives the rows directly.
+pub(super) fn json_devices(devices: &[synra_plugin_api::DeviceTarget]) -> super::CallResult {
+    use serde::Serializer as _;
+    use synra_plugin_api::{DeviceKind, DeviceTarget};
+
+    #[derive(serde::Serialize)]
+    struct Row<'a> {
+        #[serde(flatten)]
+        device: &'a DeviceTarget,
+        kind: DeviceKind,
+    }
+
+    let mut bytes = Vec::new();
+    serde_json::Serializer::new(&mut bytes)
+        .collect_seq(devices.iter().map(|device| Row {
+            device,
+            kind: device.platform.kind(),
+        }))
+        .map_err(|_| {
+            super::CallError::new(super::CallError::HOST_FAILED, "cannot encode devices")
+        })?;
+    String::from_utf8(bytes)
+        .map_err(|_| super::CallError::new(super::CallError::HOST_FAILED, "invalid device text"))
 }

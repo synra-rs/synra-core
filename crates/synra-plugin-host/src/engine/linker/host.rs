@@ -1,24 +1,27 @@
 //! WIT-generated host trait implementations; every operation uses the shared gate.
 
-use super::{Answer, StoreData, import_name, run};
+use super::{CallError, StoreData, run, with_calls};
 use crate::engine::wasmtime_backend::bindings::synra::plugin::{host, types};
-use types::{DeviceKind, DeviceTarget, LogLevel, Outcome};
+use types::{DeviceTarget, LogLevel, Outcome};
 
 fn text(state: &mut StoreData, name: &str, argument: &str) -> wasmtime::Result<String> {
-    match run(state, &import_name(name), argument) {
-        Answer::Ok(value) => Ok(value),
-        Answer::Denied(error) => Err(error.into()),
-    }
+    run(state, name, argument).map_err(Into::into)
 }
 
 fn outcome(state: &mut StoreData, name: &str, argument: &str) -> Outcome {
-    match run(state, &import_name(name), argument) {
-        Answer::Ok(value) => Outcome::Ok(value),
-        Answer::Denied(error) => Outcome::Err(types::Error {
+    match run(state, name, argument) {
+        Ok(value) => Outcome::Ok(value),
+        Err(error) => Outcome::Err(error.into()),
+    }
+}
+
+impl From<CallError> for types::Error {
+    fn from(error: CallError) -> Self {
+        Self {
             code: error.code.to_owned(),
             message: error.message,
             details: error.details,
-        }),
+        }
     }
 }
 
@@ -144,30 +147,10 @@ impl host::Host for StoreData {
         Ok(outcome(self, "platform-read-clipboard", ""))
     }
 
-    fn device_list(&mut self) -> wasmtime::Result<Vec<DeviceTarget>> {
-        let rows: Vec<DeviceRow> = serde_json::from_str(&text(self, "device-list", "")?)?;
-        rows.into_iter()
-            .map(|row| {
-                let kind = match row.kind.as_str() {
-                    "desktop" => DeviceKind::Desktop,
-                    "mobile" => DeviceKind::Mobile,
-                    "headless" => DeviceKind::Headless,
-                    _ => anyhow::bail!("host returned an invalid WIT device kind"),
-                };
-                Ok(DeviceTarget {
-                    id: row.id,
-                    name: row.name,
-                    kind,
-                })
-            })
-            .collect()
+    fn device_list(&mut self) -> wasmtime::Result<Result<Vec<DeviceTarget>, types::Error>> {
+        let answer = with_calls(self, |calls| calls.device_list());
+        Ok(answer
+            .map(|devices| devices.into_iter().map(DeviceTarget::from).collect())
+            .map_err(Into::into))
     }
-}
-
-#[derive(serde::Deserialize)]
-#[serde(deny_unknown_fields)]
-struct DeviceRow {
-    id: String,
-    name: String,
-    kind: String,
 }

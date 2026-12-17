@@ -35,6 +35,7 @@ impl EventService {
                 stopping: false,
                 pending: VecDeque::new(),
                 subscribers: Arc::default(),
+                device_subscribers: Arc::default(),
                 bytes: 0,
                 policies: VecDeque::new(),
                 recent: VecDeque::new(),
@@ -75,10 +76,16 @@ impl EventService {
         Ok(())
     }
 
-    pub(crate) fn set_subscribers(&self, runtime: RequestId, subscribers: super::Subscribers) {
+    pub(crate) fn set_subscribers(
+        &self,
+        runtime: RequestId,
+        subscribers: super::Subscribers,
+        device_subscribers: super::Subscribers,
+    ) {
         let mut state = self.state.lock();
         if state.runtime == Some(runtime) && !state.stopping {
             state.subscribers = subscribers;
+            state.device_subscribers = device_subscribers;
         }
         drop(state);
     }
@@ -166,7 +173,10 @@ impl EventService {
             }
         }
         state.bytes += pending.bytes;
-        let subscribers = Arc::clone(&state.subscribers);
+        let subscribers = match pending.source {
+            Origin::Devices(_) => Arc::clone(&state.device_subscribers),
+            _ => Arc::clone(&state.subscribers),
+        };
         state.pending.push_back(super::Queued {
             event: pending,
             subscribers,

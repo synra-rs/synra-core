@@ -37,6 +37,7 @@ use parking_lot::Mutex;
 use synra_protocol::ids::PluginId;
 
 mod calls;
+mod logging;
 
 #[cfg(test)]
 mod event_tests;
@@ -45,6 +46,7 @@ mod tests;
 
 /// The daemon's answer to a plugin's host calls.
 pub(crate) struct KernelHost {
+    kernel: Option<synra_core::SharedHost>,
     events: Arc<synra_core::plugin_events::EventService>,
     /// What this machine can do with a URL, a path or a notification.
     ///
@@ -83,6 +85,7 @@ impl KernelHost {
     pub(crate) fn new(db: Arc<Mutex<synra_store::SynraDb>>, version: impl Into<String>) -> Self {
         let events = synra_core::plugin_events::EventService::new(Arc::clone(&db));
         Self {
+            kernel: None,
             events,
             db,
             version: version.into(),
@@ -94,10 +97,17 @@ impl KernelHost {
         }
     }
 
+    pub(crate) fn with_kernel(mut self, kernel: synra_core::SharedHost) -> Self {
+        self.kernel = Some(kernel);
+        self
+    }
+
     /// A configuration value, which the store keeps as JSON text.
     fn setting(&self, key: &str) -> Option<String> {
         let rows = self.db.lock().config().ok()?;
-        rows.into_iter().find(|row| row.key == key).map(|row| row.value)
+        rows.into_iter()
+            .find(|row| row.key == key)
+            .map(|row| row.value)
     }
 
     /// The capabilities the user granted this plugin, as the database records them.

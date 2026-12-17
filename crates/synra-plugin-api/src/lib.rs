@@ -15,7 +15,6 @@
 
 #![forbid(unsafe_code)]
 #![warn(missing_docs)]
-
 // Test code is exempt from the no-panic rules; see `synra-protocol` for the reasoning.
 #![cfg_attr(
     test,
@@ -35,13 +34,14 @@ pub mod publisher;
 pub mod revocation;
 pub mod update;
 
-pub use boundary::{DeviceTarget, LogLevel, Outcome};
+pub use boundary::{DeviceKind, DevicePlatform, DeviceTarget, LogLevel, Outcome};
 pub use manifest::{
     ActionDeclaration, CapabilityDeclaration, ComposeDependency, EventDeclaration,
     HandleDeclaration, HeadlessRuntime, Manifest, ManifestContext, ManifestError, Publisher,
     ResourceHints, Runtime, SdkRequirement, UiRuntime, manifest_digest, to_project_slug,
 };
 pub use publisher::{
-    ALGORITHM, Fingerprint, PluginTrust, PublisherTrustStore, SIGNATURE_FILE, SIGNATURE_VERSION, SignatureCheck,
-    Digests, SignatureError, SignatureFile, SigningSubject, Untrusted, VerifyOutcome, check,
+    ALGORITHM, Digests, Fingerprint, PluginTrust, PublisherTrustStore, SIGNATURE_FILE,
+    SIGNATURE_VERSION, SignatureCheck, SignatureError, SignatureFile, SigningSubject, Untrusted,
+    VerifyOutcome, check,
 };

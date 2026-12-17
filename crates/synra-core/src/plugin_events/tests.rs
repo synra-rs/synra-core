@@ -46,6 +46,56 @@ fn pending() -> Pending {
 }
 
 #[test]
+fn device_notifications_coalesce_only_for_the_same_runtime_membership() {
+    let service = service();
+    let _set = runtime(&service);
+    let local = DeviceId::new();
+    service.notify_devices_changed(local).unwrap();
+    assert_eq!(service.report().pending, 0);
+    let runtime = service.state.lock().runtime.unwrap();
+    let listeners = || -> Subscribers {
+        vec![Arc::new(context::Execution {
+            runtime,
+            plugin: PluginId::parse("@acme/picker").unwrap(),
+            version: "1".into(),
+            generation: RequestId::new(),
+            manifest_digest: "test".into(),
+        })]
+        .into()
+    };
+    // Freeze consumption to check what admission retains independently of scheduling.
+    service.state.lock().worker_running = true;
+    let original = listeners();
+    service.set_subscribers(runtime, original.clone(), original.clone());
+    for _ in 0..100 {
+        service.notify_devices_changed(local).unwrap();
+    }
+    assert_eq!(service.report().pending, 1);
+    let replacement = listeners();
+    service.set_subscribers(runtime, replacement.clone(), replacement.clone());
+    service.notify_devices_changed(local).unwrap();
+    let state = service.state.lock();
+    assert_eq!(state.pending.len(), 2);
+    assert_eq!(state.bytes, 4);
+    let first = state.pending.front().unwrap();
+    let second = state.pending.back().unwrap();
+    assert!(Arc::ptr_eq(&first.subscribers, &original));
+    assert!(Arc::ptr_eq(&second.subscribers, &replacement));
+    assert!(first.event.source.plugin().is_none());
+    assert_eq!(first.event.payload, serde_json::json!({}));
+    let mut grants = synra_capability::CapabilitySet::new();
+    grants
+        .insert_str("event:subscribe:_synra.device.changed")
+        .unwrap();
+    assert!(first.event.authorize_subscription(&grants).is_err());
+    grants.insert_str("device:list").unwrap();
+    assert!(first.event.authorize_subscription(&grants).is_ok());
+    drop(state);
+    service.stop();
+    assert!(!service.watches_devices());
+}
+
+#[test]
 fn a_service_cannot_rebind_while_its_previous_runtime_is_alive() {
     let service = service();
     let first = runtime(&service);

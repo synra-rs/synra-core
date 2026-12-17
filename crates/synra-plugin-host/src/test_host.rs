@@ -2,6 +2,7 @@
 
 use crate::host_calls::{CallError, Host, PlatformAction};
 use std::sync::Mutex;
+use synra_plugin_api::{DevicePlatform, DeviceTarget};
 use synra_protocol::ids::PluginId;
 
 /// A host that records what it was asked and answers with a value taken from the function's name.
@@ -10,7 +11,8 @@ pub(crate) struct Stub {
     /// Every `(function, argument)` that got as far as the host.
     pub(crate) seen: Mutex<Vec<(String, String)>>,
     /// The device list it reports.
-    pub(crate) devices: Vec<(String, String, String)>,
+    pub(crate) devices: Vec<DeviceTarget>,
+    pub(crate) device_error: Option<CallError>,
     /// Whether a secret is held, so `secret-get` has something to find.
     pub(crate) secret: Option<String>,
     /// Override the sample clipboard result, including absence and an empty text value.
@@ -27,13 +29,17 @@ pub(crate) struct Stub {
 
 impl Stub {
     pub(crate) fn with_devices(devices: &[(&str, &str, &str)]) -> Self {
-        Self {
-            devices: devices
-                .iter()
-                .map(|(id, name, kind)| ((*id).to_owned(), (*name).to_owned(), (*kind).to_owned()))
-                .collect(),
-            ..Self::default()
+        let mut stub = Self::default();
+        for &(id, name, platform) in devices {
+            let Some(platform) = DevicePlatform::parse(platform) else {
+                stub.device_error =
+                    Some(CallError::new(CallError::HOST_FAILED, "invalid platform"));
+                break;
+            };
+            stub.devices
+                .push(DeviceTarget::new(id.into(), name.into(), platform, true));
         }
+        stub
     }
 
     /// A stub whose storage already holds this much.
@@ -98,9 +104,11 @@ impl Host for Stub {
         Ok(())
     }
 
-    fn devices(&self) -> Vec<(String, String, String)> {
+    fn devices(&self, _plugin: &PluginId) -> Result<Vec<DeviceTarget>, CallError> {
         self.record("device-list", "");
-        self.devices.clone()
+        self.device_error
+            .clone()
+            .map_or_else(|| Ok(self.devices.clone()), Err)
     }
     fn device_send(
         &self,

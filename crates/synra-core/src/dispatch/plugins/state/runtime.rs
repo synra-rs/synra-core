@@ -42,7 +42,32 @@ impl PluginSet {
             .map(|loaded| Arc::clone(&loaded.execution))
             .collect();
         executions.sort_by(|left, right| left.plugin.cmp(&right.plugin));
-        events.set_subscribers(self.runtime_id, executions.into());
+        let devices = self.device_subscribers(&executions);
+        events.set_subscribers(self.runtime_id, executions.into(), devices.into());
+    }
+
+    // Filter once per membership change. Delivery checks the live grants again.
+    fn device_subscribers(
+        &self,
+        active: &[Arc<crate::plugin_events::context::Execution>],
+    ) -> Vec<Arc<crate::plugin_events::context::Execution>> {
+        use synra_capability::Capability;
+        let (Ok(list), Ok(subscribe)) = (
+            Capability::parse("device:list"),
+            Capability::parse("event:subscribe:_synra.device.changed"),
+        ) else {
+            return Vec::new();
+        };
+        active
+            .iter()
+            .filter(|execution| {
+                self.loaded.get(&execution.plugin).is_some_and(|loaded| {
+                    let grants = &loaded.authority.grants;
+                    grants.contains(&list) && grants.contains(&subscribe)
+                })
+            })
+            .cloned()
+            .collect()
     }
 
     pub(crate) fn event_execution_current(

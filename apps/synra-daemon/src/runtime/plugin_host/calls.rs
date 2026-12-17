@@ -81,50 +81,12 @@ impl Host for KernelHost {
         message: &str,
         context: Option<&str>,
     ) -> Result<(), CallError> {
-        // Through `tracing`, which is where the daemon's own record goes — so a plugin's line lands in the same file as
-        // everything else and a user has one place to look. The plugin is a field rather than part of the message,
-        // because a reader filtering the log wants to filter by it.
-        //
-        // ★ The action's trace is a field too, when the call is part of one. It is read from the thread's scope rather than
-        // passed in: the plugin contract has no place for a trace, and `PluginSet::call_traced` makes it current for the
-        // duration of the call. `synra logs --trace <id>` therefore shows the plugin's own lines as well as the kernel's.
-        let trace = synra_observe::trace_scope::current();
-        match trace {
-            Some(trace) => match level {
-                "trace" => tracing::trace!(plugin = plugin.as_str(), context, trace_id = %trace, "{message}"),
-                "debug" => tracing::debug!(plugin = plugin.as_str(), context, trace_id = %trace, "{message}"),
-                "warn" => tracing::warn!(plugin = plugin.as_str(), context, trace_id = %trace, "{message}"),
-                "error" => tracing::error!(plugin = plugin.as_str(), context, trace_id = %trace, "{message}"),
-                _ => tracing::info!(plugin = plugin.as_str(), context, trace_id = %trace, "{message}"),
-            },
-            None => match level {
-                "trace" => tracing::trace!(plugin = plugin.as_str(), context, "{message}"),
-                "debug" => tracing::debug!(plugin = plugin.as_str(), context, "{message}"),
-                "warn" => tracing::warn!(plugin = plugin.as_str(), context, "{message}"),
-                "error" => tracing::error!(plugin = plugin.as_str(), context, "{message}"),
-                _ => tracing::info!(plugin = plugin.as_str(), context, "{message}"),
-            },
-        }
+        super::logging::record(plugin, level, message, context);
         Ok(())
     }
 
-    fn devices(&self) -> Vec<(String, String, String)> {
-        // ★ What this side can actually reach, not everything it has ever paired with.
-        //
-        // A device that is paired but unreachable is one a send would fail against, and offering it turns a list into a
-        // promise. `is_usable` is the same test the interface's own device list applies, so a plugin sees the set a user
-        // sees rather than a wider one it cannot act on.
-        //
-        // Read from the database rather than from the transport's live registry: the two hold the same rows, and the
-        // database is the one a plugin's question can be answered from without depending on whether the network
-        // happened to start.
-        let rows = self.db.lock().paired_devices().unwrap_or_default();
-        rows.iter()
-            .filter(|device| device.is_usable())
-            .map(|device| {
-                (device.device_id.clone(), device.display_name.clone(), device.platform.clone())
-            })
-            .collect()
+    fn devices(&self, plugin: &PluginId) -> Result<Vec<synra_plugin_api::DeviceTarget>, CallError> {
+        synra_core::plugin::device_targets(&self.db, self.kernel.as_ref(), plugin)
     }
 
     fn event_emit(&self, plugin: &PluginId, event: &str, payload: &str) -> Result<(), CallError> {
@@ -166,7 +128,11 @@ impl Host for KernelHost {
         Ok(())
     }
 
-    fn storage_keys(&self, plugin: &PluginId, prefix: Option<&str>) -> Result<Vec<String>, CallError> {
+    fn storage_keys(
+        &self,
+        plugin: &PluginId,
+        prefix: Option<&str>,
+    ) -> Result<Vec<String>, CallError> {
         self.db
             .lock()
             .storage_keys(plugin.as_str(), prefix)
@@ -198,7 +164,13 @@ impl Host for KernelHost {
             .fetch_plugin(request_json, &self.granted(plugin))
     }
 
-    fn transfer_send(&self, _p: &PluginId, _k: &str, _t: &str, _m: &str) -> Result<String, CallError> {
+    fn transfer_send(
+        &self,
+        _p: &PluginId,
+        _k: &str,
+        _t: &str,
+        _m: &str,
+    ) -> Result<String, CallError> {
         Err(not_implemented("transfers"))
     }
 
@@ -214,31 +186,35 @@ impl Host for KernelHost {
     ) -> Result<Option<String>, CallError> {
         use synra_platform::Platform as _;
         // The shared dispatcher supplies a typed action; this adapter applies the headless platform's policy.
-        let refusal = |error: synra_platform::PlatformError| CallError::new(
-            match error {
-                // ★ A refused address, path or chord is `badArgument`: the plugin supplied it, and telling it so is the
-                // whole reason the guard runs before the refusal.
-                synra_platform::PlatformError::BadUrl { .. }
-                | synra_platform::PlatformError::BadPath { .. }
-                | synra_platform::PlatformError::BadKeyChord(_)
-                | synra_platform::PlatformError::TooLong { .. }
-                | synra_platform::PlatformError::SimulateKeysNotGranted => CallError::BAD_ARGUMENT,
-                // And "this build has no browser" is `notImplemented`, which is a different fact about a different
-                // party: the first is the plugin's to fix, the second is the installation's.
-                synra_platform::PlatformError::Unsupported(_)
-                | synra_platform::PlatformError::Unavailable(_) => CallError::NOT_IMPLEMENTED,
-                // The rest are the host's own state rather than the plugin's argument: too soon after the last action,
-                // over its rate, out of quota. `hostFailed` is what a plugin retries on.
-                synra_platform::PlatformError::NoRecentInteraction { .. }
-                | synra_platform::PlatformError::RateLimited { .. }
-                | synra_platform::PlatformError::QuotaExceeded { .. } => CallError::HOST_FAILED,
-                // `PlatformError` is `#[non_exhaustive]`, so a variant added later lands here. `hostFailed` is the
-                // honest default: this build does not know what the new refusal means, and telling a plugin its argument
-                // was wrong when the fault may be the host's would be worse than a code it simply retries on.
-                _ => CallError::HOST_FAILED,
-            },
-            error.to_string(),
-        );
+        let refusal = |error: synra_platform::PlatformError| {
+            CallError::new(
+                match error {
+                    // ★ A refused address, path or chord is `badArgument`: the plugin supplied it, and telling it so is the
+                    // whole reason the guard runs before the refusal.
+                    synra_platform::PlatformError::BadUrl { .. }
+                    | synra_platform::PlatformError::BadPath { .. }
+                    | synra_platform::PlatformError::BadKeyChord(_)
+                    | synra_platform::PlatformError::TooLong { .. }
+                    | synra_platform::PlatformError::SimulateKeysNotGranted => {
+                        CallError::BAD_ARGUMENT
+                    }
+                    // And "this build has no browser" is `notImplemented`, which is a different fact about a different
+                    // party: the first is the plugin's to fix, the second is the installation's.
+                    synra_platform::PlatformError::Unsupported(_)
+                    | synra_platform::PlatformError::Unavailable(_) => CallError::NOT_IMPLEMENTED,
+                    // The rest are the host's own state rather than the plugin's argument: too soon after the last action,
+                    // over its rate, out of quota. `hostFailed` is what a plugin retries on.
+                    synra_platform::PlatformError::NoRecentInteraction { .. }
+                    | synra_platform::PlatformError::RateLimited { .. }
+                    | synra_platform::PlatformError::QuotaExceeded { .. } => CallError::HOST_FAILED,
+                    // `PlatformError` is `#[non_exhaustive]`, so a variant added later lands here. `hostFailed` is the
+                    // honest default: this build does not know what the new refusal means, and telling a plugin its argument
+                    // was wrong when the fault may be the host's would be worse than a code it simply retries on.
+                    _ => CallError::HOST_FAILED,
+                },
+                error.to_string(),
+            )
+        };
 
         let outcome = match action {
             PlatformAction::OpenUrl => self.platform.open_url(argument),
@@ -282,7 +258,13 @@ impl Host for KernelHost {
         Err(not_implemented("actions"))
     }
 
-    fn action_invoke(&self, _p: &PluginId, _t: &str, _n: &str, _a: &str) -> Result<String, CallError> {
+    fn action_invoke(
+        &self,
+        _p: &PluginId,
+        _t: &str,
+        _n: &str,
+        _a: &str,
+    ) -> Result<String, CallError> {
         Err(not_implemented("actions"))
     }
 }

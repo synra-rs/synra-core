@@ -13,6 +13,7 @@ use synra_protocol::{
 };
 
 pub(crate) mod context;
+mod devices;
 mod outbound;
 mod policy;
 mod remote;
@@ -49,13 +50,15 @@ pub type EventObserver =
 struct EventContext<'a> {
     event: &'a EventName,
     from: DeviceId,
-    sender_plugin_id: &'a PluginId,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    sender_plugin_id: Option<&'a PluginId>,
     request_id: RequestId,
     trace_id: TraceId,
     payload: &'a serde_json::Value,
 }
 
 enum Origin {
+    Devices(RequestId),
     Local(Arc<context::Execution>),
     Remote {
         plugin: PluginId,
@@ -66,17 +69,18 @@ enum Origin {
 }
 
 impl Origin {
-    fn plugin(&self) -> &PluginId {
+    fn plugin(&self) -> Option<&PluginId> {
         match self {
-            Self::Local(execution) => &execution.plugin,
-            Self::Remote { plugin, .. } => plugin,
+            Self::Devices(_) => None,
+            Self::Local(execution) => Some(&execution.plugin),
+            Self::Remote { plugin, .. } => Some(plugin),
         }
     }
 
     fn runtime(&self) -> RequestId {
         match self {
             Self::Local(execution) => execution.runtime,
-            Self::Remote { runtime, .. } => *runtime,
+            Self::Remote { runtime, .. } | Self::Devices(runtime) => *runtime,
         }
     }
 }
@@ -147,6 +151,7 @@ struct State {
     stopping: bool,
     pending: VecDeque<Queued>,
     subscribers: Subscribers,
+    device_subscribers: Subscribers,
     bytes: usize,
     policies: VecDeque<Arc<policy::Policy>>,
     recent: VecDeque<Delivery>,

@@ -25,7 +25,7 @@ pub trait Host {
     /// `event-emit`. Requires `event:emit:*`. The contract documents it.
     fn event_emit(event: String, payload: String) -> Outcome;
     /// `device-list`. Requires `device:list`. The contract documents it.
-    fn device_list() -> Vec<DeviceTarget>;
+    fn device_list() -> Result<Vec<DeviceTarget>, crate::host_calls::CallError>;
     /// `device-send`. Requires `device:send:*`. The contract documents it.
     fn device_send(target: String, event: String, payload: String) -> Outcome;
     /// `input-session`. Requires `device:input`. The contract documents it.
