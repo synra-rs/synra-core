@@ -104,11 +104,11 @@ pub(super) fn check_document_claims(root: &Path) -> bool {
         absent.push("design-docs");
     }
 
-    // The code the claims are about: this workspace and the shell beside it, which is where the contract's commands live.
+    // Historical command-count claims still refer to the Tauri shell.
+    // Its presence must never satisfy the independent native build guard.
     let mut code = vec![root.to_path_buf()];
-    if let Some(shell) = super::workspace::sibling_app(root)
-        && shell.is_dir()
-    {
+    let shell = parent.join("synra-rust-app/src-tauri");
+    if shell.is_dir() {
         code.push(shell);
     }
 

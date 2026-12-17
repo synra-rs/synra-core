@@ -40,17 +40,6 @@ jobs:
         with:
           path: synra-rust-core
 
-      # ★ The sibling app, under the directory name `tools/guards` looks for, so that "the sibling app builds against
-      # this crate's public API" is a real check rather than a SKIP. Optional on purpose: the guard reports a missing
-      # app as `SKIP` with its reason, which is the honest answer for a core-only clone — and this job must not fail
-      # because the app repository is briefly unavailable.
-      - name: Check out the sibling app (optional)
-        uses: actions/checkout@v4
-        continue-on-error: true
-        with:
-          repository: synra-rs/synra-app
-          path: synra-rust-app
-
       # Read the repository toolchain file, including its clippy and rustfmt components.
       - name: Install the development toolchain
         working-directory: synra-rust-core
@@ -61,7 +50,6 @@ jobs:
         with:
           workspaces: |
             synra-rust-core -> target
-            synra-rust-app/src-tauri -> target
 
       - name: Check generated WIT artifacts
         working-directory: synra-rust-core
@@ -130,9 +118,23 @@ jobs:
       - name: Check out the kernel
         uses: actions/checkout@v4
         with:
-          path: synra-rust-core
+          path: synra-core
 
-      - name: Check out the sibling app (optional)
+      - name: Check out the native application
+        uses: actions/checkout@v4
+        with:
+          repository: synra-rs/synra
+          path: synra-native
+
+      - name: Install the native toolchain and record the tested revisions
+        working-directory: synra-native
+        run: |
+          rustup toolchain install --no-self-update
+          git rev-parse HEAD
+          git -C ../synra-core rev-parse HEAD
+          rustc -V
+
+      - name: Check out the historical shell for document claims (optional)
         uses: actions/checkout@v4
         continue-on-error: true
         with:
@@ -158,12 +160,12 @@ jobs:
       # ★ Guards run the MSRV check itself, so the toolchain it shells out to has to exist in this job too.
       # Read the repository toolchain file, including its clippy and rustfmt components.
       - name: Install the development toolchain
-        working-directory: synra-rust-core
+        working-directory: synra-core
         run: rustup toolchain install --no-self-update
 
       - name: Install the declared MSRV
         id: msrv
-        working-directory: synra-rust-core
+        working-directory: synra-core
         run: |
           msrv="$(python3 -c 'import tomllib; print(tomllib.load(open("Cargo.toml", "rb"))["workspace"]["package"]["rust-version"])')"
           echo "toolchain=$msrv" >> "$GITHUB_OUTPUT"
@@ -173,20 +175,22 @@ jobs:
       # toolchain for sqlite and wasmtime is not, so those rows classify themselves as SKIP with the NDK named as the
       # remedy — which is the tool's designed answer, not a failure.
       - name: Add the Android target
-        working-directory: synra-rust-core
+        working-directory: synra-core
         run: rustup target add aarch64-linux-android
 
       - name: Cache
         uses: Swatinem/rust-cache@v2
         with:
           workspaces: |
-            synra-rust-core -> target
-            synra-rust-app/src-tauri -> target
+            synra-core -> target
+            synra-native -> target
 
       - name: Guards
-        working-directory: synra-rust-core
-        run: cargo run -q -p guards
+        env:
+          SYNRA_REQUIRE_NATIVE: "1"
+        working-directory: synra-core
+        run: cargo run --locked -q -p guards
 
       - name: Feature and target matrix
-        working-directory: synra-rust-core
+        working-directory: synra-core
         run: cargo run -q -p matrix

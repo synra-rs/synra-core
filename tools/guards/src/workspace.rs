@@ -1,90 +1,8 @@
 use std::path::{Path, PathBuf};
 use std::process::Command;
 
-/// The sibling app, built against this crate's public API.
-///
-/// # ★ Why this is a guard and not a line in a document
-///
-/// Because it was a line in a document, and the rule was broken anyway. `synra-app` is a **separate workspace** that
-/// depends on this one by path, so nothing here compiles it — and twice now a change to a `pub` signature in this
-/// workspace left the app unable to build while every check in this workspace stayed green:
-///
-/// 1. `PluginSet::new` gained a host argument, and the app's `main.rs` kept calling it with one;
-/// 2. `orchestrate::cancel` gained a `local_device` argument, and the app's intent commands kept calling it with three.
-///
-/// The second lasted three rounds. Both were invisible for the same reason: the two workspaces are separate, so the only
-/// thing that could have noticed was a person remembering to look — which is exactly the kind of check this tool exists to
-/// replace. A rule that depends on memory has now failed twice.
-///
-/// # Why `--no-default-features`
-///
-/// Because the default feature pulls in the Tauri shell, which needs a webview toolchain to build and is present on a
-/// developer's machine and not on a CI box. What this checks is the **API**, and the library and the binary compile
-/// without the shell — which is where both breaks were.
-///
-/// # The three answers
-///
-/// `ok`, `SKIP` with a reason, and `FAIL`. A core-only clone has no app to break and says so; "I could not check" is not
-/// "I checked and it is fine", and a guard that conflates them is one people learn to ignore.
-///
-/// # What it costs
-///
-/// A build of the app, which is the most expensive thing in this tool by a wide margin — seconds against an already-built
-/// target, minutes against a cold one. That is the price of the only check that has ever caught this class of mistake, and
-/// it is paid on every `cargo run -p guards`. If it ever becomes the reason somebody stops running the guards, the honest
-/// change is to make it opt-in and say so here, not to delete it and go back to remembering.
-pub(super) fn check_sibling_app(root: &Path) -> bool {
-    let Some(app) = sibling_app(root) else {
-        println!("SKIP  the sibling app is not checked out, so nothing is built against this API");
-        return true;
-    };
-    if !app.join("Cargo.toml").is_file() {
-        println!(
-            "SKIP  no sibling app at {} — a core-only clone has no app to break",
-            app.display()
-        );
-        return true;
-    }
-
-    let output = Command::new("cargo")
-        .arg("build")
-        .arg("--no-default-features")
-        .current_dir(&app)
-        .output();
-
-    match output {
-        Ok(output) if output.status.success() => {
-            println!("ok    the sibling app builds against this crate's public API");
-            true
-        }
-        Ok(output) => {
-            println!("FAIL  the sibling app no longer builds against this crate's public API");
-            let stderr = String::from_utf8_lossy(&output.stderr);
-            // The `error[...]` lines name the call that no longer fits, which is the whole answer: a reader needs the
-            // signature and the site, not the whole transcript.
-            for line in stderr
-                .lines()
-                .filter(|line| line.starts_with("error") && !line.contains("could not compile"))
-                .take(6)
-            {
-                println!("        {line}");
-            }
-            false
-        }
-        Err(error) => {
-            // Cargo missing is not the app failing to build. Reported as a skip for the same reason the MSRV check
-            // reports a missing component as one: a guard that cries wolf is one people learn to ignore.
-            println!("SKIP  cargo could not be launched to build the sibling app: {error}");
-            true
-        }
-    }
-}
-
-/// The canonical sibling checkout, shared by compilation and document-claim checks.
-pub(super) fn sibling_app(root: &Path) -> Option<PathBuf> {
-    root.parent()
-        .map(|parent| parent.join("synra-app").join("src-tauri"))
-}
+mod native;
+pub(super) use native::check_sibling_app;
 
 /// The declared MSRV, checked by building with that toolchain.
 ///
@@ -182,19 +100,5 @@ pub(super) fn workspace_root() -> Option<PathBuf> {
         if !dir.pop() {
             return None;
         }
-    }
-}
-
-#[cfg(test)]
-mod tests {
-    use super::sibling_app;
-    use std::path::Path;
-
-    #[test]
-    fn the_app_path_is_the_actual_sibling_checkout() {
-        assert_eq!(
-            sibling_app(Path::new("repos/synra-core")),
-            Some(Path::new("repos/synra-app/src-tauri").to_path_buf())
-        );
     }
 }
