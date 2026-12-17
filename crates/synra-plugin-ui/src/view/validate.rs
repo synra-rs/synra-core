@@ -21,7 +21,7 @@ impl Tree {
         let mut nodes = HashMap::with_capacity(count);
         let mut remaining = MAX_TEXT_BYTES;
         for node in self.nodes {
-            let size = node.component.validate(bindings)?;
+            let size = validate_component(&node.component, bindings)?;
             remaining = remaining.checked_sub(size).ok_or(InvalidView::TextBudget)?;
             if nodes.insert(node.id, node.component).is_some() {
                 return Err(InvalidView::DuplicateId);
@@ -68,26 +68,24 @@ impl View {
     }
 }
 
-impl Component {
-    fn validate(&self, bindings: &[&str]) -> Result<usize, InvalidView> {
-        match self {
-            Self::Column(ids) => {
-                if !(1..=MAX_CHILDREN).contains(&ids.len()) {
-                    return Err(InvalidView::Children);
-                }
-                Ok(0)
+fn validate_component(component: &Component, bindings: &[&str]) -> Result<usize, InvalidView> {
+    match component {
+        Component::Column(ids) => {
+            if !(1..=MAX_CHILDREN).contains(&ids.len()) {
+                return Err(InvalidView::Children);
             }
-            Self::Text(text) => label_size(text, MAX_PARAGRAPH_BYTES),
-            Self::Status(text) => label_size(text, MAX_LABEL_BYTES),
-            Self::Button { label, binding, .. } => {
-                if binding.len() > MAX_NAME_LEN
-                    || validate_action_name(binding).is_err()
-                    || !bindings.contains(&binding.as_ref())
-                {
-                    return Err(InvalidView::Binding);
-                }
-                label_size(label, MAX_LABEL_BYTES)
+            Ok(0)
+        }
+        Component::Text(text) => label_size(text, MAX_PARAGRAPH_BYTES),
+        Component::Status(text) => label_size(text, MAX_LABEL_BYTES),
+        Component::Button { label, binding, .. } => {
+            if binding.len() > MAX_NAME_LEN
+                || validate_action_name(binding).is_err()
+                || !bindings.contains(&binding.as_ref())
+            {
+                return Err(InvalidView::Binding);
             }
+            label_size(label, MAX_LABEL_BYTES)
         }
     }
 }

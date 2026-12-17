@@ -53,15 +53,27 @@ interface actions {
     invoke: func(name: string, args-json: string) -> outcome;
 }
 
+/// Host-rendered native surfaces. Opening, reading and closing run without host effects.
+/// The id is public to the guest. Authority stays in the host's window session.
+interface views {
+    use types.{view-context, view-tree, view-error, interaction, view-effect};
+
+    open: func(context: view-context) -> result<view-tree, view-error>;
+    read: func(id: u64) -> result<view-tree, view-error>;
+    interact: func(event: interaction) -> result<view-effect, view-error>;
+    close: func(id: u64);
+}
+
 /// The world a plugin component implements.
 ///
 /// One world, versioned by the package: a plugin imports the host and exports the interfaces the kernel calls.
-/// Every plugin provides this headless component. A hybrid plugin may also ship a UI bundle,
-/// which the host serves separately; UI-only plugins are not supported.
+/// Every plugin provides a component. The SDK supplies unavailable view exports
+/// for headless plugins. A native view never needs a document or page runtime.
 world plugin {
     import host;
 
     export lifecycle;
     export share;
     export actions;
+    export views;
 }

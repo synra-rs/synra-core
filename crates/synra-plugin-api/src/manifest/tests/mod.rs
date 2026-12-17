@@ -24,6 +24,7 @@ mod presentation;
 mod round_trip;
 mod runtime;
 mod version;
+mod views;
 
 /// A minimal manifest that passes every check, so a test can change one thing.
 const MINIMAL: &str = r#"{

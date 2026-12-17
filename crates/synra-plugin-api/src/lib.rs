@@ -33,6 +33,7 @@ pub mod payload;
 pub mod publisher;
 pub mod revocation;
 pub mod update;
+pub mod view;
 
 pub use boundary::{DeviceKind, DevicePlatform, DeviceTarget, LogLevel, Outcome};
 pub use manifest::{

@@ -47,6 +47,10 @@ impl CallOutcome {
     pub fn into_result(self) -> Result<String, SynraError> {
         match self {
             Self::Ok(payload) => Ok(payload),
+            Self::View { .. } | Self::Effect(_) => Err(SynraError::new(
+                ErrorCode::Internal,
+                "unexpected view result on a payload call",
+            )),
             Self::Failed {
                 code,
                 message,

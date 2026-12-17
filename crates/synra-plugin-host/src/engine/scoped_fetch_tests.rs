@@ -34,7 +34,9 @@ const COMPONENT: &str = r#"
 
 #[test]
 fn scoped_fetch_crosses_the_real_engine_and_revocation_refuses_later_calls() {
-    let bytes = crate::engine::test_component::component(wat::parse_str(COMPONENT).unwrap());
+    let bytes = crate::engine::test_component::component(
+        synra_testkit::component::headless_module(COMPONENT).unwrap(),
+    );
     let backend = Arc::new(WasmtimeBackend::new(BackendKind::WasmtimeCranelift).unwrap());
     let artifact = backend.compile(&bytes, "@acme/scoped").unwrap();
     assert_eq!(artifact.imports(), ["synra:plugin/host#network-fetch"]);

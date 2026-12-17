@@ -39,7 +39,9 @@ const COMPONENT: &str = r#"
 
 #[test]
 fn scoped_log_crosses_the_real_engine_and_revocation_refuses_later_calls() {
-    let bytes = crate::engine::test_component::component(wat::parse_str(COMPONENT).unwrap());
+    let bytes = crate::engine::test_component::component(
+        synra_testkit::component::headless_module(COMPONENT).unwrap(),
+    );
     let backend = Arc::new(WasmtimeBackend::new(BackendKind::WasmtimeCranelift).unwrap());
     let artifact = backend.compile(&bytes, "@acme/scoped-log").unwrap();
     assert_eq!(artifact.imports(), ["synra:plugin/host#log"]);
@@ -88,7 +90,9 @@ fn scoped_log_crosses_the_real_engine_and_revocation_refuses_later_calls() {
 
 #[test]
 fn a_real_host_trap_keeps_its_kind_when_its_message_names_budgets() {
-    let bytes = crate::engine::test_component::component(wat::parse_str(COMPONENT).unwrap());
+    let bytes = crate::engine::test_component::component(
+        synra_testkit::component::headless_module(COMPONENT).unwrap(),
+    );
     let backend = Arc::new(WasmtimeBackend::new(BackendKind::WasmtimeCranelift).unwrap());
     let artifact = backend.compile(&bytes, "@acme/host-traps").unwrap();
     let mut instance = Backend::new(backend)

@@ -36,7 +36,9 @@ const COMPONENT: &str = r#"
 
 #[test]
 fn clipboard_json_distinguishes_absence_empty_text_and_literal_json_through_wasm() {
-    let bytes = crate::engine::test_component::component(wat::parse_str(COMPONENT).unwrap());
+    let bytes = crate::engine::test_component::component(
+        synra_testkit::component::headless_module(COMPONENT).unwrap(),
+    );
     let backend = Arc::new(WasmtimeBackend::new(BackendKind::WasmtimeCranelift).unwrap());
     let artifact = backend.compile(&bytes, "@acme/chat").unwrap();
     assert_eq!(

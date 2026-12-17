@@ -170,6 +170,6 @@ fn component(receiver: bool, looping: bool) -> Result<Vec<u8>, String> {
       (func (export "synra:plugin/share@1.0.0#execute") (param i32 i32 i32 i32) (result i32) (i32.const 0))
       (func (export "synra:plugin/actions@1.0.0#invoke") (param i32 i32 i32 i32) (result i32) {action}))"#
     );
-    let module = wat::parse_str(wat).map_err(|error| error.to_string())?;
+    let module = crate::component::headless_module(&wat)?;
     crate::component::encode(module)
 }

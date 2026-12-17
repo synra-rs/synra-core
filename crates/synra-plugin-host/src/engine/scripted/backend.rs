@@ -5,9 +5,12 @@ use std::sync::atomic::{AtomicU64, Ordering};
 
 use parking_lot::Mutex;
 
-use super::super::types::{Backend, BackendError, BackendKind, CompiledArtifact, Enforcement, PluginInstance, WasmBackend, Work};
-use super::types::{ScriptError, Scripted};
+use super::super::types::{
+    Backend, BackendError, BackendKind, CompiledArtifact, Enforcement, PluginInstance, WasmBackend,
+    Work,
+};
 use super::instance::{ScriptedArtifact, ScriptedInstance};
+use super::types::{ScriptError, Scripted};
 
 /// The backend.
 ///
@@ -78,10 +81,14 @@ pub(super) struct Shared {
 /// A wildcard would let it key on its name alone, quietly, and the fixture would stop distinguishing its payload.
 fn key_for(work: &Work) -> String {
     let payload = match work {
+        Work::View(call) => return format!("{work}|{call:?}"),
         Work::Event { event_json } => event_json,
         Work::Activate { config_json } => config_json.as_str(),
         Work::Deactivate => "",
-        Work::Migrate { from_version, to_version } => {
+        Work::Migrate {
+            from_version,
+            to_version,
+        } => {
             return format!("{work}|{from_version}|{to_version}");
         }
         Work::Tick { tick_json } => tick_json.as_str(),
@@ -194,7 +201,6 @@ impl Default for ScriptedBackend {
     }
 }
 
-
 impl WasmBackend for ScriptedBackend {
     fn kind(&self) -> BackendKind {
         BackendKind::Scripted
@@ -277,7 +283,3 @@ impl WasmBackend for ScriptedBackend {
         }))
     }
 }
-
-
-
-

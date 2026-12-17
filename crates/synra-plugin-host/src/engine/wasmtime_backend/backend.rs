@@ -10,7 +10,9 @@ use crate::engine::types::{
 
 use super::config::{INSTANTIATION_FUEL, INSTANTIATION_TIMEOUT};
 use super::instance::EngineInstance;
-use super::{ENGINE_VERSION, EngineArtifact, StoreData, compile, engine_config, imports, interface_name};
+use super::{
+    ENGINE_VERSION, EngineArtifact, StoreData, compile, engine_config, imports, interface_name,
+};
 
 /// An engine, and the configuration it was built with.
 #[derive(Clone)]
@@ -191,7 +193,7 @@ impl WasmBackend for WasmtimeBackend {
         let imports = imports::calls(&component_type, &self.engine);
 
         // ★ The *exports* are checked here too, and for the same reason the imports are: a component that does not
-        // export the three interfaces the contract requires is one built against a different contract, and a user
+        // export the interfaces the contract requires is one built against a different contract, and a user
         // should be told that when the plugin is loaded rather than when they first share something with it.
         let mut exports = Vec::new();
         for (name, _) in component_type.exports(&self.engine) {
@@ -200,7 +202,7 @@ impl WasmBackend for WasmtimeBackend {
         exports.sort();
         // This low-level engine check also supports focused ABI and budget probes.
         // Package admission is stricter: component::inspect, called by the verifier and
-        // executing PluginSet loads, requires the complete lifecycle, share and actions world.
+        // executing PluginSet loads, requires the full lifecycle, share, actions and views world.
         let required = crate::host_surface::EXPORTED_INTERFACES
             .first()
             .copied()

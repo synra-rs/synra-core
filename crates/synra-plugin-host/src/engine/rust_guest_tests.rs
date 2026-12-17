@@ -8,6 +8,8 @@ use std::sync::Arc;
 use synra_capability::CapabilitySet;
 use synra_protocol::ids::PluginId;
 
+mod views;
+
 #[test]
 fn rust_guest_round_trips_through_the_sdk_and_generated_host() {
     let path = std::env::var_os("SYNRA_RUST_GUEST")
@@ -109,4 +111,5 @@ fn rust_guest_round_trips_through_the_sdk_and_generated_host() {
         }
     );
     assert_eq!(instance.host_calls(), 4);
+    views::exercise(instance.as_mut(), &host);
 }

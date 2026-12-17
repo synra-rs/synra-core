@@ -21,6 +21,31 @@ impl Manifest {
         if self.runtime.headless.is_none() {
             return Err(ManifestError::MissingHeadless);
         }
+        if let Some(view) = &self.runtime.view {
+            if self.runtime.ui.is_some() || !self.pages.is_empty() {
+                return Err(ManifestError::Malformed(
+                    "a native view cannot declare a web bundle or pages".into(),
+                ));
+            }
+            crate::manifest::validate_action_name(&view.entry)?;
+            if view.bindings.len() > 64 {
+                return Err(ManifestError::TooLong {
+                    field: "view bindings",
+                    len: view.bindings.len(),
+                    max: 64,
+                });
+            }
+            let mut names = std::collections::HashSet::new();
+            for binding in &view.bindings {
+                crate::manifest::validate_action_name(binding)?;
+                if !names.insert(binding.as_str()) {
+                    return Err(ManifestError::DuplicateName {
+                        kind: "view binding",
+                        name: binding.clone(),
+                    });
+                }
+            }
+        }
 
         if let Some(present) = &context.present_artifacts {
             let check = |kind: &'static str, path: &str| {

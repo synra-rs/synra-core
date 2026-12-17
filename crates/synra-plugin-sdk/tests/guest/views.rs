@@ -1,0 +1,73 @@
+use super::Fixture;
+use std::cell::Cell;
+use synra_plugin_sdk::views::{
+    Guest, Interaction, ViewContext, ViewControl, ViewEffect, ViewError, ViewNode, ViewTree,
+};
+use synra_plugin_sdk::{Outcome, host};
+
+thread_local! {
+    static COUNT: Cell<Option<u32>> = const { Cell::new(None) };
+}
+
+fn effect_denied() -> bool {
+    matches!(
+        host::platform_open_url("https://example.invalid/"),
+        Outcome::Err(_)
+    )
+}
+
+impl Guest for Fixture {
+    fn open(ctx: ViewContext) -> Result<ViewTree, ViewError> {
+        if ctx.entry != "counter" || ctx.language != "zh-CN" || !ctx.dark || !effect_denied() {
+            return Err(ViewError::Unavailable);
+        }
+        COUNT.set(Some(0));
+        Self::read(ctx.id)
+    }
+
+    fn read(id: u64) -> Result<ViewTree, ViewError> {
+        let count = COUNT.get().ok_or(ViewError::Stale)?;
+        let nodes = match id {
+            1 if effect_denied() => vec![
+                ViewNode::column(0, [1, 2, 3]),
+                ViewNode::text(1, "计数器"),
+                ViewNode::status(2, format!("已点击 {count} 次")),
+                ViewNode::button(3, "加一", "increment", true),
+            ],
+            2 => (0..513).map(|n| ViewNode::text(n, "x")).collect(),
+            3 => vec![ViewNode::text(0, "x".repeat(4097))],
+            4 => vec![ViewNode {
+                id: 0,
+                control: ViewControl::Text(vec![0xff]),
+            }],
+            5 => vec![ViewNode::button(0, "x", "x".repeat(65), true)],
+            6 => vec![ViewNode::column(0, [1, 2]), ViewNode::text(1, "x")],
+            7 => (0..17)
+                .map(|n| ViewNode::text(n, "x".repeat(4096)))
+                .collect(),
+            8 => vec![ViewNode::status(0, "x".repeat(129))],
+            9 => vec![ViewNode::text(0, "x".repeat(4096))],
+            10 => vec![ViewNode::column(0, vec![1; 65])],
+            _ => return Err(ViewError::Rejected),
+        };
+        Ok(ViewTree { root: 0, nodes })
+    }
+
+    fn interact(event: Interaction) -> Result<ViewEffect, ViewError> {
+        if event.id != 1 || event.node != 3 || event.binding != "increment" || event.request != 42 {
+            return Err(ViewError::Rejected);
+        }
+        let count = COUNT.get().ok_or(ViewError::Stale)?;
+        if effect_denied() {
+            return Err(ViewError::Rejected);
+        }
+        COUNT.set(Some(count + 1));
+        Ok(ViewEffect::Refresh)
+    }
+
+    fn close(id: u64) {
+        if id == 1 && effect_denied() {
+            COUNT.set(None);
+        }
+    }
+}

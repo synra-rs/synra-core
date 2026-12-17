@@ -1,4 +1,5 @@
 use std::fmt;
+use synra_plugin_api::view::ViewCall;
 
 /// Which engine compiles and runs a plugin's artifact.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord)]
@@ -98,14 +99,14 @@ impl fmt::Display for HostKind {
 
 /// One entry point the host calls on a plugin.
 ///
-/// # Why this is four variants and not a string
-///
-/// Because these are the *only* things a host may call, and they are the only four the contract exports. A free string
+/// A free string
 /// would let a typo name an export that does not exist, and the failure would be a link error at instantiation time
 /// rather than a value that cannot be built.
 #[derive(Debug, Clone, PartialEq, Eq)]
 #[non_exhaustive]
 pub enum Work {
+    /// A native view operation on the same guest instance as lifecycle and actions.
+    View(ViewCall),
     /// `lifecycle.activate`, with the plugin's own settings as JSON.
     Activate {
         /// The plugin's settings, as the JSON object the store holds.
@@ -163,6 +164,7 @@ impl Work {
             | Self::Event { .. } => "lifecycle",
             Self::CanHandle { .. } | Self::Execute { .. } => "share",
             Self::InvokeAction { .. } => "actions",
+            Self::View(_) => "views",
         }
     }
 
@@ -178,6 +180,10 @@ impl Work {
             Self::CanHandle { .. } => "can-handle",
             Self::Execute { .. } => "execute",
             Self::InvokeAction { .. } => "invoke",
+            Self::View(ViewCall::Open { .. }) => "open",
+            Self::View(ViewCall::Read(_)) => "read",
+            Self::View(ViewCall::Interact { .. }) => "interact",
+            Self::View(ViewCall::Close(_)) => "close",
         }
     }
 
@@ -191,7 +197,11 @@ impl Work {
     /// whose action-shaped calls are refused.
     #[must_use]
     pub const fn allows_side_effects(&self) -> bool {
-        !matches!(self, Self::CanHandle { .. })
+        match self {
+            Self::View(call) => matches!(call, ViewCall::Interact { .. }),
+            Self::CanHandle { .. } => false,
+            _ => true,
+        }
     }
 }
 

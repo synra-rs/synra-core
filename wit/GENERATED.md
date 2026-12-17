@@ -4,6 +4,7 @@ import host (37 function(s))
 export lifecycle (5 function(s))
 export share (2 function(s))
 export actions (1 function(s))
+export views (4 function(s))
 30 gated function(s), 7 ungated, 25 distinct capabilit(ies)
 
 ungated:

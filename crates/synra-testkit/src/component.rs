@@ -37,7 +37,8 @@ pub fn storage_component() -> Result<Vec<u8>, String> {
 }
 
 fn lifecycle(imports: &str, activate: &str, deactivate: &str) -> Result<Vec<u8>, String> {
-    let module = wat::parse_str(format!(r#"(module
+    let module = headless_module(&format!(
+        r#"(module
       {imports}
       (memory (export "memory") 4)
       (data (i32.const 2048) "activation")
@@ -52,9 +53,27 @@ fn lifecycle(imports: &str, activate: &str, deactivate: &str) -> Result<Vec<u8>,
       (func (export "synra:plugin/lifecycle@1.0.0#on-event") (param i32 i32) (result i32) (i32.const 0))
       (func (export "synra:plugin/share@1.0.0#can-handle") (param i32 i32) (result i32) (i32.const 0))
       (func (export "synra:plugin/share@1.0.0#execute") (param i32 i32 i32 i32) (result i32) (i32.const 0))
-      (func (export "synra:plugin/actions@1.0.0#invoke") (param i32 i32 i32 i32) (result i32) (i32.const 0)))"#))
-      .map_err(|error| error.to_string())?;
+      (func (export "synra:plugin/actions@1.0.0#invoke") (param i32 i32 i32 i32) (result i32) (i32.const 0)))"#
+    ))?;
     encode(module)
+}
+
+/// Attach the four mandatory view exports to a headless WAT test module.
+/// Fixtures trap on accidental view dispatch so unexpected calls fail the test.
+///
+/// # Errors
+/// Returns a parse error if the fixture is not a single module.
+pub fn headless_module(source: &str) -> Result<Vec<u8>, String> {
+    let body = source
+        .trim_end()
+        .strip_suffix(')')
+        .ok_or("expected a complete WAT module")?;
+    wat::parse_str(format!(r#"{body}
+      (func (export "synra:plugin/views@1.0.0#open") (param i64 i32 i32 i32 i32 i32) (result i32) unreachable)
+      (func (export "synra:plugin/views@1.0.0#read") (param i64) (result i32) unreachable)
+      (func (export "synra:plugin/views@1.0.0#interact") (param i64 i32 i32 i32 i64) (result i32) unreachable)
+      (func (export "synra:plugin/views@1.0.0#close") (param i64) unreachable))"#))
+        .map_err(|error| error.to_string())
 }
 
 /// Encode custom core guest logic against the production WIT world.

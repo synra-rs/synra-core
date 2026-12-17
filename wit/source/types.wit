@@ -19,7 +19,7 @@
 /// `@receiver-capability("…")` additionally declares authority checked on a receiving peer. It never grants or
 /// replaces the importing controller's capability, and does not add a callable native-input function.
 ///
-/// # Everything cross-boundary is a string
+/// # Structured payloads
 ///
 /// The complex payloads are JSON in a `string`, deliberately. A WIT type that gained a field would be a breaking
 /// change for every plugin built against the old one, and the kernel parses these anyway — the capability gate and
@@ -28,6 +28,58 @@
 package synra:plugin@1.0.0;
 
 interface types {
+    /// The current entry point and host presentation preferences.
+    record view-context {
+        id: u64,
+        entry: string,
+        language: string,
+        dark: bool,
+    }
+
+    /// Visible guest text and local binding names use UTF-8 byte lists. The host
+    /// can inspect byte counts before allocating or decoding even with UTF-16 adapters.
+    record view-button {
+        label: list<u8>,
+        enabled: bool,
+        binding: list<u8>,
+    }
+
+    /// An ordered column can only refer to other records in the same flat table.
+    variant view-control {
+        column(list<u32>),
+        text(list<u8>),
+        status(list<u8>),
+        button(view-button),
+    }
+
+    record view-node {
+        id: u32,
+        control: view-control,
+    }
+
+    record view-tree {
+        root: u32,
+        nodes: list<view-node>,
+    }
+
+    record interaction {
+        id: u64,
+        node: u32,
+        binding: string,
+        request: u64,
+    }
+
+    enum view-error {
+        unavailable,
+        stale,
+        rejected,
+    }
+
+    enum view-effect {
+        unchanged,
+        refresh,
+    }
+
     /// How loud a log line is, matching the host's own levels.
     enum log-level {
         trace,

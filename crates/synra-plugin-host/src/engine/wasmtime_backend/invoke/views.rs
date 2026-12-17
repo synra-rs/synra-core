@@ -1,0 +1,202 @@
+//! Decode guest-owned lists before post-return. Generated owned bindings would copy
+//! repeated references before the host could inspect their lengths.
+use super::super::StoreData;
+use super::super::bindings::synra::plugin::types::{
+    Interaction, ViewContext, ViewEffect as GuestEffect, ViewError,
+};
+use super::{CallFailure, CallOutcome, EngineInstance};
+use synra_plugin_api::manifest::MAX_NAME_LEN;
+use synra_plugin_api::view::{
+    Component, MAX_CHILDREN, MAX_LABEL_BYTES, MAX_NODES, MAX_PARAGRAPH_BYTES, MAX_TEXT_BYTES, Node,
+    ViewCall, ViewEffect,
+};
+use wasmtime::Store;
+use wasmtime::component::{ComponentNamedList, ComponentType, Func, Lift, Lower, WasmList};
+
+#[derive(ComponentType, Lift)]
+#[component(record)]
+struct GuestTree {
+    root: u32,
+    nodes: WasmList<GuestNode>,
+}
+
+#[derive(ComponentType, Lift)]
+#[component(record)]
+struct GuestNode {
+    id: u32,
+    control: Control,
+}
+
+#[derive(ComponentType, Lift)]
+#[component(variant)]
+enum Control {
+    #[component(name = "column")]
+    Column(WasmList<u32>),
+    #[component(name = "text")]
+    Text(WasmList<u8>),
+    #[component(name = "status")]
+    Status(WasmList<u8>),
+    #[component(name = "button")]
+    Button(Button),
+}
+
+#[derive(ComponentType, Lift)]
+#[component(record)]
+struct Button {
+    label: WasmList<u8>,
+    enabled: bool,
+    binding: WasmList<u8>,
+}
+
+impl EngineInstance {
+    pub(super) fn invoke_view(
+        &mut self,
+        export: Func,
+        call: &ViewCall,
+    ) -> Result<CallOutcome, CallFailure> {
+        match call {
+            ViewCall::Open {
+                id,
+                entry,
+                language,
+                dark,
+            } => {
+                let context = ViewContext {
+                    id: *id,
+                    entry: entry.clone(),
+                    language: language.clone(),
+                    dark: *dark,
+                };
+                self.snapshot(export, (context,))
+            }
+            ViewCall::Read(id) => self.snapshot(export, (*id,)),
+            ViewCall::Close(id) => {
+                self.invoke::<_, ()>(export, (*id,))?;
+                Ok(CallOutcome::Ok(String::new()))
+            }
+            ViewCall::Interact {
+                id,
+                node,
+                binding,
+                request,
+            } => {
+                let interaction = Interaction {
+                    id: *id,
+                    node: *node,
+                    binding: binding.clone(),
+                    request: *request,
+                };
+                let (effect,) =
+                    self.invoke::<_, (Result<GuestEffect, ViewError>,)>(export, (interaction,))?;
+                Ok(match effect {
+                    Ok(GuestEffect::Refresh) => CallOutcome::Effect(ViewEffect::Refresh),
+                    Ok(GuestEffect::Unchanged) => CallOutcome::Effect(ViewEffect::Unchanged),
+                    Err(error) => refusal(error),
+                })
+            }
+        }
+    }
+
+    fn snapshot<P: ComponentNamedList + Lower>(
+        &mut self,
+        export: Func,
+        params: P,
+    ) -> Result<CallOutcome, CallFailure> {
+        let func = export
+            .typed::<P, (Result<GuestTree, ViewError>,)>(&self.store)
+            .map_err(CallFailure::Trap)?;
+        let (tree,) = func
+            .call(&mut self.store, params)
+            .map_err(CallFailure::Trap)?;
+        // A successful call needs post-return even when a nested list fails to lift.
+        let result = match tree {
+            Ok(tree) => tree.copy_bounded(&mut self.store),
+            Err(error) => Ok(refusal(error)),
+        };
+        func.post_return(&mut self.store)
+            .map_err(CallFailure::Trap)?;
+        result.map_err(CallFailure::Trap)
+    }
+}
+
+fn refusal(error: ViewError) -> CallOutcome {
+    let code = match error {
+        ViewError::Unavailable => "notImplemented",
+        ViewError::Stale => "staleView",
+        ViewError::Rejected => "viewRejected",
+    };
+    CallOutcome::Failed {
+        code: code.into(),
+        message: "guest refused the view call".into(),
+        details: None,
+    }
+}
+
+impl GuestTree {
+    fn copy_bounded(&self, store: &mut Store<StoreData>) -> anyhow::Result<CallOutcome> {
+        let count = self.nodes.len();
+        anyhow::ensure!((1..=MAX_NODES).contains(&count), "invalid view node count");
+        let mut nodes = Vec::with_capacity(count);
+        let mut text_left = MAX_TEXT_BYTES;
+        // A valid tree has exactly n-1 edges. Limit all columns together before copying.
+        let mut edges_left = count - 1;
+        for index in 0..count {
+            let node = self
+                .nodes
+                .get(&mut *store, index)
+                .ok_or_else(|| anyhow::anyhow!("missing view node"))??;
+            let component = match node.control {
+                Control::Column(ids) => {
+                    anyhow::ensure!(
+                        ids.len() <= MAX_CHILDREN && ids.len() <= edges_left,
+                        "view edge limit"
+                    );
+                    edges_left -= ids.len();
+                    let children = ids
+                        .as_le_slice(&*store)
+                        .iter()
+                        .copied()
+                        .map(u32::from_le)
+                        .collect();
+                    Component::Column(children)
+                }
+                Control::Text(bytes) => Component::Text(
+                    label(&bytes, store, MAX_PARAGRAPH_BYTES, &mut text_left)?.into(),
+                ),
+                Control::Status(bytes) => {
+                    Component::Status(label(&bytes, store, MAX_LABEL_BYTES, &mut text_left)?.into())
+                }
+                Control::Button(button) => {
+                    anyhow::ensure!(button.binding.len() <= MAX_NAME_LEN, "view binding limit");
+                    Component::Button {
+                        label: label(&button.label, store, MAX_LABEL_BYTES, &mut text_left)?.into(),
+                        enabled: button.enabled,
+                        binding: std::str::from_utf8(button.binding.as_le_slice(&*store))?.into(),
+                    }
+                }
+            };
+            nodes.push(Node {
+                id: node.id,
+                component,
+            });
+        }
+        Ok(CallOutcome::View {
+            root: self.root,
+            nodes,
+        })
+    }
+}
+
+fn label<'a>(
+    bytes: &WasmList<u8>,
+    store: &'a Store<StoreData>,
+    limit: usize,
+    remaining: &mut usize,
+) -> anyhow::Result<&'a str> {
+    anyhow::ensure!(
+        bytes.len() <= limit && bytes.len() <= *remaining,
+        "view text limit"
+    );
+    *remaining -= bytes.len();
+    Ok(std::str::from_utf8(bytes.as_le_slice(store))?)
+}

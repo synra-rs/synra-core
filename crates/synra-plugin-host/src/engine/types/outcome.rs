@@ -1,4 +1,5 @@
 use super::BackendKind;
+use synra_plugin_api::view::{Node, ViewEffect};
 
 /// How much of one call a plugin may use.
 ///
@@ -42,7 +43,11 @@ impl CallBudget {
     /// No explicit call limits, for fixtures. Backend defaults still apply.
     #[must_use]
     pub const fn unlimited() -> Self {
-        Self { fuel: None, timeout: None, max_memory_growth: None }
+        Self {
+            fuel: None,
+            timeout: None,
+            max_memory_growth: None,
+        }
     }
 }
 
@@ -50,6 +55,15 @@ impl CallBudget {
 #[derive(Debug, Clone, PartialEq, Eq)]
 #[non_exhaustive]
 pub enum CallOutcome {
+    /// A bounded guest description awaiting graph and binding checks.
+    View {
+        /// Proposed root identifier.
+        root: u32,
+        /// Flat records in guest order.
+        nodes: Vec<Node>,
+    },
+    /// An interaction's requested presentation change.
+    Effect(ViewEffect),
     /// The call returned a value. Payloads crossing the boundary are JSON strings, per the contract.
     Ok(String),
     /// The plugin returned a structured failure. Not a bug: it is a thing the plugin handled and reported.
@@ -87,7 +101,7 @@ impl CallOutcome {
     /// Whether the call produced a value the caller can use.
     #[must_use]
     pub const fn is_ok(&self) -> bool {
-        matches!(self, Self::Ok(_))
+        matches!(self, Self::Ok(_) | Self::View { .. } | Self::Effect(_))
     }
 
     /// The payload, when there is one.
@@ -110,7 +124,10 @@ impl CallOutcome {
     pub const fn is_misbehaviour(&self) -> bool {
         matches!(
             self,
-            Self::FuelExhausted { .. } | Self::Timeout { .. } | Self::MemoryExceeded { .. } | Self::Trap { .. }
+            Self::FuelExhausted { .. }
+                | Self::Timeout { .. }
+                | Self::MemoryExceeded { .. }
+                | Self::Trap { .. }
         )
     }
 
@@ -118,7 +135,7 @@ impl CallOutcome {
     #[must_use]
     pub const fn as_str(&self) -> &'static str {
         match self {
-            Self::Ok(_) => "ok",
+            Self::Ok(_) | Self::View { .. } | Self::Effect(_) => "ok",
             Self::Failed { .. } => "failed",
             Self::FuelExhausted { .. } => "fuel-exhausted",
             Self::Timeout { .. } => "timeout",

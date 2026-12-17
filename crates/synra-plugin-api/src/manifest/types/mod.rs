@@ -140,7 +140,7 @@ pub struct SdkRequirement {
 
 /// How a plugin runs.
 ///
-/// A validated plugin always has a headless Wasm component and may add a UI bundle.
+/// A validated plugin has a Wasm component and optionally a native surface or a UI bundle.
 /// The optional input field lets validation classify missing headless declarations explicitly.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
@@ -148,9 +148,23 @@ pub struct Runtime {
     /// The Wasm artifact.
     #[serde(skip_serializing_if = "Option::is_none", default)]
     pub headless: Option<HeadlessRuntime>,
+    /// Optional native view entry, executed by the same component.
+    #[serde(skip_serializing_if = "Option::is_none", default)]
+    pub view: Option<NativeView>,
     /// The interface bundle.
     #[serde(skip_serializing_if = "Option::is_none", default)]
     pub ui: Option<UiRuntime>,
+}
+
+/// One foreground entry and the finite set of events its controls may emit.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct NativeView {
+    /// Local entry name supplied to `views.open`.
+    pub entry: String,
+    /// Local bindings, independent of externally callable actions.
+    #[serde(default)]
+    pub bindings: Vec<String>,
 }
 
 /// The headless half of a runtime.

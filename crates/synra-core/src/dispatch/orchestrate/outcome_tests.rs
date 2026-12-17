@@ -21,7 +21,7 @@ fn guest(failed: bool, payload: &str, before_execute: &str) -> Vec<u8> {
         .bytes()
         .map(|byte| format!("\\{byte:02x}"))
         .collect();
-    let module = wat::parse_str(format!(r#"
+    let module = synra_testkit::component::headless_module(&format!(r#"
 (module
   (memory (export "memory") 1)
   (data (i32.const 1000) "notImplemented")
@@ -60,26 +60,7 @@ fn guest(failed: bool, payload: &str, before_execute: &str) -> Vec<u8> {
   (func (export "synra:plugin/lifecycle@1.0.0#on-tick") (param i32 i32) (result i32) (i32.const 0))
   (func (export "synra:plugin/actions@1.0.0#invoke") (param i32 i32 i32 i32) (result i32) (i32.const 0)))
 "#)).expect("guest module");
-    let mut resolve = wit_parser::Resolve::default();
-    let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../wit/synra-plugin.wit");
-    let (package, _) = resolve.push_path(path).expect("production WIT");
-    let world = resolve
-        .select_world(&[package], Some("plugin"))
-        .expect("plugin world");
-    let mut module = module;
-    wit_component::embed_component_metadata(
-        &mut module,
-        &resolve,
-        world,
-        wit_component::StringEncoding::UTF8,
-    )
-    .expect("component metadata");
-    wit_component::ComponentEncoder::default()
-        .module(&module)
-        .expect("module")
-        .validate(true)
-        .encode()
-        .expect("component")
+    synra_testkit::component::encode(module).expect("component")
 }
 
 fn plugins(wasm: Vec<u8>) -> Arc<Mutex<PluginSet>> {

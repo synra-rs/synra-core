@@ -63,7 +63,7 @@ pub(crate) struct StoreData {
     /// says it is a pure function. A plugin that wrote a file, opened a browser or sent a message there would have done it
     /// for every share the user then cancelled.
     ///
-    /// `Work::allows_side_effects` already answers the question — `false` for `CanHandle`, `true` for everything else —
+    /// `Work::allows_side_effects` covers share matching and read-only view operations
     /// and **nothing called it**. Its doc says "the host is what makes that true, by running it with a context whose
     /// action-shaped calls are refused", and no such context existed: a plugin's `can-handle` could call `device-send`,
     /// `platform-open-url`, `secret-set` or anything else its grants allowed, during the matching pass.

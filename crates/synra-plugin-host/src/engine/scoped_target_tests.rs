@@ -59,7 +59,9 @@ fn component(import: &str, args: [&str; 3]) -> Vec<u8> {
   (func (export "synra:plugin/actions@1.0.0#invoke") (param i32 i32 i32 i32) (result i32) (i32.const 0)))
 "#
     );
-    crate::engine::test_component::component(wat::parse_str(wat).expect("module"))
+    crate::engine::test_component::component(
+        synra_testkit::component::headless_module(&wat).expect("module"),
+    )
 }
 
 fn scoped_calls(import: &str, args: [&str; 3], cases: &[(Option<&str>, bool)]) {

@@ -39,7 +39,9 @@ const COMPONENT: &str = r#"
 
 #[test]
 fn scoped_events_bind_real_guest_calls_to_package_identity_and_current_grants() {
-    let bytes = crate::engine::test_component::component(wat::parse_str(COMPONENT).unwrap());
+    let bytes = crate::engine::test_component::component(
+        synra_testkit::component::headless_module(COMPONENT).unwrap(),
+    );
     let backend = Arc::new(WasmtimeBackend::new(BackendKind::WasmtimeCranelift).unwrap());
     let artifact = backend.compile(&bytes, "@acme/chat").unwrap();
     assert_eq!(artifact.imports(), ["synra:plugin/host#event-emit"]);

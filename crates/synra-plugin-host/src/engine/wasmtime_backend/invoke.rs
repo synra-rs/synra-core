@@ -1,5 +1,7 @@
 //! Typed guest entry points, with result ownership and post-return cleanup.
 
+mod views;
+
 use wasmtime::component::{ComponentNamedList, Func, Lift, Lower};
 
 use super::bindings::synra::plugin::types::Outcome;
@@ -30,6 +32,7 @@ impl EngineInstance {
                 function,
             })?;
         match work {
+            Work::View(call) => self.invoke_view(export, call),
             Work::Event { event_json } => {
                 let (answer,) = self.invoke::<_, (Outcome,)>(export, (event_json.as_str(),))?;
                 Ok(outcome(answer))

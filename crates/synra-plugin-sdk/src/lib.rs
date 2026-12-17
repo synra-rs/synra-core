@@ -90,12 +90,31 @@ pub use generated::bindings::synra::plugin::types::{
     DeviceKind, DevicePlatform, DeviceTarget, Error, LogLevel, Outcome,
 };
 
-/// Exports a plugin implementing the lifecycle, share and actions WIT guest traits.
+/// The native surface ABI and helpers for constructing UTF-8 records.
+pub mod views;
+
+/// Headless plugins use `export!(Plugin)`. A plugin implementing `views::Guest`
+/// opts into native views with `export!(Plugin, views)`.
 ///
 /// Bindings are generated once in this SDK; callers never regenerate a second world or write raw exports.
 #[macro_export]
 macro_rules! export {
     ($plugin:ident) => {
+        impl $crate::views::Guest for $plugin {
+            fn open(_: $crate::views::ViewContext) -> Result<$crate::views::ViewTree, $crate::views::ViewError> {
+                Err($crate::views::ViewError::Unavailable)
+            }
+            fn read(_: u64) -> Result<$crate::views::ViewTree, $crate::views::ViewError> {
+                Err($crate::views::ViewError::Unavailable)
+            }
+            fn interact(_: $crate::views::Interaction) -> Result<$crate::views::ViewEffect, $crate::views::ViewError> {
+                Err($crate::views::ViewError::Unavailable)
+            }
+            fn close(_: u64) {}
+        }
+        $crate::export!($plugin, views);
+    };
+    ($plugin:ident, views) => {
         $crate::generated::bindings::__export_plugin!($plugin with_types_in $crate::generated::bindings);
     };
 }

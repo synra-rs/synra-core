@@ -1,9 +1,8 @@
-use synra_capability::CapabilitySet;
 use super::{
-    CAPABILITIES, EXPORTED_INTERFACES, HOST_FUNCTIONS, HOST_INTERFACE, HostGate, PACKAGE,
-    PACKAGE_VERSION, gate, gated, is_declared_capability, permits, provides, required_capabilities,
-    undeclared_imports, ungated,
+    CAPABILITIES, HOST_FUNCTIONS, HostGate, gate, gated, is_declared_capability, permits, provides,
+    required_capabilities, undeclared_imports, ungated,
 };
+use synra_capability::CapabilitySet;
 
 fn grants(texts: &[&str]) -> CapabilitySet {
     let mut set = CapabilitySet::new();
@@ -19,7 +18,11 @@ fn grants(texts: &[&str]) -> CapabilitySet {
 fn the_table_is_not_empty_and_every_entry_is_named() {
     // A generated file that was truncated or overwritten would produce a host that answers no call — and every
     // other test here would pass vacuously against an empty table, so this one counts.
-    assert!(HOST_FUNCTIONS.len() > 30, "only {} functions", HOST_FUNCTIONS.len());
+    assert!(
+        HOST_FUNCTIONS.len() > 30,
+        "only {} functions",
+        HOST_FUNCTIONS.len()
+    );
     for (name, _) in HOST_FUNCTIONS {
         assert!(name.starts_with("synra:plugin/host#"), "{name}");
         assert!(name.len() > "synra:plugin/host#".len(), "{name}");
@@ -35,27 +38,13 @@ fn the_table_is_sorted_so_a_lookup_and_a_diff_agree() {
     sorted.sort_unstable();
     assert_eq!(names, sorted);
     // And a binary search would work, which is what the sort is for.
-    assert!(names.windows(2).all(|pair| pair[0] != pair[1]), "a duplicate name");
+    assert!(
+        names.windows(2).all(|pair| pair[0] != pair[1]),
+        "a duplicate name"
+    );
 }
 
-#[test]
-fn the_package_is_what_the_contract_declares() {
-    assert_eq!(PACKAGE, "synra:plugin");
-    assert_eq!(PACKAGE_VERSION, "1.0.0");
-    assert_eq!(HOST_INTERFACE, "host");
-}
-
-#[test]
-fn the_host_and_the_plugin_exports_are_different_interfaces() {
-    // A name in both would make the import check answer for an entry point the plugin implements rather than the
-    // host provides.
-    for exported in EXPORTED_INTERFACES {
-        assert_ne!(*exported, HOST_INTERFACE, "{exported} is both imported and exported");
-    }
-    for expected in ["lifecycle", "share", "actions"] {
-        assert!(EXPORTED_INTERFACES.contains(&expected), "{expected} is not exported");
-    }
-}
+mod interfaces;
 
 // ── The lookup ────────────────────────────────────────────────────────────────────────────────
 
@@ -72,9 +61,15 @@ fn a_gated_function_reports_its_capability() {
 
 #[test]
 fn an_ungated_function_reports_nothing_to_check() {
-    assert_eq!(gate("synra:plugin/host#env-sdk-version"), Some(HostGate::Ungated));
+    assert_eq!(
+        gate("synra:plugin/host#env-sdk-version"),
+        Some(HostGate::Ungated)
+    );
     // And it permits with nothing granted, which is the whole point of the exception.
-    assert!(permits("synra:plugin/host#env-sdk-version", &CapabilitySet::new()));
+    assert!(permits(
+        "synra:plugin/host#env-sdk-version",
+        &CapabilitySet::new()
+    ));
 }
 
 #[test]
@@ -114,8 +109,15 @@ fn the_ungated_list_is_short_and_every_entry_is_a_read() {
     // ★ The list a reviewer reads first. Each entry is a host call any plugin may make, so the assertions are that
     // it is short and that nothing on it is an action.
     let ungated = ungated();
-    assert!(!ungated.is_empty(), "nothing is ungated, which the contract does not intend");
-    assert!(ungated.len() <= 10, "{} ungated functions: {ungated:?}", ungated.len());
+    assert!(
+        !ungated.is_empty(),
+        "nothing is ungated, which the contract does not intend"
+    );
+    assert!(
+        ungated.len() <= 10,
+        "{} ungated functions: {ungated:?}",
+        ungated.len()
+    );
     for name in &ungated {
         let short = name.rsplit('#').next().unwrap_or(name);
         assert!(
@@ -179,7 +181,10 @@ fn the_dangerous_capabilities_are_each_their_own() {
         "storage:secure:read",
         "storage:secure:write",
     ] {
-        assert!(is_declared_capability(capability), "{capability} is not declared");
+        assert!(
+            is_declared_capability(capability),
+            "{capability} is not declared"
+        );
     }
 }
 
@@ -241,7 +246,10 @@ fn an_undeclared_import_is_named_rather_than_its_capability() {
     );
     assert_eq!(
         undeclared,
-        vec!["synra:plugin/host#storage-set", "synra:plugin/host#teleport"]
+        vec![
+            "synra:plugin/host#storage-set",
+            "synra:plugin/host#teleport"
+        ]
     );
 }
 

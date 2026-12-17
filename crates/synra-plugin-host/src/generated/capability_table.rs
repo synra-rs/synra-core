@@ -90,4 +90,5 @@ pub const EXPORTED_INTERFACES: &[&str] = &[
     "lifecycle",
     "share",
     "actions",
+    "views",
 ];

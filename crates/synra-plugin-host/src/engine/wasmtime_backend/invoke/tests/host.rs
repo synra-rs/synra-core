@@ -45,7 +45,9 @@ fn fixture(write: bool) -> Vec<u8> {
   (func (export "synra:plugin/actions@1.0.0#invoke") (param i32 i32 i32 i32) (result i32) (i32.const 0)))
 "#
     );
-    crate::engine::test_component::component(wat::parse_str(module).unwrap())
+    crate::engine::test_component::component(
+        synra_testkit::component::headless_module(&module).unwrap(),
+    )
 }
 
 fn session(host: Arc<Stub>, grants: &[&str]) -> LinkerSession {
