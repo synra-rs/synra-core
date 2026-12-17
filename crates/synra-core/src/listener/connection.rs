@@ -7,12 +7,87 @@ use parking_lot::Mutex;
 
 use super::messages;
 use super::traffic::{TrafficCallbacks, TrafficContext};
-use super::types::no_cancel;
-use super::types::no_kernel_events;
+use super::types::{no_cancel, no_kernel_events};
 use super::{
     CancelCallback, FinishedCallback, InboundProgressEvent, KernelEventCallback, ProgressCallback,
     Served,
 };
+
+/// Receive one pairing request without enabling plugins or automatic transfers.
+///
+/// # Errors
+/// Returns handshake or framing failures, including a blocked peer or
+/// an event that requires services unavailable on this host.
+pub fn handle_pairing(
+    host: &crate::SharedHost,
+    stream: std::net::TcpStream,
+    data_dir: &Path,
+    stop: &crate::supervisor::Cancellation,
+) -> Result<super::PairingResult, String> {
+    // This socket closes after one exchange. Registering a persistent
+    // session here would retain a dead link for every rejected attempt.
+    let mut link = accept_hello(
+        host,
+        stream,
+        data_dir,
+        synra_protocol::limits::HELLO_TIMEOUT,
+        Some(stop),
+    )?
+    .into_link();
+    let peer = link.peer();
+    let envelope = link.receive().map_err(|error| error.to_string())?;
+    if envelope.event.as_str() != synra_protocol::pairing::PAIR_REQUEST {
+        return Err("expected a pairing request".into());
+    }
+    let desk = host.lock().pairing();
+    Ok(super::pairing::answer_pairing(
+        &mut link, &desk, &envelope, data_dir, &peer,
+    ))
+}
+
+// Never hold the host lock across network or database I/O. A successful
+// Hello only identifies the claimed peer. It does not grant consent.
+fn accept_hello(
+    host: &crate::SharedHost,
+    stream: std::net::TcpStream,
+    data_dir: &Path,
+    timeout: Duration,
+    stop: Option<&crate::supervisor::Cancellation>,
+) -> Result<crate::host::Dialled, String> {
+    stream
+        .set_read_timeout(Some(timeout))
+        .map_err(|e| e.to_string())?;
+    let now = crate::reading_millis(synra_store::sqlite::now_ms());
+    let (configuration, mut flags) = host.lock().dialling_parts();
+    flags.timeout = Some(timeout.min(flags.timeout.unwrap_or(timeout)));
+    let handshake = if let Some(stop) = stop {
+        let peer = stream.peer_addr().map_err(|e| e.to_string())?;
+        let stream =
+            super::interruptible::Interruptible::new(stream, stop).map_err(|e| e.to_string())?;
+        configuration.accept_io(stream, peer, flags, now)
+    } else {
+        configuration.accept_stream(stream, flags, now)
+    }
+    .and_then(|accepted| {
+        let peer = accepted.negotiated().device_id.to_string();
+        let blocked = synra_store::SynraDb::open(&data_dir.join(synra_store::DB_FILE_NAME))
+            .and_then(|db| db.paired_device(&peer))
+            .map_err(|error| crate::HostError::Authentication {
+                why: error.to_string(),
+            })?
+            .is_some_and(|row| row.blocked);
+        if blocked {
+            return Err(crate::HostError::Authentication {
+                why: "this peer is blocked".to_owned(),
+            });
+        }
+        Ok(accepted)
+    });
+    handshake.map_err(|error| {
+        host.lock().count_link_closed("handshake");
+        error.to_string()
+    })
+}
 
 /// Authenticates an approved peer and reads business traffic with per-frame authorization checks.
 ///
@@ -130,55 +205,20 @@ pub fn handle_within_with(
         .peer_addr()
         .map(|address| address.to_string())
         .unwrap_or_default();
-    // ★ Set on the stream before anything reads from it. A peer that connects and goes silent — a port scan, another
-    // product's client — is bounded by this rather than by the process's lifetime.
-    if let Err(error) = stream.set_read_timeout(Some(timeout)) {
-        return Served {
-            peer: None,
-            events: Vec::new(),
-            finished: Vec::new(),
-            ended: Some(error.to_string()),
-        };
-    }
-    let now = crate::reading_millis(synra_store::sqlite::now_ms());
-
-    // Snapshot the credential configuration, perform TLS and Hello outside the host lock, then
-    // record only the authenticated result. Each later frame retains its own authorization check.
-    let (configuration, mut flags) = host.lock().dialling_parts();
-    flags.timeout = Some(timeout.min(flags.timeout.unwrap_or(timeout)));
-    // Authentication, database approval queries and Hello all run outside the host guard.
-    let authenticated = configuration.accept_stream(stream, flags, now);
-    // Hello establishes a connection, not the user's consent. Only answer_pairing may create a pairing row.
-    let handshake = authenticated.and_then(|accepted| {
-        let blocked = synra_store::SynraDb::open(&data_dir.join(synra_store::DB_FILE_NAME))
-            .and_then(|db| db.paired_devices())
-            .map_err(|error| crate::HostError::Authentication {
-                why: error.to_string(),
-            })?
-            .iter()
-            .any(|row| row.device_id == accepted.negotiated().device_id.to_string() && row.blocked);
-        if blocked {
-            return Err(crate::HostError::Authentication {
-                why: "this peer is blocked".to_owned(),
-            });
-        }
-        host.lock().adopt_with_events(accepted, now)
+    let established = accept_hello(host, stream, data_dir, timeout, None).and_then(|accepted| {
+        let now = crate::reading_millis(synra_store::sqlite::now_ms());
+        host.lock()
+            .adopt(accepted, now)
+            .map_err(|error| error.to_string())
     });
-
-    let (link, _events) = match handshake {
-        Ok(pair) => pair,
+    let link = match established {
+        Ok(link) => link,
         Err(error) => {
-            // A failed handshake has no peer to name, so the address is what identifies it in a log line. The peer's own
-            // identifier is exactly what the handshake was establishing, and it is not known.
-            //
-            // ★ Counted with a reason of its own: a port scan, a version mismatch and a peer that changed its mind all end
-            // here, and none of them is a link that "closed" — there was never a link.
-            host.lock().count_link_closed("handshake");
             return Served {
                 peer: None,
                 events: Vec::new(),
                 finished: Vec::new(),
-                ended: Some(error.to_string()),
+                ended: Some(error),
             };
         }
     };

@@ -20,6 +20,8 @@ pub enum Phase {
 /// 发起方看到的东西：码，以及这条请求什么时候失效。
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Offer {
+    /// Local identity of this attempt, independent of the six digit display code.
+    pub id: synra_protocol::RequestId,
     /// 要显示给本机用户的码。
     pub code: PairCode,
     /// 对端。
@@ -33,6 +35,8 @@ pub struct Offer {
 /// 接收方看到的东西：谁在问，以及要跟对方屏幕比对的码。
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Ask {
+    /// Fresh local identity even if a peer repeats a previous code.
+    pub id: synra_protocol::RequestId,
     /// 对方屏幕上的码，本机要显示给用户。
     pub code: PairCode,
     /// 发起方。
@@ -83,6 +87,7 @@ pub enum Refused {
 #[derive(Debug)]
 pub struct Desk {
     pub(super) state: State,
+    pub(super) current: Option<synra_protocol::RequestId>,
 }
 
 #[derive(Debug)]

@@ -29,6 +29,7 @@ pub(super) fn service(id: &str, interval: Duration) -> DiscoveryService {
         next_query: Instant::now(),
         interval,
         broadcasting: false,
+        loopback_only: false,
     }
 }
 

@@ -30,6 +30,7 @@ mod connection;
 mod delivered;
 mod events;
 mod incoming;
+mod interruptible;
 mod late;
 mod messages;
 mod pairing;
@@ -38,9 +39,10 @@ mod types;
 
 pub use crate::inbound::{Decision, Inbox};
 pub use accept::{bind, is_open, serve, serve_with};
-pub use connection::{handle, handle_with, handle_within, handle_within_with};
+pub use connection::{handle, handle_pairing, handle_with, handle_within, handle_within_with};
 pub use incoming::Incoming;
 pub use late::retry_late;
+pub use pairing::PairingResult;
 pub use types::{
     CancelCallback, FinishedCallback, FinishedTransfer, InboundProgressEvent, KernelEventCallback,
     KernelEventOutcome, ProgressCallback, Served, no_answer, no_kernel_events,

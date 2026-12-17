@@ -50,15 +50,44 @@ impl DiscoveryService {
         responder_port: u16,
         interval: Duration,
     ) -> Result<Self, SocketError> {
+        Self::bind_at(
+            ours,
+            std::net::Ipv4Addr::UNSPECIFIED,
+            responder_port,
+            interval,
+        )
+    }
+
+    /// Bind two ephemeral local sockets. No packets will be broadcast to the LAN.
+    ///
+    /// # Errors
+    /// Returns the socket failure if either bind fails.
+    pub fn bind_loopback(ours: DeviceAnnouncement) -> Result<Self, SocketError> {
+        Self::bind_at(ours, std::net::Ipv4Addr::LOCALHOST, 0, QUERY_INTERVAL)
+    }
+
+    /// Ask a single local responder for its announcement.
+    ///
+    /// # Errors
+    /// Returns a packet encoding or socket send failure.
+    pub fn query_loopback(&self, port: u16) -> Result<usize, SocketError> {
+        self.querier
+            .send_query(&self.ours, (std::net::Ipv4Addr::LOCALHOST, port).into())
+    }
+
+    fn bind_at(
+        ours: DeviceAnnouncement,
+        address: std::net::Ipv4Addr,
+        responder_port: u16,
+        interval: Duration,
+    ) -> Result<Self, SocketError> {
         Ok(Self {
+            loopback_only: address.is_loopback(),
             responder: DiscoverySocket::bind_worker(std::net::SocketAddr::from((
-                std::net::Ipv4Addr::UNSPECIFIED,
+                address,
                 responder_port,
             )))?,
-            querier: DiscoverySocket::bind_worker(std::net::SocketAddr::from((
-                std::net::Ipv4Addr::UNSPECIFIED,
-                0,
-            )))?,
+            querier: DiscoverySocket::bind_worker(std::net::SocketAddr::from((address, 0)))?,
             ours,
             // Due immediately, so the first tick broadcasts rather than waiting an interval for a kernel that has just
             // started and has nothing in its table.
@@ -120,6 +149,9 @@ impl DiscoveryService {
         // ★ A client's scan is why this exists. Without it the answer to "look for devices now" would be "wait up to
         // `QUERY_INTERVAL` for the next scheduled broadcast", which is a scan that finds nothing for twenty seconds and
         // then finds everything — the worst of both.
+        if self.loopback_only {
+            return;
+        }
         let demanded = on_demand > 0 && now_ms < on_demand;
         if now >= self.next_query || demanded {
             // ★ One line per burst. A scan re-broadcasts on every tick until its deadline; one line per attempt would
@@ -218,6 +250,9 @@ impl DiscoveryService {
         &self,
         timestamp: i64,
     ) -> Vec<(std::net::SocketAddr, Result<usize, SocketError>)> {
+        if self.loopback_only {
+            return Vec::new();
+        }
         self.querier.broadcast_offline(&OfflineAnnouncement {
             device_id: self.ours.device_id,
             timestamp,

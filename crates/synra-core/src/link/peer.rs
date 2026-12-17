@@ -30,6 +30,12 @@ impl PeerLink {
         }
     }
 
+    /// Preserve bytes read past Hello when both frames arrived in one read.
+    pub(crate) fn with_decoder(mut self, decoder: FrameDecoder) -> Self {
+        self.decoder = decoder;
+        self
+    }
+
     /// Counts payload bytes into `metrics`.
     ///
     /// ★ A builder rather than a constructor argument: every existing caller keeps working, and the one place that builds

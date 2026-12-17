@@ -16,7 +16,10 @@ impl Desk {
     /// 一张空桌。
     #[must_use]
     pub const fn new() -> Self {
-        Self { state: State::Idle }
+        Self {
+            state: State::Idle,
+            current: None,
+        }
     }
 
     /// 当前状态。界面用它决定画什么。
@@ -87,11 +90,13 @@ impl Desk {
             return Err(Refused::AlreadyPaired);
         }
         let offer = Offer {
+            id: synra_protocol::RequestId::new(),
             code: PairCode::generate(),
             peer,
             peer_name: peer_name.into(),
             peer_platform,
         };
+        self.current = Some(offer.id);
         self.state = State::Waiting {
             offer: offer.clone(),
             expires_at: now + PAIR_REQUEST_TTL,
@@ -122,11 +127,13 @@ impl Desk {
             return Err(Refused::AlreadyPaired);
         }
         let ask = Ask {
+            id: synra_protocol::RequestId::new(),
             code,
             peer,
             peer_name: peer_name.into(),
             peer_platform,
         };
+        self.current = Some(ask.id);
         self.state = State::Asked {
             ask: ask.clone(),
             expires_at: now + PAIR_REQUEST_TTL,

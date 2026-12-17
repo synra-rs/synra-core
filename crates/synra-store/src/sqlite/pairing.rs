@@ -38,6 +38,36 @@ pub struct Paired {
 }
 
 impl SynraDb {
+    /// Persist a newly accepted handshake only if the relationship is still absent.
+    /// The check and write share a statement so a late reply cannot undo a block.
+    ///
+    /// # Errors
+    /// Returns the database error if the relationship cannot be written.
+    pub fn insert_new_pair(&self, paired: &Paired) -> Result<bool, DbError> {
+        timed_write!(self, "pairing", {
+            self.connection
+                .execute(
+                    "INSERT INTO paired_devices
+                         (device_id, display_name, platform, features, last_address,
+                          paired_at_ms, last_seen_ms, blocked)
+                     VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?6, 0)
+                     ON CONFLICT(device_id) DO NOTHING",
+                    params![
+                        paired.device_id,
+                        paired.display_name,
+                        paired.platform,
+                        paired.features,
+                        paired.address,
+                        paired.paired_at_ms,
+                    ],
+                )
+                .map(|rows| rows == 1)
+                .map_err(|error| DbError::Statement {
+                    why: error.to_string(),
+                })
+        })
+    }
+
     /// Records a pairing, or replaces the one that already exists.
     ///
     /// # Why the record is one argument
@@ -93,7 +123,6 @@ impl SynraDb {
             Ok(())
         })
     }
-
 
     /// Whether a device is paired, without reading its token.
     ///

@@ -58,6 +58,11 @@ pub fn run_recording(
             let mut host = host.lock();
             let mut ticked = service.receive_pending(&mut host, wall);
             let candidates = presence_changes(&host, &ticked.absorbed, wall, &mut present);
+            // Notify observers of the last visible state before discarding
+            // stale routing hints. Durable pairings live in the store.
+            if !candidates.is_empty() {
+                host.expire(wall);
+            }
             drop(host);
             for (address, result) in service.answer_pending(&ticked) {
                 if let Err(error) = result {

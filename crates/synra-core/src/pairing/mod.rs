@@ -20,7 +20,7 @@ mod model;
 mod service;
 
 pub use model::{Ask, Desk, Offer, Outcome, Phase, Refused};
-pub use service::{Decision, Service};
+pub use service::{Decision, Pending, Service};
 
 /// A pairing request expires when nobody answers it.
 pub const PAIR_REQUEST_TTL: Duration = Duration::from_secs(120);

@@ -7,10 +7,15 @@
 //!
 //! 所以这里用**两个不同的 id**，并断言记录里出现的是对端、不是本机。
 
-#![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic, clippy::indexing_slicing)]
+#![allow(
+    clippy::unwrap_used,
+    clippy::expect_used,
+    clippy::panic,
+    clippy::indexing_slicing
+)]
 
-use synra_protocol::ids::DeviceId;
 use std::path::Path;
+use synra_protocol::ids::DeviceId;
 use synra_protocol::session::PlatformKind;
 
 fn prepare(dir: &Path) {
@@ -45,6 +50,39 @@ fn the_row_names_the_peer_and_never_this_device() {
     assert_eq!(rows[0].display_name, "Pixel");
     assert_eq!(rows[0].platform, "android");
     assert!(rows[0].features.is_empty(), "配对没有能力交集可写");
+}
+
+#[test]
+fn late_response_cannot_overwrite_a_block() {
+    let dir = tempfile::tempdir().expect("a temp dir");
+    prepare(dir.path());
+    let peer = DeviceId::new();
+    let db = synra_store::SynraDb::open(&dir.path().join(synra_store::DB_FILE_NAME))
+        .expect("the database opens");
+    let id = peer.to_string();
+    db.block_device(&synra_store::Paired {
+        device_id: id.clone(),
+        display_name: "blocked".into(),
+        platform: "desktop".into(),
+        features: "[]".into(),
+        address: None,
+        paired_at_ms: 1,
+    })
+    .expect("store the block");
+    assert!(!synra_core::pairing_record::record_paired(
+        dir.path(),
+        peer,
+        "replayed",
+        PlatformKind::Android,
+        None,
+        2,
+    ));
+    let row = db
+        .paired_device(&id)
+        .expect("read relationship")
+        .expect("existing block");
+    assert!(row.blocked);
+    assert_eq!(row.display_name, "blocked");
 }
 
 #[test]

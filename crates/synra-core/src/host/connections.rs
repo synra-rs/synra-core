@@ -38,7 +38,20 @@ impl DialConfig {
             address: SocketAddr::from(([0, 0, 0, 0], 0)),
             why: error.to_string(),
         })?;
-        let (stream, negotiated) = crate::peer::accept_stream(stream, &self.ours, now_ms, flags)
+        self.accept_io(stream, address, flags, now_ms)
+    }
+
+    pub(crate) fn accept_io(
+        &self,
+        mut stream: impl crate::link::LinkStream + 'static,
+        address: SocketAddr,
+        flags: Flags,
+        now_ms: u64,
+    ) -> Result<Dialled, HostError> {
+        if let Some(timeout) = flags.timeout {
+            stream.set_write_deadline(timeout)?;
+        }
+        let (negotiated, decoder) = crate::peer::accept_on(&mut stream, &self.ours, now_ms, flags)
             .map_err(HostError::Handshake)?;
         let link = PeerLink::new(
             stream,
@@ -46,7 +59,8 @@ impl DialConfig {
             negotiated.device_id,
             negotiated.agreed.clone(),
             flags,
-        );
+        )
+        .with_decoder(decoder);
         Ok(Dialled {
             link,
             negotiated,

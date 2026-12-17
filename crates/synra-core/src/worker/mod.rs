@@ -86,6 +86,8 @@ pub struct DiscoveryService {
     interval: Duration,
     /// Whether the previous tick broadcast, so a scan's re-broadcasts become one console line rather than dozens.
     broadcasting: bool,
+    /// Keep isolated instances off all LAN interfaces, including during shutdown.
+    loopback_only: bool,
 }
 
 impl std::fmt::Debug for DiscoveryService {

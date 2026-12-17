@@ -172,7 +172,7 @@ pub fn accept_stream(
     Ok((stream, negotiated))
 }
 
-pub(super) fn accept_on(
+pub(crate) fn accept_on(
     stream: &mut impl LinkStream,
     ours: &LocalPeer,
     sequence: u64,

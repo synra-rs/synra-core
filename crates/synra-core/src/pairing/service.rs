@@ -6,6 +6,9 @@ use synra_protocol::session::PlatformKind;
 
 use super::model::{Ask, Desk, Offer, Outcome, Phase, Refused};
 
+mod scoped;
+pub use scoped::Pending;
+
 /// 把一张桌子变成两个线程之间的约定。
 ///
 /// # 为什么需要它，而不是让调用方自己加锁

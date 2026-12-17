@@ -18,7 +18,7 @@ use synra_protocol::session::PlatformKind;
 
 /// 记录一台已配对的设备。
 ///
-/// 写失败只返回 `false`，不返回错误：这条路走完之后连接还要用，而一行账目写不进去不该让两个人白配一次。
+/// 只有成功写入新关系才返回 `true`。迟到的响应不能覆盖新配对或屏蔽决定。
 #[must_use]
 pub fn record_paired(
     data_dir: &Path,
@@ -44,5 +44,5 @@ pub fn record_paired(
         address,
         paired_at_ms: now_ms,
     };
-    db.pair_device(&record).is_ok()
+    db.insert_new_pair(&record).unwrap_or(false)
 }

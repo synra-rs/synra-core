@@ -47,6 +47,7 @@ mod wire;
 pub use config::Flags;
 pub use errors::HandshakeError;
 pub use host::LocalPeer;
+pub(crate) use link::accept_on;
 pub use link::{accept, accept_stream, dial};
 pub use negotiate::{Negotiated, agree};
 // `link` reaches for this one, and it was reachable at `crate::peer::peer_went_away` before the split, so the path
