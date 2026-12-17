@@ -189,7 +189,7 @@ mod tests {
         let mut wrong = response.clone();
         wrong.from = DeviceId::new();
         assert!(decode(&request, &wrong, &query).is_err());
-        let mut other = query.clone();
+        let mut other = query;
         other.plugin_id = PluginId::parse("@acme/other").expect("id");
         assert!(decode(&request, &response, &other).is_err());
     }
