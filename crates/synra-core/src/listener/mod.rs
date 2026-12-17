@@ -26,6 +26,7 @@
 //! malformed frame. A listener that exited on any of those would be one any process on the network could stop.
 
 mod accept;
+mod attachment;
 mod connection;
 mod delivered;
 mod events;
@@ -39,7 +40,8 @@ mod types;
 
 pub use crate::inbound::{Decision, Inbox};
 pub use accept::{bind, is_open, serve, serve_with};
-pub use connection::{handle, handle_pairing, handle_with, handle_within, handle_within_with};
+pub use attachment::{IncomingAttachment, IncomingRequest, receive_request};
+pub use connection::{handle, handle_with, handle_within, handle_within_with};
 pub use incoming::Incoming;
 pub use late::retry_late;
 pub use pairing::PairingResult;

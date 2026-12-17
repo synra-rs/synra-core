@@ -13,41 +13,9 @@ use super::{
     Served,
 };
 
-/// Receive one pairing request without enabling plugins or automatic transfers.
-///
-/// # Errors
-/// Returns handshake or framing failures, including a blocked peer or
-/// an event that requires services unavailable on this host.
-pub fn handle_pairing(
-    host: &crate::SharedHost,
-    stream: std::net::TcpStream,
-    data_dir: &Path,
-    stop: &crate::supervisor::Cancellation,
-) -> Result<super::PairingResult, String> {
-    // This socket closes after one exchange. Registering a persistent
-    // session here would retain a dead link for every rejected attempt.
-    let mut link = accept_hello(
-        host,
-        stream,
-        data_dir,
-        synra_protocol::limits::HELLO_TIMEOUT,
-        Some(stop),
-    )?
-    .into_link();
-    let peer = link.peer();
-    let envelope = link.receive().map_err(|error| error.to_string())?;
-    if envelope.event.as_str() != synra_protocol::pairing::PAIR_REQUEST {
-        return Err("expected a pairing request".into());
-    }
-    let desk = host.lock().pairing();
-    Ok(super::pairing::answer_pairing(
-        &mut link, &desk, &envelope, data_dir, &peer,
-    ))
-}
-
 // Never hold the host lock across network or database I/O. A successful
 // Hello only identifies the claimed peer. It does not grant consent.
-fn accept_hello(
+pub(super) fn accept_hello(
     host: &crate::SharedHost,
     stream: std::net::TcpStream,
     data_dir: &Path,

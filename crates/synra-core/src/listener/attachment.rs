@@ -1,0 +1,192 @@
+//! One interruptible request per connection for a host without a plugin router.
+use std::net::{SocketAddr, TcpStream};
+use std::path::Path;
+use std::time::{Duration, Instant};
+
+use synra_protocol::envelope::Envelope;
+use synra_protocol::ids::DeviceId;
+use synra_protocol::session::{TransferAbortReason, TransferKind, TransferMeta, TransferRequest};
+
+use super::{PairingResult, connection::accept_hello, pairing::answer_pairing};
+use crate::supervisor::Cancellation;
+use crate::{Message, PeerLink, Received, Receiving, SessionError, SharedHost};
+
+/// The peer cannot allocate an unbounded block plan via tiny chunks.
+const MAX_BLOCKS: u64 = 65_536;
+const IDLE: Duration = Duration::from_secs(120);
+
+/// A pairing round has its own user decision. Files still need host approval.
+pub enum IncomingRequest {
+    /// The pairing service has finished processing the peer's request.
+    Pairing(PairingResult),
+    /// No file or block plan has been created yet.
+    Attachment(Box<IncomingAttachment>),
+}
+
+/// A single, still unanswered proposal. Neither an asserted peer ID nor
+/// the file name is sufficient authority to store bytes.
+pub struct IncomingAttachment {
+    link: PeerLink,
+    address: SocketAddr,
+    envelope: Envelope,
+    request: TransferRequest,
+}
+
+/// Accept one handshake and route the first envelope without retaining a session.
+///
+/// # Errors
+/// Rejects blocked peers, invalid proposals, bundles and unsupported events.
+/// The caller must check the current pairing record and ask for consent.
+pub fn receive_request(
+    host: &SharedHost,
+    stream: TcpStream,
+    data_dir: &Path,
+    stop: &Cancellation,
+) -> Result<IncomingRequest, String> {
+    let address = stream.peer_addr().map_err(|e| e.to_string())?;
+    let mut link = accept_hello(
+        host,
+        stream,
+        data_dir,
+        synra_protocol::limits::HELLO_TIMEOUT,
+        Some(stop),
+    )?
+    .into_link();
+    let peer = link.peer();
+    let envelope = link.receive().map_err(|e| e.to_string())?;
+    if envelope.from != peer {
+        return Err("request identity does not match the handshake".into());
+    }
+    if envelope.event.as_str() == synra_protocol::pairing::PAIR_REQUEST {
+        let desk = host.lock().pairing();
+        return Ok(IncomingRequest::Pairing(answer_pairing(
+            &mut link, &desk, &envelope, data_dir, &peer,
+        )));
+    }
+    if crate::classify(&envelope) != Some(Message::Request) {
+        return Err("unsupported request".into());
+    }
+    let payload = envelope
+        .payload
+        .as_ref()
+        .ok_or("missing transfer proposal")?;
+    let request: TransferRequest =
+        serde_json::from_str(payload.get()).map_err(|e| e.to_string())?;
+    if request.kind != TransferKind::Attachment
+        || !matches!(request.meta, TransferMeta::Attachment { .. })
+        || request.sync_session_id.is_some()
+        || !valid_plan(request.byte_length, request.chunk_size)
+    {
+        return Err("invalid attachment proposal".into());
+    }
+    Ok(IncomingRequest::Attachment(Box::new(IncomingAttachment {
+        link,
+        address,
+        envelope,
+        request,
+    })))
+}
+
+const fn valid_plan(bytes: u64, chunk: u32) -> bool {
+    chunk > 0
+        && chunk as usize <= crate::transfer::MAX_CHUNK_SIZE
+        && bytes.div_ceil(chunk as u64) <= MAX_BLOCKS
+}
+
+impl IncomingAttachment {
+    /// Device ID asserted during the handshake.
+    #[must_use]
+    pub const fn peer(&self) -> DeviceId {
+        self.link.peer()
+    }
+
+    /// Remote address observed on the accepted socket.
+    #[must_use]
+    pub const fn address(&self) -> SocketAddr {
+        self.address
+    }
+
+    /// Proposed metadata for the host's approval prompt.
+    #[must_use]
+    pub const fn request(&self) -> &TransferRequest {
+        &self.request
+    }
+
+    /// Tell the sender no bytes will be accepted.
+    ///
+    /// # Errors
+    /// Returns a session error if the sender is already gone.
+    pub fn refuse(mut self, now_ms: i64) -> Result<(), SessionError> {
+        crate::abort(
+            &mut self.link,
+            self.request.transfer_id,
+            TransferAbortReason::UserCancelled,
+            self.envelope.trace_id,
+            now_ms,
+        )?;
+        Ok(())
+    }
+
+    /// Receive into an unused path in a private staging directory owned by the host.
+    /// The caller removes the entire staging directory on any failure. Only a
+    /// verified and acknowledged object can be retained.
+    ///
+    /// # Errors
+    /// Returns a session error on timeout, cancellation, I/O or failed verification.
+    pub fn receive(
+        mut self,
+        destination: &Path,
+        clock: fn() -> i64,
+        mut progress: impl FnMut(u64),
+    ) -> Result<(), SessionError> {
+        let trace = self.envelope.trace_id;
+        let mut receiving = Receiving::accept(&self.envelope, destination, trace)?;
+        let mut deadline = Instant::now() + IDLE;
+        loop {
+            if Instant::now() >= deadline {
+                return Err(SessionError::TimedOut);
+            }
+            match receiving.absorb(&mut self.link, clock(), deadline)? {
+                Received::Block { duplicate, .. } => {
+                    crate::report_progress(&mut self.link, receiving.receiver(), trace, clock())?;
+                    if !duplicate {
+                        deadline = Instant::now() + IDLE;
+                        progress(receiving.receiver().bytes_received());
+                    }
+                }
+                Received::Verified { .. } => return Ok(()),
+                Received::Ignored if Instant::now() >= deadline => {
+                    return Err(SessionError::TimedOut);
+                }
+                Received::Aborted { reason, .. } => return Err(SessionError::Aborted { reason }),
+                Received::Failed { why, .. } => {
+                    return Err(SessionError::Payload {
+                        message: "attachment",
+                        why,
+                    });
+                }
+                _ => {
+                    return Err(SessionError::Payload {
+                        message: "attachment",
+                        why: "unexpected frame".into(),
+                    });
+                }
+            }
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{MAX_BLOCKS, valid_plan};
+
+    #[test]
+    fn reject_expensive_plans_before_prompting_or_sizing_a_file() {
+        assert!(valid_plan(0, 256));
+        assert!(valid_plan(MAX_BLOCKS * 1024, 1024));
+        assert!(!valid_plan(MAX_BLOCKS * 1024 + 1, 1024));
+        assert!(!valid_plan(u64::MAX, 1));
+        assert!(!valid_plan(1, 0));
+        assert!(!valid_plan(1, u32::MAX));
+    }
+}

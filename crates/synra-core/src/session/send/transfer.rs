@@ -6,9 +6,9 @@ use crate::link::PeerLink;
 
 use super::super::types::{SessionError, SessionEvent};
 use super::super::wire::{Message, envelope_for};
+use crate::transfer::{TransferReceiver, TransferSender};
 use synra_protocol::ids::{TraceId, TransferId};
 use synra_protocol::session::TransferProgress;
-use crate::transfer::{TransferReceiver, TransferSender};
 
 /// Announces that every block has been sent.
 ///
@@ -34,10 +34,16 @@ pub fn complete(
         &complete,
     )?;
     link.send(&envelope)?;
-    Ok(SessionEvent::CompleteSent { transfer_id: sender.transfer_id() })
+    Ok(SessionEvent::CompleteSent {
+        transfer_id: sender.transfer_id(),
+    })
 }
 
 /// Reports which blocks have arrived.
+///
+/// Only the sender knows which absent blocks have actually been sent. It
+/// computes repairs within its active window. Building and discarding the
+/// full list of missing indices here would scan the file plan on every ACK.
 ///
 /// # Errors
 ///
@@ -47,7 +53,7 @@ pub fn report_progress(
     receiver: &TransferReceiver,
     trace_id: TraceId,
     sent_at_ms: i64,
-) -> Result<SessionEvent, SessionError> {
+) -> Result<(), SessionError> {
     let progress = TransferProgress {
         transfer_id: receiver.transfer_id(),
         received: receiver.bitmap().as_bytes().to_vec(),
@@ -63,10 +69,7 @@ pub fn report_progress(
         &progress,
     )?;
     link.send(&envelope)?;
-    Ok(SessionEvent::Resend {
-        transfer_id: receiver.transfer_id(),
-        missing: receiver.bitmap().missing(),
-    })
+    Ok(())
 }
 
 /// Tells the peer the transfer is over.
@@ -81,7 +84,10 @@ pub fn abort(
     trace_id: TraceId,
     sent_at_ms: i64,
 ) -> Result<SessionEvent, SessionError> {
-    let abort = TransferAbort { transfer_id, reason };
+    let abort = TransferAbort {
+        transfer_id,
+        reason,
+    };
     let envelope = envelope_for(
         Message::Abort,
         link.local(),
@@ -91,5 +97,8 @@ pub fn abort(
         &abort,
     )?;
     link.send(&envelope)?;
-    Ok(SessionEvent::Aborted { transfer_id, reason })
+    Ok(SessionEvent::Aborted {
+        transfer_id,
+        reason,
+    })
 }
