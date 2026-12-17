@@ -13,7 +13,7 @@ use synra_protocol::limits;
 /// system — which is the only way the branch that reports one can be exercised at all.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Flags {
-    /// How long a read may wait before the handshake is abandoned.
+    /// Maximum wait for TCP connect and each handshake I/O operation.
     pub timeout: Option<Duration>,
 }
 

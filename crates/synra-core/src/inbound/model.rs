@@ -157,7 +157,7 @@ pub enum Decision {
         share: Option<synra_protocol::inbound::ShareItem>,
         /// The envelope that arrived, when it is still available to answer.
         ///
-        /// ★ Why this is carried at all: `plugin_list_response` is a **reply**, and a reply needs the request's id, its
+        /// ★ Why this is carried at all: `plugin_status_response` is a **reply**, and a reply needs the request's id, its
         /// trace and the address it came from. All three are in the envelope, and rebuilding them from the event's name
         /// would be inventing three facts to save a clone.
         request: Option<Box<synra_protocol::envelope::Envelope>>,

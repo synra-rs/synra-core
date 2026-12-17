@@ -44,6 +44,7 @@ pub use replacement::PluginReplacement;
 mod updates;
 pub use updates::{PluginUpdateCheck, PluginUpdateOrder};
 mod sync;
+pub use sync::InstallationStatus;
 pub use retries::IntentRetryRow;
 mod versions;
 pub use versions::PluginVersionRecord;

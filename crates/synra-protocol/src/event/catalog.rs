@@ -26,14 +26,10 @@ pub mod events {
     /// Reports a protocol-level failure, as distinct from a business failure.
     pub const ERROR: &str = "device.error";
 
-    /// Asks to pair.
-    /// Asks a device which plugins it has.
-    ///
-    /// Internal rather than public: the answer is a list of what somebody installed, and a plugin able to see it would learn
-    /// what the user has on another machine.
-    pub const PLUGIN_LIST_REQUEST: &str = "_synra.plugin.list.request";
-    /// Answers which plugins this device has.
-    pub const PLUGIN_LIST_RESPONSE: &str = "_synra.plugin.list.response";
+    /// Asks a paired device about a single plugin, never its inventory.
+    pub const PLUGIN_STATUS_REQUEST: &str = "_synra.plugin.status.request";
+    /// Returns the installation status for the requested package.
+    pub const PLUGIN_STATUS_RESPONSE: &str = "_synra.plugin.status.response";
     /// Asks a device to run an action.
     pub const INTENT_INVOKE: &str = "_synra.intent.invoke";
     /// Reports an action's outcome.

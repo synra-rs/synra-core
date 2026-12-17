@@ -2,6 +2,29 @@ use rusqlite::params;
 use super::migrated;
 
 #[test]
+fn saved_addresses_are_scoped_to_one_approved_peer() {
+    let db = migrated();
+    for (id, blocked, address) in [
+        ("a", false, Some("127.0.0.1:1")),
+        ("b", true, Some("127.0.0.1:2")),
+        ("c", false, None),
+    ] {
+        db.connection
+            .execute(
+                "INSERT INTO paired_devices \
+                 (device_id, display_name, platform, features, paired_at_ms, last_seen_ms, blocked, last_address) \
+                 VALUES (?1, 'N', 'P', '[]', 0, 0, ?2, ?3)",
+                rusqlite::params![id, blocked, address],
+            )
+            .expect("fixture");
+    }
+    assert_eq!(db.paired_address("a").expect("lookup").as_deref(), Some("127.0.0.1:1"));
+    for id in ["b", "c", "unpaired"] {
+        assert_eq!(db.paired_address(id).expect("lookup"), None);
+    }
+}
+
+#[test]
 fn an_empty_database_has_no_devices_and_that_is_not_an_error() {
     // `synra db dump` and a fresh installation both need this to be an empty list rather than a failure.
     let db = migrated();

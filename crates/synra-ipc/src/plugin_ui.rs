@@ -40,6 +40,10 @@ pub enum PluginUiOp {
     EventResync,
     /// List devices this plugin may reach.
     DeviceList,
+    /// Ask a paired device about this page's own plugin.
+    DevicePluginStatus,
+    /// Ask the host to show a confirmation for this plugin and one device.
+    DeviceOpenPluginSync,
     /// Send an event to one device.
     DeviceSend,
     /// Send an event to every paired device.
@@ -100,6 +104,8 @@ impl PluginUiOp {
         Self::EventPoll,
         Self::EventResync,
         Self::DeviceList,
+        Self::DevicePluginStatus,
+        Self::DeviceOpenPluginSync,
         Self::DeviceSend,
         Self::DeviceBroadcast,
         Self::DevicePick,
@@ -138,6 +144,8 @@ impl PluginUiOp {
             Self::EventPoll => "event.poll",
             Self::EventResync => "event.resync",
             Self::DeviceList => "device.list",
+            Self::DevicePluginStatus => "device.pluginStatus",
+            Self::DeviceOpenPluginSync => "device.openPluginSync",
             Self::DeviceSend => "device.send",
             Self::DeviceBroadcast => "device.broadcast",
             Self::DevicePick => "device.pick",

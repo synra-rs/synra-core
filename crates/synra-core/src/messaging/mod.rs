@@ -29,7 +29,7 @@ mod plugin;
 mod text;
 
 pub use pairing::{pair_cancel, pair_request, pair_response};
-pub use plugin::{plugin_list_request, plugin_list_response, sync_result, SyncResult};
+pub use plugin::{plugin_status_request, plugin_status_response, sync_result, SyncResult};
 pub use text::{text_from, text_to, ClipboardText, MessageError, TEXT_MIME};
 
 #[cfg(test)]

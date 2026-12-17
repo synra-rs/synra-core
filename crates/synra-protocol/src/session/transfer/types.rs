@@ -179,36 +179,51 @@ pub struct TransferRequest {
     pub meta: TransferMeta,
 }
 
-/// One plugin as a peer describes it.
-///
-/// # Why this is not `synra_core::plugin_sync::RemoteState`
-///
-/// Because the wire has to be describable without the kernel: `RemoteState` is the kernel's opinion of a peer's plugin, and a
-/// protocol type that leaned on it would make the protocol depend on the implementation it exists to describe. The mapping is
-/// the kernel's, one field at a time, and it is the only place the two can disagree — which is why it is a mapping rather than
-/// a `From`.
+/// Probe a single package and, optionally, one exact permission it requires.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(rename_all = "camelCase")]
-pub struct PluginSummary {
-    /// Which plugin.
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct PluginQuery {
+    /// Package being configured.
     pub plugin_id: PluginId,
-    /// The version this device has, if any.
-    #[serde(skip_serializing_if = "Option::is_none", default)]
-    pub version: Option<String>,
-    /// The digest of its artifact, if this device has one.
-    ///
-    /// The comparison that matters: two devices may hold the same version string with different bytes, and comparing versions
-    /// alone would call that "already synchronised".
-    #[serde(skip_serializing_if = "Option::is_none", default)]
-    pub digest: Option<String>,
-    /// Whether it is running there.
-    pub active: bool,
+    /// Omitted for a version check during sync.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub capability: Option<String>,
 }
 
-/// What a device answers when another asks what plugins it has.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+/// One device's persisted setup state. This never authorizes a call or a control session.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
-pub struct PluginList {
-    /// Every plugin the answering device knows about, by identifier.
-    pub plugins: Vec<PluginSummary>,
+pub enum PluginSetup {
+    /// The owner still needs to review the package.
+    AwaitingConsent,
+    /// The package was approved but is switched off.
+    Disabled,
+    /// The requested capability has no affirmative decision.
+    PermissionRequired,
+    /// Enabled, with any specifically requested permission granted.
+    Enabled,
+}
+
+/// Only the active installation is relevant to a sync decision.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct PluginInstallation {
+    /// Installed version.
+    pub version: String,
+    /// Equal versions can contain different bytes.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub digest: Option<String>,
+    /// Configuration only, independent of runtime health.
+    pub setup: PluginSetup,
+}
+
+/// A successful reply names the requested package even when absent.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct PluginSummary {
+    /// Must match the question.
+    pub plugin_id: PluginId,
+    /// Null if this device has no active version.
+    #[serde(deserialize_with = "Deserialize::deserialize")]
+    pub installation: Option<PluginInstallation>,
 }

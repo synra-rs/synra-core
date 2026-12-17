@@ -24,6 +24,9 @@ pub struct SyncTarget {
     /// What it already has, if anything.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub version: Option<String>,
+    /// Persisted configuration when an installed version was reported.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub setup: Option<synra_protocol::session::PluginSetup>,
     /// Whether it can be reached now.
     pub online: bool,
 }

@@ -4,23 +4,18 @@ use synra_protocol::ids::{DeviceId, TraceId};
 
 use super::text::MessageError;
 
-/// Asks a peer which plugins it has.
-///
-/// # Why the request carries no payload
-///
-/// Because there is nothing to narrow: the answer is the whole list, and a request that offered filters would be a request the
-/// answering side has to validate — a second grammar for a question with one form.
+/// Ask about a single plugin on a paired device.
 ///
 /// # Errors
-///
-/// [`MessageError::EventName`] if this build's own constant is not one the protocol accepts.
-pub fn plugin_list_request(
+/// Returns the event or envelope construction error.
+pub fn plugin_status_request(
+    query: &synra_protocol::session::PluginQuery,
     from: DeviceId,
     to: DeviceId,
     trace_id: TraceId,
     sent_at_ms: i64,
 ) -> Result<Envelope, MessageError> {
-    let event = EventName::parse(synra_protocol::event::events::PLUGIN_LIST_REQUEST)?;
+    let event = EventName::parse(synra_protocol::event::events::PLUGIN_STATUS_REQUEST)?;
     Ok(Envelope::outbound(
         OutboundSpec {
             event,
@@ -30,30 +25,27 @@ pub fn plugin_list_request(
             sent_at_ms,
             ttl_ms: None,
         },
-        None::<&synra_protocol::session::PluginList>,
+        Some(query),
     )?)
 }
 
-/// Answers which plugins this device has.
+/// Bind a single-plugin result to the request that asked for it.
 ///
 /// # Errors
-///
-/// [`MessageError::EventName`] if this build's own constant is not one the protocol accepts, and
-/// [`MessageError::Envelope`] when the protocol refuses the envelope — a list too large for one frame is the case that
-/// matters, and it is refused here rather than truncated: a truncated list would read as "this device has fewer plugins".
-pub fn plugin_list_response(
+/// Returns the event or envelope construction error.
+pub fn plugin_status_response(
     request: &Envelope,
     from: DeviceId,
-    list: &synra_protocol::session::PluginList,
+    status: &synra_protocol::session::PluginSummary,
     sent_at_ms: i64,
 ) -> Result<Envelope, MessageError> {
-    let event = EventName::parse(synra_protocol::event::events::PLUGIN_LIST_RESPONSE)?;
+    let event = EventName::parse(synra_protocol::event::events::PLUGIN_STATUS_RESPONSE)?;
     Ok(Envelope::reply_to(
         request,
         event,
         from,
         sent_at_ms,
-        Some(list),
+        Some(status),
     )?)
 }
 

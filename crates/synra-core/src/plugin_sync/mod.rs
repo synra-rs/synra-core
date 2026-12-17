@@ -22,7 +22,7 @@ use std::collections::BTreeMap;
 use std::collections::BTreeSet;
 
 use synra_protocol::ids::{DeviceId, PluginId, TraceId, TransferId};
-use synra_protocol::session::{PluginList, PluginSummary};
+use synra_protocol::session::{PluginSetup, PluginSummary};
 
 mod decision;
 mod decision_policy;
@@ -33,6 +33,7 @@ mod receiver_round;
 mod record_models;
 mod record_table;
 mod session;
+mod status;
 
 pub use decision::*;
 pub use decision_policy::*;
@@ -41,6 +42,7 @@ pub use receiver_check::*;
 pub use receiver_inbox::*;
 pub use receiver_round::*;
 pub use record_models::*;
+pub use status::{StatusError, answer_plugin_status, ask_plugin_status, local_status};
 pub use record_table::*;
 pub use session::*;
 

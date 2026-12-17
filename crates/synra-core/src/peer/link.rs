@@ -28,7 +28,11 @@ pub fn dial(
     sequence: u64,
     flags: Flags,
 ) -> Result<(TcpStream, Negotiated), HandshakeError> {
-    let mut stream = TcpStream::connect(address).map_err(|error| transport(&error))?;
+    let mut stream = match flags.timeout {
+        Some(limit) => TcpStream::connect_timeout(&address, limit),
+        None => TcpStream::connect(address),
+    }
+    .map_err(|error| transport(&error))?;
     if let Some(timeout) = flags.timeout {
         stream
             .set_write_timeout(Some(timeout))

@@ -4,7 +4,7 @@ use synra_store::PluginVersionRecord;
 use super::super::*;
 
 #[test]
-fn a_peer_answers_with_its_list_over_a_real_link() {
+fn a_paired_peer_answers_one_query_over_a_real_link() {
     // ★ Both halves, on one connection: the asker builds a request and reads the answer, while the answering side reads
     // the request and replies from its own tables. Each half has its own test; this one is the only thing that says the
     // two ends actually meet on a link — a request one side can build and an answer the other can build is not yet an
@@ -41,32 +41,43 @@ fn a_peer_answers_with_its_list_over_a_real_link() {
     })
     .expect("a version");
 
+    db.pair_device(&synra_store::Paired {
+        device_id: ours.to_string(),
+        display_name: "Phone".to_owned(),
+        platform: "android".to_owned(),
+        features: "[]".to_owned(),
+        paired_at_ms: 100,
+        address: None,
+    })
+    .expect("pair");
     let answerer = std::thread::spawn(move || {
         let request = match answering.receive_inbound().expect("a request") {
             Inbound::Envelope(envelope) => envelope,
             Inbound::Block { .. } => panic!("no blocks travel on this link"),
         };
-        let reply = answer_plugin_list(&db, &request, peer, 1_000).expect("an answer");
+        let reply = answer_plugin_status(&db, &request, peer, 1_000).expect("an answer");
         answering.send(&reply).expect("it sends");
     });
 
-    let list = ask_plugin_list(
+    let query = synra_protocol::session::PluginQuery {
+        plugin_id: PluginId::parse("@acme/chat").expect("id"),
+        capability: None,
+    };
+    let status = ask_plugin_status(
         &mut asking,
-        ours,
-        peer,
-        TraceId::new(),
+        &query,
         1_000,
         Instant::now() + Duration::from_secs(10),
     )
-    .expect("an answer");
-
+    .expect("answer");
     answerer.join().expect("the answering thread");
-    assert_eq!(
-        list.plugins.len(),
-        1,
-        "one plugin travels: {:?}",
-        list.plugins
-    );
-    assert_eq!(list.plugins[0].version.as_deref(), Some("1.2.0"));
-    assert_eq!(list.plugins[0].digest.as_deref(), Some("sha256-abc"));
+    let installed = status.installation.expect("installed");
+    assert_eq!(installed.version, "1.2.0");
+    assert_eq!(installed.digest.as_deref(), Some("sha256-abc"));
+    assert_eq!(installed.setup, PluginSetup::Enabled);
+    assert_eq!(asking.timeout_overrides(), (None, None));
+    assert!(matches!(
+        ask_plugin_status(&mut asking, &query, 1_000, Instant::now()),
+        Err(crate::SessionError::Link(crate::link::LinkError::TimedOut))
+    ));
 }

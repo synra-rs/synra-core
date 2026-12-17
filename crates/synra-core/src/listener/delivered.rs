@@ -44,7 +44,7 @@ pub(super) fn handle(
     }
     // ★ `frames_received_total{event}` is recorded by the link's `receive_inbound`, not here. This branch
     // sees only the frames a listener *delivered*; an answer on a dialled link — a pairing response, a
-    // plugin list — never reaches a listener, and those were invisible. The link is the one place every
+    // plugin status — never reaches a listener, and those were invisible. The link is the one place every
     // received frame passes, so the count lives there and this branch would double it.
     // ★ Recorded as well as reported. A message this kernel received has arrived, and a log that looked
     // the same whether it arrived or was lost in the network would be one a user cannot investigate with.
@@ -103,9 +103,9 @@ pub(super) fn handle(
             // 这条连接之后还要按正常节奏工作，得把超时还回去。
             link.set_read_timeout(Some(timeout));
         }
-        None if event == synra_protocol::event::events::PLUGIN_LIST_REQUEST => {
+        None if event == synra_protocol::event::events::PLUGIN_STATUS_REQUEST => {
             let answer = match (&pairing_db, request) {
-                (Ok(db), Some(request)) => crate::plugin_sync::answer_plugin_list(
+                (Ok(db), Some(request)) => crate::plugin_sync::answer_plugin_status(
                     db,
                     &request,
                     link.local(),
@@ -113,13 +113,13 @@ pub(super) fn handle(
                 ),
                 (Ok(_), None) => {
                     eprintln!(
-                        "synra-daemon: {peer} asked what plugins this device has, without an envelope to answer"
+                        "synra-daemon: {peer} requested plugin status, without an envelope to answer"
                     );
                     return None;
                 }
                 (Err(error), _) => {
                     eprintln!(
-                        "synra-daemon: {peer} asked what plugins this device has, and the database could not be read: {error}"
+                        "synra-daemon: {peer} requested plugin status, and the database could not be read: {error}"
                     );
                     return None;
                 }
@@ -128,7 +128,7 @@ pub(super) fn handle(
                 Ok(reply) => {
                     if let Err(error) = link.send(&reply) {
                         eprintln!(
-                            "synra-daemon: the plugin list could not be sent to {peer}: {error}"
+                            "synra-daemon: plugin status could not be sent to {peer}: {error}"
                         );
                     }
                 }
@@ -136,7 +136,7 @@ pub(super) fn handle(
                 // the dialer's own deadline already covers giving up, and closing the connection would
                 // take a transfer down for a reason the peer cannot see.
                 Err(error) => eprintln!(
-                    "synra-daemon: the plugin list for {peer} could not be built: {error}"
+                    "synra-daemon: plugin status for {peer} could not be built: {error}"
                 ),
             }
         }

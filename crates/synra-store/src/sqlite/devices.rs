@@ -1,10 +1,29 @@
-use rusqlite::params;
+use rusqlite::{OptionalExtension, params};
 
 use crate::records::{DeviceRow, RowError, Seen, SeenDeviceRow};
 
 use super::{DbError, SynraDb};
 
 impl SynraDb {
+    /// Return the last known endpoint only for an approved, unblocked peer.
+    ///
+    /// # Errors
+    /// Returns a statement error when the device table cannot be read.
+    pub fn paired_address(&self, device_id: &str) -> Result<Option<String>, DbError> {
+        let failure = |error: rusqlite::Error| DbError::Statement {
+            why: error.to_string(),
+        };
+        self.connection
+            .prepare_cached(
+                "SELECT last_address FROM paired_devices \
+                 WHERE device_id = ?1 AND blocked = 0 AND last_address IS NOT NULL",
+            )
+            .map_err(failure)?
+            .query_row([device_id], |row| row.get(0))
+            .optional()
+            .map_err(failure)
+    }
+
     /// Records that a device was heard from, or refreshes the record of one that already was.
     ///
     /// # Why this is an upsert keyed on the device rather than on the sighting
