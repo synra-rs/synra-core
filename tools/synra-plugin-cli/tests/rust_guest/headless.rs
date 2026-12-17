@@ -30,6 +30,7 @@ fn a_headless_scaffold_builds_a_component_and_a_failed_rebuild_preserves_it() {
         .args(["verify", "--dir"])
         .arg(dir.path().join("dist")));
     assert!(status.success(), "{log}");
+    check_signed_install(&dir.path().join("dist"));
     assert_eq!(bytes.get(..8), Some(b"\0asm\x0d\0\x01\0".as_slice()));
     let mut plugins = set();
     let spec = spec(bytes.clone(), false);
@@ -79,4 +80,42 @@ fn a_headless_scaffold_builds_a_component_and_a_failed_rebuild_preserves_it() {
         std::fs::read(dir.path().join("dist/plugin.wasm")).unwrap(),
         bytes
     );
+}
+
+// The CLI can agree with its own verifier while producing signatures the host rejects.
+fn check_signed_install(dist: &Path) {
+    let temp = tempfile::tempdir().unwrap();
+    let root = temp.path();
+    let key = root.join("fixture.key");
+    std::fs::write(&key, "07".repeat(32)).unwrap();
+    let (status, log) = run(Command::new(env!("CARGO_BIN_EXE_synra-plugin"))
+        .args(["sign", "--dir"])
+        .arg(dist)
+        .arg("--key")
+        .arg(&key));
+    assert!(status.success(), "{log}");
+    let archive = root.join("guest.synra");
+    synra_core::install::package_directory(dist, &archive).unwrap();
+    let mut db = synra_store::SynraDb::open_in_memory().unwrap();
+    db.migrate().unwrap();
+    let backend = Backend::new(Arc::new(
+        WasmtimeBackend::new(BackendKind::WasmtimeCranelift).unwrap(),
+    ));
+    let scratch = tempfile::tempdir_in(root).unwrap();
+    let reviewed = synra_core::install::review_package(
+        &db,
+        &backend,
+        &archive,
+        scratch.path(),
+        1,
+        synra_plugin_host::verify::HostFacts {
+            wit: synra_plugin_host::host_world(),
+            platform: "desktop".to_owned(),
+            has_network: false,
+            actions: Vec::new(),
+        },
+    )
+    .unwrap();
+    assert!(reviewed.fingerprint().is_some());
+    reviewed.install(&mut db, &root.join("plugins"), 2).unwrap();
 }

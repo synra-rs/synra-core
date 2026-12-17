@@ -1,6 +1,6 @@
-use synra_plugin_api::publisher::{self, PublisherTrustStore};
 use super::super::{SignError, SignedContent, verify};
 use super::{Package, key};
+use synra_plugin_api::publisher::{self, PublisherTrustStore};
 
 #[test]
 fn a_signed_package_verifies_against_its_own_bytes() {
@@ -12,7 +12,19 @@ fn a_signed_package_verifies_against_its_own_bytes() {
     assert_eq!(content.publisher_id, "acme");
     assert_eq!(content.subject.artifacts.len(), 1);
     assert!(content.subject.artifacts.contains("plugin.wasm"));
-    assert!(content.subject.manifest.starts_with("sha256-"), "an SRI digest");
+    let manifest = std::fs::read_to_string(package.path.join("manifest.json")).unwrap();
+    let wasm = std::fs::read(package.path.join("plugin.wasm")).unwrap();
+    assert_eq!(
+        content.subject.manifest,
+        synra_plugin_api::manifest_digest(&manifest)
+    );
+    let artifact = synra_core::transfer::ObjectDigest::of(&wasm)
+        .as_sri()
+        .to_string();
+    assert_eq!(
+        content.subject.artifacts.get("plugin.wasm"),
+        Some(artifact.as_str())
+    );
 
     let signing = key(7);
     let document = signing.sign(&content, "unix-ms:1");
@@ -45,7 +57,9 @@ fn a_manifest_changed_after_signing_does_not_verify() {
     let content = SignedContent::read(&package.path).expect("content");
     let document = key(7).sign(&content, "unix-ms:1");
 
-    let text = package.read("manifest.json").replace("Hello", "Something else");
+    let text = package
+        .read("manifest.json")
+        .replace("Hello", "Something else");
     package.write("manifest.json", text.as_bytes());
     assert_eq!(
         verify(&document, &package.path, &PublisherTrustStore::new()),

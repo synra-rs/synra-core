@@ -26,7 +26,7 @@
 
 use std::path::{Path, PathBuf};
 
-use sha2::{Digest, Sha256};
+use synra_core::transfer::ObjectDigest;
 use synra_plugin_api::manifest::Manifest;
 use synra_plugin_api::publisher::{self, SigningSubject, Untrusted};
 
@@ -142,7 +142,10 @@ impl SignedContent {
             plugin_id: manifest.id.to_string(),
             version: manifest.version,
             publisher_id: manifest.publisher.id,
-            subject: SigningSubject { manifest: manifest_digest, artifacts },
+            subject: SigningSubject {
+                manifest: manifest_digest,
+                artifacts,
+            },
         })
     }
 }
@@ -161,32 +164,27 @@ pub(super) fn read_manifest(root: &Path) -> Result<(Manifest, String), SignError
         path: path.display().to_string(),
         reason: error.to_string(),
     })?;
-    Ok((manifest, sri_digest(text.as_bytes())))
+    // Admission and consent both bind the exact manifest bytes to their hex digest.
+    Ok((manifest, synra_plugin_api::manifest_digest(&text)))
 }
 
 /// Every artifact the manifest names, by file name, with its digest.
-pub(super) fn collect_artifacts(root: &Path, manifest: &Manifest) -> Result<publisher::Digests, SignError> {
+pub(super) fn collect_artifacts(
+    root: &Path,
+    manifest: &Manifest,
+) -> Result<publisher::Digests, SignError> {
     let mut artifacts = publisher::Digests::new();
     for name in artifact_names(manifest) {
         let path = root.join(&name);
         if !path.exists() {
-            return Err(SignError::NoArtifact { path: path.display().to_string() });
+            return Err(SignError::NoArtifact {
+                path: path.display().to_string(),
+            });
         }
         let bytes = read_artifact(&path)?;
-        artifacts.insert(name, sri_digest(&bytes));
+        artifacts.insert(name, ObjectDigest::of(&bytes).as_sri().to_string());
     }
     Ok(artifacts)
-}
-
-/// A digest in the form the manifest's own field uses.
-///
-/// `sha256-<base64>`, which is what an SRI string is. Written here rather than borrowed from the protocol crate's
-/// `SriDigest` because the two disagree about padding: SRI drops it, and a signature computed over a padded form would
-/// not match the one a registry publishes.
-fn sri_digest(bytes: &[u8]) -> String {
-    use base64::Engine as _;
-    let digest = Sha256::digest(bytes);
-    format!("sha256-{}", base64::engine::general_purpose::STANDARD_NO_PAD.encode(digest))
 }
 
 /// Reads an artifact, which may be a file or a directory.
@@ -205,10 +203,11 @@ fn read_artifact(path: &Path) -> Result<Vec<u8>, SignError> {
 
         let mut out = Vec::new();
         for (relative, absolute) in entries {
-            let bytes = std::fs::read(&absolute).map_err(|error| SignError::ArtifactUnreadable {
-                path: absolute.display().to_string(),
-                reason: error.to_string(),
-            })?;
+            let bytes =
+                std::fs::read(&absolute).map_err(|error| SignError::ArtifactUnreadable {
+                    path: absolute.display().to_string(),
+                    reason: error.to_string(),
+                })?;
             // The *path* is covered as well as the contents: a bundle with the same files under different names is a
             // different plugin, and a digest over contents alone would let them be rearranged.
             let name = relative.as_bytes();
@@ -222,9 +221,10 @@ fn read_artifact(path: &Path) -> Result<Vec<u8>, SignError> {
 
     std::fs::read(path).map_err(|error| {
         if error.kind() == std::io::ErrorKind::NotFound {
-            SignError::NoArtifact { path: path.display().to_string() }
-        }
-        else {
+            SignError::NoArtifact {
+                path: path.display().to_string(),
+            }
+        } else {
             SignError::ArtifactUnreadable {
                 path: path.display().to_string(),
                 reason: error.to_string(),
@@ -234,7 +234,11 @@ fn read_artifact(path: &Path) -> Result<Vec<u8>, SignError> {
 }
 
 /// Collects a directory's files, as `(relative, absolute)` pairs.
-fn collect_files(root: &Path, directory: &Path, out: &mut Vec<(String, PathBuf)>) -> Result<(), String> {
+fn collect_files(
+    root: &Path,
+    directory: &Path,
+    out: &mut Vec<(String, PathBuf)>,
+) -> Result<(), String> {
     let entries = std::fs::read_dir(directory).map_err(|error| error.to_string())?;
     for entry in entries {
         let entry = entry.map_err(|error| error.to_string())?;
@@ -263,4 +267,3 @@ pub use verify::{Verified, expected_fingerprint, verify};
 
 #[cfg(test)]
 mod tests;
-
