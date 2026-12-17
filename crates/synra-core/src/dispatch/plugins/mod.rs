@@ -41,6 +41,7 @@ use synra_protocol::ids::PluginId;
 
 /// Guest execution and outcome handling.
 mod execute;
+mod recycling;
 /// Load, lifecycle and fault transitions.
 mod lifecycle;
 /// Plugin registry, metrics and audit storage.
@@ -52,5 +53,7 @@ pub use state::*;
 use types::{Authority, Loaded};
 pub use types::{PluginSetError, PluginSpec};
 
+#[cfg(test)]
+mod recycling_tests;
 #[cfg(test)]
 mod tests;

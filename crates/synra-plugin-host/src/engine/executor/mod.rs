@@ -29,6 +29,7 @@ mod epoch;
 mod pool;
 
 pub use epoch::{EPOCH_PERIOD, Epoch, EpochTicker};
+#[cfg(feature = "wasm-runtime")]
 pub(super) use epoch::ticks_for;
 #[cfg(test)]
 pub(super) use epoch::next_tick;

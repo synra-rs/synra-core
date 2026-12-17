@@ -217,12 +217,12 @@ impl InstancePool {
             last_used_ms: now_ms,
         });
     }
-    /// Returns an instance after a call, counting the call.
+    /// Counts a completed call. Returns true when the caller must drop the retired guest.
     ///
     /// # Errors
     ///
     /// [`PoolRefusal::UnknownInstance`] if the handle is not one this pool issued.
-    pub fn release(&self, handle: u64, now_ms: u64) -> Result<(), PoolRefusal> {
+    pub fn release(&self, handle: u64, now_ms: u64) -> Result<bool, PoolRefusal> {
         // The guard is held for the whole body and the function has one exit per outcome, with no early return that
         // would drop it on one path only — see `try_reuse` for the reasoning.
         let mut instances = self.instances.lock();
@@ -244,10 +244,10 @@ impl InstancePool {
         };
 
         if recycle {
-            instances.retain(|record| record.handle != handle);
+            instances.remove(index);
         }
         drop(instances);
-        Ok(())
+        Ok(recycle)
     }
 
     /// Ends a conversation, freeing its instance.

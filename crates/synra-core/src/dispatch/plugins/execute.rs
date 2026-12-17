@@ -168,7 +168,13 @@ impl PluginSet {
             };
             metrics.counter_inc(&synra_observe::metrics::SeriesKey::new(counter, []));
         }
-        let _ = loaded.pool.release(handle, now_ms);
+        // A retired or unknown handle can never be reused. Its store must go with it.
+        if !matches!(loaded.pool.release(handle, now_ms), Ok(false)) {
+            loaded.live.remove(&handle);
+        }
+        if loaded.live.is_empty() {
+            Self::clear_memory_gauge(self.metrics.as_deref(), id);
+        }
         // ★ Drained **after** the call, not inside it: the entries are produced while the guest runs, and the ring lives
         // behind the set that the caller is borrowing. Collecting here is also what keeps the buffer one call deep.
         Self::drain_audit(loaded, &mut self.audit, self.audit_sink.as_ref(), trace);
