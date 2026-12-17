@@ -156,7 +156,7 @@ crate-type = ["cdylib"]
 
 [dependencies]
 # The SDK supplies the component ABI; all effects go through its capability-gated host imports.
-synra-plugin-sdk = {{ git = "https://github.com/synra-rs/synra-core.git", rev = "e59858961d221b0bb60b8217f1abdf8bc4d5b48a" }}
+synra-plugin-sdk = {{ git = "https://github.com/synra-rs/synra-core.git", rev = "8ddd489fae07f26e04220c748295f6011df08f9c" }}
 
 # Release builds are what get published, and a plugin is loaded once and called many times.
 [profile.release]
