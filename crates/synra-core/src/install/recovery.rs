@@ -8,6 +8,8 @@ use synra_plugin_api::Manifest;
 use synra_protocol::PluginId;
 use synra_store::SynraDb;
 
+pub(super) mod initial;
+
 pub(super) fn staging_root(plugins: &Path) -> PathBuf {
     plugins.parent().unwrap_or(plugins).join(".install-staging")
 }
@@ -35,39 +37,48 @@ fn directory(path: &Path) -> io::Result<bool> {
     Ok(true)
 }
 
-/// Restore only installations still owned by the database. Errors for individual
+/// Reconcile initial installs and upgrades against the database. Errors for individual
 /// packages are returned separately so unaffected plugins may start normally.
 /// The caller must hold exclusive access to the profile during this pass.
 ///
 /// # Errors
-/// Returns an I/O error if the staging area or installed list cannot be examined.
-pub fn recover_replacements(db: &SynraDb, plugins: &Path) -> io::Result<Vec<(PluginId, String)>> {
+/// Returns an I/O error if the staging area, first-install markers or installed
+/// list cannot be reconciled. In that case orphan cleanup must be skipped.
+pub fn recover_installations(db: &SynraDb, plugins: &Path) -> io::Result<Vec<(PluginId, String)>> {
     let mut issues = Vec::new();
     let staging = staging_root(plugins);
     if !directory(&staging)? || !directory(plugins)? {
         return Ok(issues);
     }
     let mut pending = false;
+    let mut markers = Vec::new();
     for entry in fs::read_dir(&staging)? {
-        if entry?
-            .file_name()
-            .to_string_lossy()
-            .starts_with("previous-")
-        {
+        let entry = entry?;
+        let name = entry.file_name();
+        let name = name.to_string_lossy();
+        if name.starts_with("previous-") {
             pending = true;
-            break;
+        } else if name.starts_with(initial::PREFIX) && name.ends_with(".json") {
+            markers.push(entry.path());
         }
     }
-    if !pending {
-        return Ok(issues);
-    }
-    for row in db.plugins().map_err(io::Error::other)? {
-        let id = PluginId::try_from(row.plugin_id).map_err(io::Error::other)?;
-        if let Err(error) = recover_one(db, plugins, &staging, &id) {
-            issues.push((id, error.to_string()));
+    // Finish enumerating before renaming or removing anything in this directory.
+    // One unreadable marker must not strand other committed copies.
+    let mut marker_error = None;
+    for path in markers {
+        if let Err(error) = initial::reconcile(db, plugins, &staging, &path) {
+            marker_error.get_or_insert(error);
         }
     }
-    Ok(issues)
+    if pending {
+        for row in db.plugins().map_err(io::Error::other)? {
+            let id = PluginId::try_from(row.plugin_id).map_err(io::Error::other)?;
+            if let Err(error) = recover_one(db, plugins, &staging, &id) {
+                issues.push((id, error.to_string()));
+            }
+        }
+    }
+    marker_error.map_or(Ok(issues), Err)
 }
 
 fn check_owner(directory: &Path, id: &PluginId) -> io::Result<()> {
@@ -109,11 +120,16 @@ fn recover_one(db: &SynraDb, plugins: &Path, staging: &Path, id: &PluginId) -> i
     if present {
         // Preserve unexpected bytes outside discovery. If restoring fails or is
         // interrupted, the untouched backup is still available for another pass.
-        let quarantine = tempfile::Builder::new()
-            .prefix("uncommitted-")
-            .tempdir_in(staging)?
-            .keep();
-        fs::rename(&target, quarantine.join("package"))?;
+        quarantine(staging, &target)?;
     }
     fs::rename(backup, target)
+}
+
+fn quarantine(staging: &Path, target: &Path) -> io::Result<()> {
+    let area = tempfile::Builder::new()
+        .prefix("uncommitted-")
+        .tempdir_in(staging)?;
+    fs::rename(target, area.path().join("package"))?;
+    let _ = area.keep();
+    Ok(())
 }

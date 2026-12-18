@@ -18,6 +18,18 @@ use crate::runtime::{LoadedSummary, now_ms};
 /// Because it is three error branches and a report, and `serve` has a complexity budget that a reader benefits from: the
 /// start-up reads as "open, restore, sweep, load, serve" when each step is named.
 pub(super) fn sweep_leftovers(db: &SynraDb, paths: &Paths) {
+    // Quarantine interrupted first installs before the orphan sweep can delete them.
+    match synra_core::install::recover_installations(db, &paths.plugins_dir()) {
+        Ok(issues) => {
+            for (id, problem) in issues {
+                eprintln!("synra-daemon: could not recover {id}: {problem}");
+            }
+        }
+        Err(error) => {
+            eprintln!("synra-daemon: could not inspect interrupted installations: {error}");
+            return;
+        }
+    }
     let Ok(rows) = db.plugins() else {
         // A database that cannot list its plugins is a fault the next read will report; the sweep is not where a start-up
         // should fail.
@@ -81,17 +93,6 @@ pub(super) fn load_plugins(
     crashes: &CrashStore,
     revocations: &RevocationList,
 ) -> Arc<Mutex<LoadedSummary>> {
-    // Reconcile interrupted replacements before discovery sees any uncommitted version.
-    let root = std::path::Path::new(&plan.plugins_dir);
-    match synra_core::install::recover_replacements(&shared_db.lock(), root) {
-        Ok(issues) => {
-            for (id, problem) in issues {
-                eprintln!("synra-daemon: could not recover {id}: {problem}");
-            }
-        }
-        Err(error) => eprintln!("synra-daemon: could not inspect interrupted updates: {error}"),
-    }
-
     // ★ Before loading anything: record the plugin directories the database does not know about.
     //
     // This is the step that was missing entirely. `insert_plugin` had no production caller, so `db.plugins()` was

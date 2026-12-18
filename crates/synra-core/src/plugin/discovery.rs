@@ -130,6 +130,9 @@ pub fn record_discovered_plugins(
         // thing that decides what a plugin declares rather than what the user approved.
         let result = match db.plugin_is_installed(&plugin_id) {
             Ok(true) => continue,
+            Ok(false) if crate::install::install_pending(plugins_dir, &plugin_id) => {
+                Err("incomplete plugin installation".to_owned())
+            }
             Ok(false) => register(db, &path, &manifest, &text, now_ms),
             Err(error) => Err(error.to_string()),
         };

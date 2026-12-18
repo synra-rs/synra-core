@@ -121,7 +121,17 @@ pub(super) fn write(
         None
     };
 
+    let marker = (!replace)
+        .then(|| super::recovery::initial::begin(&staging_root, &plugin_id, &manifest_json))
+        .transpose()
+        .map_err(|error| {
+            discard(&staging, &files);
+            InstallRefusal::new("write", format!("cannot journal installation: {error}"))
+        })?;
     if let Err(error) = std::fs::rename(&staging, &destination) {
+        if let Some(marker) = marker {
+            let _ = std::fs::remove_file(marker);
+        }
         discard(&staging, &files);
         if let Some(backup) = &backup {
             // An unexpected destination was never ours to delete.
@@ -206,8 +216,15 @@ pub(super) fn write(
         } else {
             // The failed transaction already rolled back. A concurrent install may own this ID.
             discard(&destination, &files);
+            if let Some(marker) = marker && matches!(destination.try_exists(), Ok(false)) {
+                let _ = std::fs::remove_file(marker);
+            }
         }
         return Err(InstallRefusal::new("record", error.to_string()));
+    }
+
+    if let Some(marker) = marker {
+        let _ = std::fs::remove_file(marker);
     }
 
     // ★ Recorded after the install succeeded, not before: a package that failed a check did not make its publisher a
