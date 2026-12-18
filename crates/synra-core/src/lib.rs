@@ -51,6 +51,7 @@
 )]
 
 pub mod admission;
+mod bounded_file;
 pub mod bus;
 pub mod build_info;
 pub mod config;

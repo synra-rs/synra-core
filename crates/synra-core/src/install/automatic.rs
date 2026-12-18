@@ -123,13 +123,13 @@ fn admit(
         return Err(refused("prerelease versions require a manual update"));
     }
     let directory = plugins_dir.join(synra_store::sanitise_component(candidate.id.as_str()));
-    let text = std::fs::read_to_string(directory.join("manifest.json"))
+    let text = crate::install::read_document(directory.join("manifest.json"))
         .map_err(|error| refused(format!("installed manifest: {error}")))?;
     let previous = Manifest::from_json(&text).map_err(|error| refused(error.to_string()))?;
     if previous.id != candidate.id || previous.version != current.version {
         return Err(refused("the installed manifest and version row disagree"));
     }
-    let previous_signature = std::fs::read_to_string(directory.join("signature.json"))
+    let previous_signature = crate::install::read_document(directory.join("signature.json"))
         .map_err(|error| refused(format!("installed signature: {error}")))?;
     let old = signed_publisher(&previous_signature)
         .ok_or_else(|| refused("the installed version has no valid signer"))?;

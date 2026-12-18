@@ -34,7 +34,7 @@ pub(crate) fn prepare(
     //
     // Bytes rather than a parsed value, because the digest of the manifest is what the signature covers: parsing and
     // then re-serialising would hash a different document, and the two would disagree for reasons nobody could see.
-    let manifest_json = std::fs::read_to_string(source.join("manifest.json"))
+    let manifest_json = crate::install::read_document(source.join("manifest.json"))
         .map_err(|error| InstallRefusal::new("read", format!("manifest.json: {error}")))?;
     let manifest = Manifest::from_json(&manifest_json)
         .map_err(|error| InstallRefusal::new("manifest", error.to_string()))?;
@@ -73,38 +73,30 @@ pub(crate) fn prepare(
             ));
         }
         let path = source.join(&name);
-        let declared_size = std::fs::metadata(&path)
-            .map_err(|error| InstallRefusal::new("read", format!("{name}: {error}")))?
-            .len();
-        if declared_size > MAX_ARTIFACT_BYTES {
-            return Err(InstallRefusal::new(
-                "archive-limits",
-                format!(
-                    "{name} is {declared_size} bytes, over the {MAX_ARTIFACT_BYTES} an artifact may be"
-                ),
-            ));
-        }
-        let bytes = std::fs::read(&path)
-            .map_err(|error| InstallRefusal::new("read", format!("{name}: {error}")))?;
-        total = total.saturating_add(bytes.len() as u64);
-        if bytes.len() as u64 > MAX_ARTIFACT_BYTES {
-            return Err(InstallRefusal::new(
-                "archive-limits",
-                format!("{name} grew to {} bytes while it was read", bytes.len()),
-            ));
-        }
-        if total > MAX_PACKAGE_BYTES {
-            return Err(InstallRefusal::new(
-                "archive-limits",
-                format!("the package is over the {MAX_PACKAGE_BYTES} bytes a package may be"),
-            ));
-        }
+        let remaining = MAX_PACKAGE_BYTES.saturating_sub(total);
+        let bytes = crate::bounded_file::read(&path, MAX_ARTIFACT_BYTES.min(remaining)).map_err(
+            |error| {
+                let stage = if error.kind() == std::io::ErrorKind::FileTooLarge {
+                    "archive-limits"
+                } else {
+                    "read"
+                };
+                InstallRefusal::new(stage, format!("{name}: {error}"))
+            },
+        )?;
+        total += bytes.len() as u64;
         digests.insert(name.clone(), ObjectDigest::of(&bytes).as_sri().to_string());
         files.push((name, bytes));
     }
 
-    let signature = match std::fs::read_to_string(source.join("signature.json")) {
+    let signature = match crate::install::read_document(source.join("signature.json")) {
         Ok(text) => {
+            if text.len() as u64 > MAX_PACKAGE_BYTES.saturating_sub(total) {
+                return Err(InstallRefusal::new(
+                    "archive-limits",
+                    "signature exceeds package budget",
+                ));
+            }
             files.push(("signature.json".to_owned(), text.clone().into_bytes()));
             Some(text)
         }

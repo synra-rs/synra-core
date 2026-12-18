@@ -99,7 +99,7 @@ pub fn record_discovered_plugins(
         // The installer names the directory after the sanitised id. A directory copied in by hand under another name
         // would be recorded under an id whose loader looks somewhere else — a row that can never load. Checking the two
         // against each other catches the mistake here, with a sentence that says what to rename it to.
-        let Ok(text) = std::fs::read_to_string(path.join("manifest.json")) else {
+        let Ok(text) = crate::install::read_document(path.join("manifest.json")) else {
             found.push(Discovered {
                 plugin_id: directory_name.to_owned(),
                 problem: Some("no manifest.json".to_owned()),
@@ -172,7 +172,7 @@ fn signature_problem(
     manifest: &synra_plugin_api::Manifest,
     manifest_json: &str,
 ) -> Option<String> {
-    let text = match std::fs::read_to_string(directory.join("signature.json")) {
+    let text = match crate::install::read_document(directory.join("signature.json")) {
         Ok(text) => text,
         Err(error) if error.kind() == std::io::ErrorKind::NotFound => return None,
         Err(error) => return Some(format!("signature.json could not be read: {error}")),
@@ -191,7 +191,10 @@ fn signature_problem(
 
     let mut digests = synra_plugin_api::publisher::Digests::new();
     for name in crate::install::artifact_names(manifest) {
-        let bytes = match std::fs::read(directory.join(&name)) {
+        let bytes = match crate::bounded_file::read(
+            &directory.join(&name),
+            crate::install::MAX_ARTIFACT_BYTES,
+        ) {
             Ok(bytes) => bytes,
             Err(error) => return Some(format!("{name}, which the manifest names, could not be read: {error}")),
         };

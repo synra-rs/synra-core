@@ -92,11 +92,8 @@ fn review_directory(
     facts: HostFacts,
 ) -> Result<ReviewedPackage, InstallRefusal> {
     let path = scratch.join("manifest.json");
-    if path.metadata().map_err(|e| error(e.to_string()))?.len() > 256 * 1024 {
-        return Err(error("manifest exceeds 256 KiB"));
-    }
     let manifest =
-        Manifest::from_json(&std::fs::read_to_string(path).map_err(|e| error(e.to_string()))?)
+        Manifest::from_json(&crate::install::read_document(path).map_err(|e| error(e.to_string()))?)
             .map_err(|e| error(e.to_string()))?;
     if manifest.runtime.ui.is_some() || manifest.runtime.headless.is_none() {
         return Err(InstallRefusal::new(

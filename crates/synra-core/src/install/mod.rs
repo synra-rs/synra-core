@@ -40,7 +40,17 @@ pub(crate) use archive::{discard, discard_unpacked, is_artifact_path};
 pub(crate) use directory::{Prepared, prepare};
 pub(crate) use security::{signed_publisher, trust_store};
 
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
+
+/// Manifest and signature documents share a single byte limit.
+pub(crate) const MAX_DOCUMENT_BYTES: u64 = 256 * 1024;
+
+pub(crate) fn read_document(path: impl AsRef<Path>) -> std::io::Result<String> {
+    let bytes = crate::bounded_file::read(path.as_ref(), MAX_DOCUMENT_BYTES)?;
+    String::from_utf8(bytes)
+        .map_err(|error| std::io::Error::new(std::io::ErrorKind::InvalidData, error))
+}
+
 /// The largest single artifact a directory install will read.
 ///
 /// The design document's ceiling for a Wasm artifact. It is checked on the file's metadata **and** on the bytes that
@@ -128,8 +138,6 @@ impl InstallRefusal {
     }
 }
 
-#[cfg(test)]
-use std::path::Path;
 #[cfg(test)]
 use synra_plugin_host::{Backend, verify::HostFacts};
 #[cfg(test)]

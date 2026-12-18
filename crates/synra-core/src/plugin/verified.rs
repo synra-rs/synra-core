@@ -1,5 +1,4 @@
 //! Activate a reviewed native component using its installation record as the authority.
-use std::io::Read as _;
 use std::path::Path;
 
 use synra_plugin_api::{Manifest, publisher::Fingerprint, revocation::RevocationList};
@@ -136,23 +135,5 @@ pub(super) fn authorized(
 }
 
 pub(super) fn read(path: &Path, limit: u64) -> Result<Vec<u8>, String> {
-    if !path
-        .symlink_metadata()
-        .map_err(|e| e.to_string())?
-        .is_file()
-    {
-        return Err("expected a regular plugin file".into());
-    }
-    let file = std::fs::File::open(path).map_err(|e| e.to_string())?;
-    if !file.metadata().map_err(|e| e.to_string())?.is_file() {
-        return Err("expected a regular plugin file".into());
-    }
-    let mut bytes = Vec::new();
-    file.take(limit.saturating_add(1))
-        .read_to_end(&mut bytes)
-        .map_err(|e| e.to_string())?;
-    if bytes.len() as u64 > limit {
-        return Err("the installed file exceeds its size limit".into());
-    }
-    Ok(bytes)
+    crate::bounded_file::read(path, limit).map_err(|error| error.to_string())
 }

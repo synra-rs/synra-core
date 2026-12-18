@@ -90,7 +90,7 @@ pub fn load_plugin_with_config(
     let id = PluginId::try_from(plugin_id.to_owned())
         .map_err(|error| format!("the id is not usable: {error}"))?;
     let directory = plugins_dir.join(synra_store::sanitise_component(plugin_id));
-    let manifest_text = std::fs::read_to_string(directory.join("manifest.json"))
+    let manifest_text = crate::install::read_document(directory.join("manifest.json"))
         .map_err(|error| format!("the manifest could not be read: {error}"))?;
     let manifest: synra_plugin_api::Manifest = serde_json::from_str(&manifest_text)
         .map_err(|error| format!("the manifest is not readable: {error}"))?;
@@ -111,8 +111,11 @@ pub fn load_plugin_with_config(
     let Some(headless) = manifest.runtime.headless.as_ref() else {
         return Err("the manifest declares no headless half".to_owned());
     };
-    let wasm = std::fs::read(directory.join(&headless.artifact))
-        .map_err(|error| format!("the artifact could not be read: {error}"))?;
+    let wasm = crate::bounded_file::read(
+        &directory.join(&headless.artifact),
+        crate::install::MAX_ARTIFACT_BYTES,
+    )
+    .map_err(|error| format!("the artifact could not be read: {error}"))?;
     let digest = synra_plugin_api::manifest_digest(&manifest_text);
     let decisions = db
         .lock()

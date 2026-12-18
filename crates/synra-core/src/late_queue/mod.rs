@@ -19,6 +19,8 @@
 //! last step of work that really happened, which is why retrying it is right whereas retrying an unstarted action would
 //! not be.
 
+mod files;
+
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicU64, Ordering};
 
@@ -86,7 +88,9 @@ impl LateQueue {
     /// The queue belonging to a data directory.
     #[must_use]
     pub fn in_data_dir(data_dir: &Path) -> Self {
-        Self { directory: data_dir.join(DIRECTORY) }
+        Self {
+            directory: data_dir.join(DIRECTORY),
+        }
     }
 
     /// The directory the entries live in.
@@ -102,25 +106,20 @@ impl LateQueue {
     /// The filesystem's refusal. The caller reports it and continues: the connection has already been answered, and a
     /// queue that cannot be written is a warning rather than a reason to fail the work that produced the answer.
     pub fn push(&self, envelope: &Envelope, now_ms: i64) -> Result<(), String> {
-        std::fs::create_dir_all(&self.directory).map_err(|error| error.to_string())?;
-        self.prune_for_one_more();
         let sequence = SEQUENCE.fetch_add(1, Ordering::Relaxed);
         let name = format!("late-{now_ms}-{}-{sequence}.json", std::process::id());
-        let entry = Entry { envelope: envelope.clone(), attempts: 0, queued_ms: now_ms };
-        let bytes = serde_json::to_vec(&entry).map_err(|error| error.to_string())?;
-        std::fs::write(self.directory.join(name), bytes).map_err(|error| error.to_string())
+        let entry = Entry {
+            envelope: envelope.clone(),
+            attempts: 0,
+            queued_ms: now_ms,
+        };
+        files::insert(&self.directory, &name, &entry).map_err(|error| error.to_string())
     }
 
     /// How many answers are waiting.
     #[must_use]
     pub fn len(&self) -> usize {
-        let Ok(entries) = std::fs::read_dir(&self.directory) else {
-            return 0;
-        };
-        entries
-            .flatten()
-            .filter(|entry| entry.path().extension().is_some_and(|extension| extension == "json"))
-            .count()
+        files::paths(&self.directory).count()
     }
 
     /// Whether nothing is waiting.
@@ -129,50 +128,27 @@ impl LateQueue {
         self.len() == 0
     }
 
-    /// Removes the oldest entries until one more fits under [`MAX_ENTRIES`].
-    ///
-    /// The name starts with the queue time, so sorting the file names is sorting by age — and a file whose name is not one
-    /// of this queue's is left alone. A failure to remove is not worth failing the push: the bound is a cleanup, and the
-    /// answer being written is the one that matters.
-    fn prune_for_one_more(&self) {
-        while self.len() >= MAX_ENTRIES {
-            let Ok(entries) = std::fs::read_dir(&self.directory) else {
-                return;
-            };
-            let mut names: Vec<PathBuf> = entries
-                .flatten()
-                .map(|entry| entry.path())
-                .filter(|path| path.extension().is_some_and(|extension| extension == "json"))
-                .collect();
-            names.sort();
-            let Some(oldest) = names.first() else {
-                return;
-            };
-            if std::fs::remove_file(oldest).is_err() {
-                return;
-            }
-        }
-    }
-
     /// Reads the entries that may still be tried, dropping the ones that are too old.
     ///
     /// A file that cannot be parsed is removed rather than retried for ever: it is not going to become an envelope.
     #[must_use]
     pub fn due(&self, now_ms: i64) -> Vec<Pending> {
-        let Ok(entries) = std::fs::read_dir(&self.directory) else {
-            return Vec::new();
-        };
         let mut due = Vec::new();
-        for file in entries.flatten() {
-            let path = file.path();
-            let Ok(bytes) = std::fs::read(&path) else {
-                continue;
+        for path in files::paths(&self.directory) {
+            let bytes = match crate::bounded_file::read(&path, files::LIMIT) {
+                Ok(bytes) => bytes,
+                Err(error) if error.kind() == std::io::ErrorKind::FileTooLarge => {
+                    let _ = std::fs::remove_file(&path);
+                    continue;
+                }
+                Err(_) => continue,
             };
             let Ok(entry) = serde_json::from_slice::<Entry>(&bytes) else {
                 let _ = std::fs::remove_file(&path);
                 continue;
             };
-            if entry.attempts >= MAX_ATTEMPTS || now_ms.saturating_sub(entry.queued_ms) > MAX_AGE_MS {
+            if entry.attempts >= MAX_ATTEMPTS || now_ms.saturating_sub(entry.queued_ms) > MAX_AGE_MS
+            {
                 let _ = std::fs::remove_file(&path);
                 continue;
             }
@@ -182,6 +158,9 @@ impl LateQueue {
                 attempts: entry.attempts,
                 queued_ms: entry.queued_ms,
             });
+            if due.len() == MAX_ENTRIES {
+                break;
+            }
         }
         due
     }
@@ -193,7 +172,7 @@ impl LateQueue {
 
     /// Records one failed delivery; returns whether the entry is still queued.
     ///
-    /// `false` means it was removed because the attempt bound was reached — the caller counts that as dropped.
+    /// Returns false at the attempt limit or if another writer already evicted the entry.
     #[must_use]
     pub fn record_failure(&self, pending: &Pending) -> bool {
         let attempts = pending.attempts.saturating_add(1);
@@ -206,10 +185,12 @@ impl LateQueue {
             attempts,
             queued_ms: pending.queued_ms,
         };
-        let Ok(bytes) = serde_json::to_vec(&entry) else {
-            return true;
-        };
-        std::fs::write(&pending.path, bytes).is_ok()
+        // An I/O failure leaves the previous record intact. If a concurrent
+        // push evicted the record, do not recreate it from the stale handle.
+        match files::replace(&pending.path, &entry) {
+            Ok(()) => true,
+            Err(error) => error.kind() != std::io::ErrorKind::NotFound,
+        }
     }
 
     /// Tries every due entry once, and reports what happened.

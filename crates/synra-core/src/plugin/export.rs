@@ -48,7 +48,10 @@ pub fn package_native(
     artifact: &str,
     signed: bool,
 ) -> Result<(), String> {
-    let text = read(&directory.join("manifest.json"), 256 * 1024)?;
+    let text = read(
+        &directory.join("manifest.json"),
+        crate::install::MAX_DOCUMENT_BYTES,
+    )?;
     let manifest = synra_plugin_api::Manifest::from_json(
         std::str::from_utf8(&text).map_err(|e| e.to_string())?,
     )
@@ -73,7 +76,9 @@ pub fn package_native(
     if signature.try_exists().map_err(|e| e.to_string())? != signed {
         return Err("signature presence changed after verification".into());
     }
-    let signature = signed.then(|| read(&signature, 256 * 1024)).transpose()?;
+    let signature = signed
+        .then(|| read(&signature, crate::install::MAX_DOCUMENT_BYTES))
+        .transpose()?;
     write_bundle(
         file,
         &text,
@@ -114,7 +119,10 @@ fn checked_signature(package: &Verified) -> Result<Option<Vec<u8>>, String> {
     let Some(expected) = &package.version.fingerprint else {
         return Ok(None);
     };
-    let bytes = read(&package.dir.join("signature.json"), 256 * 1024)?;
+    let bytes = read(
+        &package.dir.join("signature.json"),
+        crate::install::MAX_DOCUMENT_BYTES,
+    )?;
     let text = std::str::from_utf8(&bytes).map_err(|e| e.to_string())?;
     let document = SignatureFile::parse(text).map_err(|e| e.to_string())?;
     let mut digests = Digests::new();

@@ -182,7 +182,7 @@ pub fn package_manifest(archive: &Path) -> Result<Manifest, InstallRefusal> {
             synra_plugin_ui::artifact::ArchiveLimits::package(),
         )
         .map_err(|error| InstallRefusal::new("archive", error.to_string()))?;
-        let text = std::fs::read_to_string(unpacked.join("manifest.json")).map_err(|error| {
+        let text = crate::install::read_document(unpacked.join("manifest.json")).map_err(|error| {
             InstallRefusal::new(
                 "archive",
                 format!("the manifest could not be read: {error}"),
