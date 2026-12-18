@@ -36,6 +36,26 @@ fn installer_child() {
             _ => return,
         });
         fixture.install();
+    } else if mode.starts_with("remove-") {
+        fixture.install();
+        let record = fixture.db.plugin_activation(ID).unwrap().unwrap();
+        let digest = synra_plugin_api::manifest_digest(&record.manifest);
+        assert!(
+            fixture
+                .db
+                .record_plugin_consent(ID, &[("log:*".into(), true)], true, 3, &digest)
+                .unwrap()
+        );
+        fixture.db.storage_set(ID, "note", "before", 4).unwrap();
+        faults::stop_at(match mode.as_str() {
+            "remove-staged" => Boundary::RemovalStaged,
+            "remove-committed" => Boundary::RemovalCommitted,
+            _ => return,
+        });
+        let id = synra_protocol::PluginId::parse(ID).unwrap();
+        let _removed =
+            crate::install::uninstall_disabled(&mut fixture.db, &fixture.root.join("plugins"), &id)
+                .unwrap();
     } else {
         fixture.install();
         fixture.source("1.1.0", 7, "@acme", false);
@@ -71,6 +91,38 @@ fn interrupt(mode: &str) -> tempfile::TempDir {
     let status = child.wait().expect("reap installer");
     assert!(reached && !status.success(), "did not interrupt {mode}");
     root
+}
+
+#[test]
+fn interrupted_uninstall_keeps_files_consent_and_storage_in_sync() {
+    for (mode, installed) in [("remove-staged", true), ("remove-committed", false)] {
+        let temp = interrupt(mode);
+        let root = temp.path().join("profile");
+        let plugins = root.join("plugins");
+        let target = plugins.join("acme+hello");
+        let staging = root.join(".install-staging/removing-acme+hello");
+        let db = SynraDb::open(&root.join("test.sqlite")).expect("reopen database");
+        assert!(staging.join("plugin.wasm").is_file() && !target.exists());
+        for _ in 0..2 {
+            assert!(recover_installations(&db, &plugins).unwrap().is_empty());
+            assert!(!staging.exists());
+            assert_eq!(target.exists(), installed);
+            let note = db.storage_get(ID, "note").unwrap();
+            assert_eq!(note.as_deref(), installed.then_some("before"));
+            let record = db.plugin_activation(ID).unwrap();
+            assert_eq!(record.is_some(), installed);
+            if let Some(record) = record {
+                assert!(record.authority.trusted && !record.authority.enabled);
+                assert!(record.grants[0].granted);
+                crate::plugin::committed_bytes(&target, &record.manifest, &record.version)
+                    .expect("restored component matches the database");
+            }
+            assert_eq!(
+                db.publishers().unwrap()[0].trust,
+                synra_store::TRUST_TRUSTED
+            );
+        }
+    }
 }
 
 #[test]

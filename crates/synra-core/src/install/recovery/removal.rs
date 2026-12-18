@@ -9,6 +9,8 @@ use synra_protocol::PluginId;
 use synra_store::{SynraDb, sanitise_component};
 
 use super::{check_owner, directory, staging_root};
+#[cfg(test)]
+use crate::install::writing::faults::{self, Boundary};
 
 const PREFIX: &str = "removing-";
 
@@ -65,6 +67,8 @@ pub fn uninstall_disabled(
     if moved {
         check_owner(&target, id)?;
         fs::rename(&target, &removed)?;
+        #[cfg(test)]
+        faults::checkpoint(Boundary::RemovalStaged);
     }
     let result = db.remove_plugin(id.as_str()).map_err(io::Error::other);
     if !matches!(result, Ok(true)) {
@@ -74,6 +78,8 @@ pub fn uninstall_disabled(
         result?;
         return Err(io::Error::other("plugin is no longer installed"));
     }
+    #[cfg(test)]
+    faults::checkpoint(Boundary::RemovalCommitted);
     let cleanup_error = if moved {
         synra_store::remove_tree(&staging, &removed)
             .err()

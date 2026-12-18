@@ -7,6 +7,8 @@ pub(in crate::install) enum Boundary {
     Backup,
     Published,
     Committed,
+    RemovalStaged,
+    RemovalCommitted,
 }
 
 thread_local! {
@@ -18,7 +20,7 @@ pub(in crate::install) fn stop_at(point: Boundary) {
     STOP.set(Some(point));
 }
 
-pub(super) fn checkpoint(point: Boundary) {
+pub(in crate::install) fn checkpoint(point: Boundary) {
     if STOP.get() == Some(point) {
         fs::write("interrupted", []).expect("notify parent");
         std::thread::sleep(Duration::from_secs(30));
