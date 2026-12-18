@@ -128,7 +128,15 @@ impl DiscoveryService {
         ticked
     }
 
-    pub(super) fn receive_pending(&self, host: &mut Host, now_ms: i64) -> Ticked {
+    pub(super) fn receive_pending(&mut self, host: &mut Host, now_ms: i64) -> Ticked {
+        // Both the worker and manual ticks run here before sending replies or
+        // queries. Keep the bound port and the advertised features unchanged.
+        if self.ours.device_id == host.device_id()
+            && self.ours.display_name != host.announced_name()
+        {
+            host.announced_name()
+                .clone_into(&mut self.ours.display_name);
+        }
         let mut ticked = Ticked::default();
 
         // The responder first: a query that arrives while this device is broadcasting is another device waiting for an

@@ -3,6 +3,35 @@ use super::*;
 use std::net::{Ipv4Addr, SocketAddr, TcpListener};
 
 #[test]
+fn a_running_responder_announces_a_rename_without_changing_its_endpoint() {
+    let mut receiver =
+        DiscoveryService::bind_loopback(announcement(B, "Phone", 47_100)).expect("responder");
+    let mut local = host(B, "Phone");
+    let mut remote = host(A, "Laptop");
+    let client = DiscoverySocket::bind((Ipv4Addr::LOCALHOST, 0).into()).expect("client");
+    client
+        .set_read_timeout(Some(Duration::from_secs(1)))
+        .expect("bounded receive");
+    let to = receiver.responder_address().expect("bound responder");
+    for (now, expected) in [(5_000, "Phone"), (5_001, "工作室")] {
+        if now == 5_001 {
+            local.rename_self(" 工作室 ").expect("valid device name");
+        }
+        client
+            .send_query(&announcement(A, "Laptop", 47_101), to)
+            .expect("query");
+        let ticked = receiver.tick(&mut local, now, Instant::now(), 0);
+        for (_, result) in receiver.answer_pending(&ticked) {
+            result.expect("reply");
+        }
+        client.receive(&mut remote, now).expect("receive reply");
+        let peer = remote.discovery().get(device(B)).expect("visible peer");
+        assert_eq!(peer.display_name, expected);
+        assert_eq!(peer.address.port(), 47_100);
+    }
+}
+
+#[test]
 fn discovery_replies_to_udp_source_and_keeps_tcp_endpoint() {
     let tcp = TcpListener::bind((Ipv4Addr::LOCALHOST, 0)).expect("TCP listener");
     let tcp_address = tcp.local_addr().expect("TCP endpoint");
