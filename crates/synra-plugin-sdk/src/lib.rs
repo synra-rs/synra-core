@@ -93,6 +93,8 @@ pub use generated::bindings::synra::plugin::types::{
 /// The native surface ABI and helpers for constructing UTF-8 records.
 pub mod views;
 
+pub mod devices;
+
 /// Inline contacts and batched input for a host-owned capture.
 pub mod gestures {
     pub use crate::exports::synra::plugin::gestures::Guest;
