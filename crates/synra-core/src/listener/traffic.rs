@@ -1,6 +1,5 @@
 use std::path::Path;
 use std::sync::Arc;
-use std::time::Duration;
 
 use parking_lot::Mutex;
 
@@ -16,7 +15,6 @@ pub(super) struct TrafficContext<'a> {
     pub(super) host: &'a Arc<Mutex<Host>>,
     pub(super) data_dir: &'a Path,
     pub(super) router: &'a Router,
-    pub(super) timeout: Duration,
     pub(super) desk: &'a Arc<Service>,
 }
 

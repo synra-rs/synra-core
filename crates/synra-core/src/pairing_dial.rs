@@ -13,11 +13,11 @@
 
 use std::net::SocketAddr;
 use std::path::Path;
-use std::time::{Duration, Instant};
+use std::time::Duration;
 
 use crate::pairing::{Decision, Offer, Service};
 use synra_protocol::ids::{RequestId, TraceId};
-use synra_protocol::pairing::{PAIR_CANCEL, PAIR_RESPONSE, PairRequest, PairResponse};
+use synra_protocol::pairing::{PAIR_RESPONSE, PairRequest, PairResponse};
 
 /// 这条配对连接最后怎么了。
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -39,8 +39,10 @@ pub enum DialError {
     Dial(String),
     /// 连上了，但请求发不出去。
     Send(String),
-    /// 读不到答复，而本机也没有取消。
+    /// 连接中断。
     Read(String),
+    /// 对端消息不符合一次问答的配对协议。
+    InvalidResponse,
     /// 本机未能持久化配对关系。
     Store,
 }
@@ -50,7 +52,8 @@ pub enum DialError {
 /// # Errors
 ///
 /// [`DialError::Dial`] 握手失败；[`DialError::Send`] 请求发不出去；
-/// [`DialError::Read`] 连接断了而本机并没有取消。
+/// [`DialError::Read`] 读取失败；[`DialError::InvalidResponse`] 答复格式错误；
+/// [`DialError::Store`] 本机写入失败。
 pub fn dial(
     host: &crate::SharedHost,
     address: SocketAddr,
@@ -83,8 +86,8 @@ pub fn dial(
             .map_err(|error| DialError::Dial(error.to_string()))?;
         // Pairing is a short exchange and must not displace a live session.
         let mut link = dialled.into_link();
-        if desk.decision_for(offer.id).is_some() {
-            return Ok(Finished::Cancelled);
+        if let Some(decision) = desk.decision_for(offer.id) {
+            return Ok(settled(decision));
         }
         let envelope =
             crate::messaging::pair_request(local.device_id, peer, &request, TraceId::new(), now_ms)
@@ -114,7 +117,7 @@ pub fn dial(
             &offer.peer_name,
             offer.peer_platform,
             Some(address.to_string()),
-            now_ms,
+            synra_store::sqlite::now_ms(),
         ) {
             return Err(DialError::Store);
         }
@@ -129,35 +132,28 @@ fn wait_for_answer(
     link: &mut crate::link::PeerLink,
 ) -> Result<Finished, DialError> {
     link.set_read_timeout(Some(Duration::from_millis(200)));
-    let deadline = Instant::now() + crate::pairing::PAIR_REQUEST_TTL;
     loop {
         if let Some(decision) = desk.decision_for(id) {
             return Ok(settled(decision));
         }
-        if Instant::now() >= deadline {
-            let _ = desk.cancel_offer(id);
-            return Ok(Finished::TimedOut);
+        let answer = link.receive();
+        if let Some(decision) = desk.decision_for(id) {
+            return Ok(settled(decision));
         }
-        match link.receive() {
-            Ok(answer) if answer.event.as_str() == PAIR_RESPONSE => {
-                let accepted = answer
+        match answer {
+            Ok(answer) => {
+                if answer.event.as_str() != PAIR_RESPONSE || answer.reply_to.is_some() {
+                    return Err(DialError::InvalidResponse);
+                }
+                let response = answer
                     .payload
                     .as_ref()
                     .and_then(|raw| serde_json::from_str::<PairResponse>(raw.get()).ok())
-                    .is_some_and(|response| response.accepted);
-                let _ = desk.finish_offer(id, accepted);
+                    .ok_or(DialError::InvalidResponse)?;
+                let _ = desk.finish_offer(id, response.accepted);
             }
-            Ok(answer) if answer.event.as_str() == PAIR_CANCEL => {
-                let _ = desk.cancel_offer(id);
-                return Ok(Finished::Cancelled);
-            }
-            Ok(_) | Err(crate::link::LinkError::TimedOut) => {}
-            Err(error) => {
-                if let Some(decision) = desk.decision_for(id) {
-                    return Ok(settled(decision));
-                }
-                return Err(DialError::Read(error.to_string()));
-            }
+            Err(crate::link::LinkError::TimedOut) => {}
+            Err(error) => return Err(DialError::Read(error.to_string())),
         }
     }
 }

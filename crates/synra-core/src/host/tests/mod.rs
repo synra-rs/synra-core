@@ -11,12 +11,13 @@ use crate::peer::{Flags, LocalPeer};
 
 use super::{Host, reading_millis};
 
-mod endpoint;
 mod discovery;
+mod endpoint;
 mod handshake;
 mod lifecycle;
 mod messaging;
 mod naming;
+mod pairing;
 mod resolution;
 
 const A: &str = "11111111-1111-4111-8111-111111111111";
@@ -51,6 +52,31 @@ fn listening(id: &str, name: &str) -> (Host, synra_testkit::fixtures::NetworkFix
         .listen_on(SocketAddr::from((Ipv4Addr::LOCALHOST, 0)))
         .expect("binds");
     (host, db, address)
+}
+
+fn accept_stream(server: &mut Host) -> std::net::TcpStream {
+    server.listen_nonblocking().expect("nonblocking listener");
+    let deadline = std::time::Instant::now() + std::time::Duration::from_secs(5);
+    loop {
+        if let Some(stream) = server.try_accept().expect("accept poll") {
+            return stream;
+        }
+        assert!(
+            std::time::Instant::now() < deadline,
+            "no connection before deadline"
+        );
+        std::thread::sleep(std::time::Duration::from_millis(5));
+    }
+}
+
+fn accept_bounded(mut server: Host) -> (Host, PeerLink) {
+    let stream = accept_stream(&mut server);
+    let (parts, _) = server.dialling_parts();
+    let dialled = parts
+        .accept_stream(stream, Flags::production(), network_now())
+        .expect("Hello");
+    let link = server.adopt(dialled, network_now()).expect("session");
+    (server, link)
 }
 
 fn client_link_peer(link: &PeerLink) -> DeviceId {

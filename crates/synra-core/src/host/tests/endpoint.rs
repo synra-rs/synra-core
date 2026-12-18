@@ -1,32 +1,10 @@
-use super::super::{Host, HostError};
-use super::{A, B, device, host, listening, network_now};
-use crate::link::PeerLink;
+use super::super::HostError;
+use super::{A, B, accept_bounded, device, host, listening, network_now};
 use crate::peer::Flags;
 use synra_protocol::discovery::DeviceAnnouncement;
 use synra_protocol::handshake::PROTOCOL_VERSION;
 use synra_protocol::ids::DeviceId;
 use synra_protocol::session::PlatformKind;
-
-fn accept_bounded(mut server: Host) -> (Host, PeerLink) {
-    server.listen_nonblocking().expect("nonblocking listener");
-    let deadline = std::time::Instant::now() + std::time::Duration::from_secs(5);
-    let stream = loop {
-        if let Some(stream) = server.try_accept().expect("accept poll") {
-            break stream;
-        }
-        assert!(
-            std::time::Instant::now() < deadline,
-            "no connection before deadline"
-        );
-        std::thread::sleep(std::time::Duration::from_millis(5));
-    };
-    let (parts, _) = server.dialling_parts();
-    let dialled = parts
-        .accept_stream(stream, Flags::production(), network_now())
-        .expect("Hello");
-    let link = server.adopt(dialled, network_now()).expect("session");
-    (server, link)
-}
 
 #[test]
 fn accepting_a_connection_preserves_the_announced_listening_port() {

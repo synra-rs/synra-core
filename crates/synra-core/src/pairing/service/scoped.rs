@@ -84,9 +84,19 @@ impl Service {
     // A late socket may only observe its own decision, even when the new peer
     // presents exactly the same name, device ID and code.
     pub(crate) fn decision_for(&self, id: RequestId) -> Option<Decision> {
-        let desk = self.desk();
+        self.decision_at(id, Instant::now())
+    }
+
+    fn decision_at(&self, id: RequestId, now: Instant) -> Option<Decision> {
+        let mut desk = self.desk();
         if desk.current != Some(id) {
             return Some(Decision::Cancelled);
+        }
+        // The offer already had a deadline before the TCP handshake started.
+        if desk.expire(now) {
+            drop(desk);
+            self.bump();
+            return Some(Decision::TimedOut);
         }
         match desk.phase() {
             Phase::Waiting | Phase::Asked => None,
@@ -121,6 +131,28 @@ mod tests {
         service.respond_to(second.id, true).unwrap();
         assert_eq!(service.decision_for(first.id), Some(Decision::Cancelled));
         assert_eq!(service.decision_for(second.id), Some(Decision::Accepted));
+    }
+
+    #[test]
+    fn the_socket_expires_the_original_offer_once_even_after_a_slow_handshake() {
+        let service = Service::new();
+        let now = Instant::now();
+        let offer = service
+            .desk()
+            .begin(DeviceId::new(), "peer", PlatformKind::Desktop, false, now)
+            .unwrap();
+        let revision = service.revision.load(std::sync::atomic::Ordering::SeqCst);
+        assert_eq!(
+            service.decision_at(offer.id, now + crate::pairing::PAIR_REQUEST_TTL),
+            Some(Decision::TimedOut)
+        );
+        assert!(service.pending().is_none());
+        assert!(service.finish_offer(offer.id, true).is_err());
+        assert_eq!(service.decision_for(offer.id), Some(Decision::TimedOut));
+        assert_eq!(
+            service.revision.load(std::sync::atomic::Ordering::SeqCst),
+            revision + 1
+        );
     }
 
     #[test]

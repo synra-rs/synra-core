@@ -28,7 +28,6 @@ pub(super) fn handle(
         host,
         data_dir,
         router,
-        timeout,
         desk,
     } = *context;
     let peer = link.peer();
@@ -84,25 +83,24 @@ pub(super) fn handle(
             };
             events::answer_kernel_event(host, link, &envelope, on_kernel_events, events, data_dir);
         }
+        // Pairing owns the connection until the decision. No queued frame
+        // may run on this socket using the newly granted approval.
+        None if event == synra_protocol::pairing::PAIR_REQUEST => {
+            if let Some(envelope) = request {
+                pairing::answer_pairing(link, desk, &envelope, data_dir, &peer);
+            }
+            return Some(Served {
+                peer: Some(peer),
+                events: std::mem::take(events),
+                finished: std::mem::take(finished),
+                ended: None,
+            });
+        }
         // ★ **A question this kernel can answer by itself.** "What plugins do you have" is a read of
         // this device's own store — `plugins` joined to the active row of `plugin_versions` — and the
         // answer is what the asker's plan compares. It is answered here rather than by a host callback
         // because the kernel owns the tables: two hosts answering it separately would be two answers to
         // one question, and the sync decision would inherit the difference.
-        // ★ 配对：这条连接会**停下来等人**，而这是整条链路上唯一允许停的地方。
-        //
-        // 配对请求没有别的意义——不像插件列表或意图，它不是「问一句、答一句」就结束的事，
-        // 而是两个人要各看一眼屏幕。每连接一个线程，所以停下来不挡 accept 循环。
-        None if event == synra_protocol::pairing::PAIR_REQUEST => {
-            let Some(envelope) = request else {
-                eprintln!("synra-daemon: {peer} asked to pair without an envelope");
-                return None;
-            };
-            pairing::answer_pairing(link, desk, &envelope, data_dir, &peer);
-            // ★ 配对期间为了听见对面撤回，读超时被调到 50ms；
-            // 这条连接之后还要按正常节奏工作，得把超时还回去。
-            link.set_read_timeout(Some(timeout));
-        }
         None if event == synra_protocol::event::events::PLUGIN_STATUS_REQUEST => {
             let answer = match (&pairing_db, request) {
                 (Ok(db), Some(request)) => crate::plugin_sync::answer_plugin_status(
@@ -132,7 +130,7 @@ pub(super) fn handle(
                         );
                     }
                 }
-                // A failure to answer does not end the link, the same choice the pairing answer makes:
+                // A failure to answer a plugin status request does not end the link:
                 // the dialer's own deadline already covers giving up, and closing the connection would
                 // take a transfer down for a reason the peer cannot see.
                 Err(error) => eprintln!(

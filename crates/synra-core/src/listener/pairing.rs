@@ -32,28 +32,21 @@ pub(super) fn answer_pairing(
     data_dir: &Path,
     peer: &synra_protocol::ids::DeviceId,
 ) -> PairingResult {
-    let Some(raw) = envelope.payload.as_ref() else {
-        eprintln!("synra-daemon: {peer} asked to pair without a payload");
+    if envelope.reply_to.is_some() || envelope.from != *peer {
+        return PairingResult::NotPaired;
+    }
+    let Some(request) = envelope.payload.as_ref().and_then(|raw| {
+        serde_json::from_str::<synra_protocol::pairing::PairRequest>(raw.get()).ok()
+    }) else {
         return PairingResult::NotPaired;
     };
-    let request: synra_protocol::pairing::PairRequest = match serde_json::from_str(raw.get()) {
-        Ok(request) => request,
-        Err(error) => {
-            eprintln!("synra-daemon: {peer}'s pairing request could not be read: {error}");
-            return PairingResult::NotPaired;
-        }
-    };
-    if request.from != *peer || envelope.from != *peer {
+    if request.from != *peer {
         send_pair_answer(link, peer, false);
         return PairingResult::NotPaired;
     }
-    let code = match request.code() {
-        Ok(code) => code,
-        Err(error) => {
-            eprintln!("synra-daemon: {peer} sent a code that is not one: {error}");
-            send_pair_answer(link, peer, false);
-            return PairingResult::NotPaired;
-        }
+    let Ok(code) = request.code() else {
+        send_pair_answer(link, peer, false);
+        return PairingResult::NotPaired;
     };
     let known = synra_store::SynraDb::open(&data_dir.join(synra_store::DB_FILE_NAME))
         .and_then(|db| db.paired_device(&request.from.to_string()));
@@ -69,15 +62,22 @@ pub(super) fn answer_pairing(
         send_pair_answer(link, peer, false);
         return PairingResult::NotPaired;
     };
-    let deadline = std::time::Instant::now() + crate::pairing::PAIR_REQUEST_TTL;
     link.set_read_timeout(Some(Duration::from_millis(50)));
     let accepted = loop {
         match link.receive() {
-            Ok(answer) if answer.event.as_str() == synra_protocol::pairing::PAIR_CANCEL => {
+            Err(LinkError::TimedOut) => {}
+            Ok(answer) => {
+                // Only a withdrawal is legal while we wait. Close on any other
+                // frame as well so a second request cannot inherit consent.
+                if answer.event.as_str() != synra_protocol::pairing::PAIR_CANCEL
+                    || answer.reply_to.is_some()
+                    || answer.payload.is_some()
+                {
+                    eprintln!("synra: unexpected frame during pairing");
+                }
                 let _ = desk.withdraw_ask(ask.id);
                 return PairingResult::NotPaired;
             }
-            Ok(_) | Err(LinkError::TimedOut) => {}
             Err(_) => {
                 let _ = desk.withdraw_ask(ask.id);
                 return PairingResult::NotPaired;
@@ -85,10 +85,6 @@ pub(super) fn answer_pairing(
         }
         if let Some(decision) = desk.decision_for(ask.id) {
             break decision == crate::pairing::Decision::Accepted;
-        }
-        if std::time::Instant::now() >= deadline {
-            let _ = desk.respond_to(ask.id, false);
-            break false;
         }
     };
     // ★ 只有答复真的发出去了才写记录：发不出去意味着对方已经撤回，写下的会是一行单方面记录。
@@ -113,7 +109,7 @@ pub(super) fn answer_pairing(
     PairingResult::Paired
 }
 
-/// 回一条答复。发不出去时只报告——对方等不到答复会自己超时，而这条连接还有别的用。
+/// 一条配对连接只回答一次。发送失败时接收方不能写入配对记录。
 fn send_pair_answer(
     link: &mut PeerLink,
     peer: &synra_protocol::ids::DeviceId,

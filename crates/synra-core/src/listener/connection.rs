@@ -198,7 +198,6 @@ pub fn handle_within_with(
             host,
             data_dir,
             router,
-            timeout,
             desk: &desk,
         },
         &TrafficCallbacks {
