@@ -136,6 +136,23 @@ pub(super) fn verify(
         return Err("capability decisions are incomplete".into());
     }
     let dir = plugins_dir.join(synra_store::sanitise_component(key));
+    let bytes = committed_bytes(&dir, &text, &version)?;
+    Ok(Verified {
+        manifest,
+        text,
+        bytes,
+        grants: snapshot.grants,
+        version,
+        dir,
+    })
+}
+
+/// Verify disk contents against a committed record without granting execution.
+pub(crate) fn committed_bytes(
+    dir: &Path,
+    text: &str,
+    version: &synra_store::ActiveVersion,
+) -> Result<Vec<u8>, String> {
     if dir.is_symlink() {
         return Err("linked installation path".into());
     }
@@ -146,18 +163,11 @@ pub(super) fn verify(
             "the manifest changed since the user confirmed it; reinstall for review".into(),
         );
     }
-    let bytes = read_component(&dir, &component.artifact)?;
+    let bytes = read_component(dir, &version.artifact)?;
     if ObjectDigest::of(&bytes).as_sri().to_string() != version.digest {
         return Err("the installed component digest changed".into());
     }
-    Ok(Verified {
-        manifest,
-        text,
-        bytes,
-        grants: snapshot.grants,
-        version,
-        dir,
-    })
+    Ok(bytes)
 }
 
 pub(super) fn read_component(directory: &Path, artifact: &str) -> Result<Vec<u8>, String> {

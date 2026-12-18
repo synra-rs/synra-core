@@ -24,6 +24,7 @@ mod directory;
 mod intent;
 mod local;
 mod package;
+mod recovery;
 mod replacement;
 mod review;
 mod security;
@@ -38,6 +39,7 @@ pub use package::{
 pub use replacement::{PreparedReplacement, prepare_replacement};
 pub use local::{PackageSource, review_package};
 pub use review::ReviewedPackage;
+pub use recovery::recover_replacements;
 
 pub(crate) use archive::{discard, discard_unpacked, is_artifact_path};
 pub(crate) use directory::{Prepared, prepare};

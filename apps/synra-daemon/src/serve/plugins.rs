@@ -81,6 +81,17 @@ pub(super) fn load_plugins(
     crashes: &CrashStore,
     revocations: &RevocationList,
 ) -> Arc<Mutex<LoadedSummary>> {
+    // Reconcile interrupted replacements before discovery sees any uncommitted version.
+    let root = std::path::Path::new(&plan.plugins_dir);
+    match synra_core::install::recover_replacements(&shared_db.lock(), root) {
+        Ok(issues) => {
+            for (id, problem) in issues {
+                eprintln!("synra-daemon: could not recover {id}: {problem}");
+            }
+        }
+        Err(error) => eprintln!("synra-daemon: could not inspect interrupted updates: {error}"),
+    }
+
     // ★ Before loading anything: record the plugin directories the database does not know about.
     //
     // This is the step that was missing entirely. `insert_plugin` had no production caller, so `db.plugins()` was

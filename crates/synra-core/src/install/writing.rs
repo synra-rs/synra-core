@@ -65,10 +65,7 @@ pub(super) fn write(
     // staging directory inside the plugins tree would be discovered on the next start as a plugin with a truncated
     // artifact — an install that failed would become a plugin that is broken. Under `<data>/.install-staging/` it is only
     // what it is, and it is on the same volume as the destination, so the rename below stays a rename.
-    let staging_root = plugins_dir
-        .parent()
-        .unwrap_or(plugins_dir)
-        .join(".install-staging");
+    let staging_root = super::recovery::staging_root(plugins_dir);
     std::fs::create_dir_all(&staging_root).map_err(|error| {
         InstallRefusal::new("write", format!("{}: {error}", staging_root.display()))
     })?;
@@ -105,10 +102,13 @@ pub(super) fn write(
     }
 
     let backup = if replace {
-        let path = staging_root.join(format!("previous-{}", plugin_id.replace(['/', '\\'], "_")));
-        // A backup left by a crash is stale by definition: the version row either landed with the new directory or the
-        // update never reached this point. Removing it before the move keeps one backup, not a growing set.
-        let _ = synra_store::remove_tree(&staging_root, &path);
+        let path = super::recovery::backup_path(&staging_root, &plugin_id);
+        // A process can die between the two renames or before the DB commit.
+        // Only recovery can determine which copy the installation record owns.
+        if !matches!(path.symlink_metadata(), Err(e) if e.kind() == std::io::ErrorKind::NotFound) {
+            discard(&staging, &files);
+            return Err(InstallRefusal::new("write", "an earlier replacement needs recovery"));
+        }
         if let Err(error) = std::fs::rename(&destination, &path) {
             discard(&staging, &files);
             return Err(InstallRefusal::new(
@@ -124,7 +124,7 @@ pub(super) fn write(
     if let Err(error) = std::fs::rename(&staging, &destination) {
         discard(&staging, &files);
         if let Some(backup) = &backup {
-            let _ = synra_store::remove_tree(plugins_dir, &destination);
+            // An unexpected destination was never ours to delete.
             let _ = std::fs::rename(backup, &destination);
         }
         return Err(InstallRefusal::new(

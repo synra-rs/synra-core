@@ -21,6 +21,7 @@ pub use loader::{
 };
 pub use model::{LoadedSummary, Refused};
 pub use verified::load_authorized;
+pub(crate) use verified::committed_bytes;
 
 /// How many instances one plugin may have.
 pub const INSTANCE_LIMIT: u32 = 4;
