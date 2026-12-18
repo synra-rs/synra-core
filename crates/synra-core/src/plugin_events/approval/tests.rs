@@ -113,6 +113,13 @@ fn approval_needs_both_the_exact_effect_and_the_subscription() {
     assert!(recipient.authorize(&grants).is_err());
     let clipboard = CapabilitySet::parse_all([watch, "platform:write-clipboard"]).unwrap();
     assert!(recipient.authorize(&clipboard).is_ok());
+    recipient.action = ReviewAction::SimulateKeys;
+    for other in [&apps, &grants, &clipboard] {
+        assert!(recipient.authorize(other).is_err());
+    }
+    let keys = CapabilitySet::parse_all([watch, "platform:simulate-keys"]).unwrap();
+    assert!(recipient.authorize(&keys).is_ok());
     recipient.action = ReviewAction::OpenUrl;
+    assert!(recipient.authorize(&keys).is_err());
     assert!(recipient.authorize(&clipboard).is_err());
 }

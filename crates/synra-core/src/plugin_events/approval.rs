@@ -99,6 +99,8 @@ pub enum ReviewAction {
     OpenUrl,
     /// Launch a locally registered application by opaque ID only.
     OpenApplication,
+    /// Deliver a fixed shortcut to a locally reviewed foreground target.
+    SimulateKeys,
 }
 
 impl ReviewAction {
@@ -109,6 +111,7 @@ impl ReviewAction {
             Self::WriteClipboard => "platform:write-clipboard",
             Self::OpenUrl => "platform:open-url",
             Self::OpenApplication => "platform:open-path",
+            Self::SimulateKeys => "platform:simulate-keys",
         }
     }
 }
