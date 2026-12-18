@@ -1,0 +1,82 @@
+use super::*;
+use parking_lot::Mutex;
+
+fn execution() -> Arc<context::Execution> {
+    Arc::new(context::Execution {
+        runtime: RequestId::new(),
+        generation: RequestId::new(),
+        plugin: PluginId::parse("@test/notes").unwrap(),
+        probe: Mutex::default(),
+        version: "1.0.0".into(),
+        manifest_digest: "test".into(),
+    })
+}
+
+fn request(target: &Arc<context::Execution>) -> Pending {
+    let peer = DeviceId::new();
+    Pending {
+        event: EventName::parse("_plugin.@test/notes.copy").unwrap(),
+        source: Origin::Remote {
+            runtime: target.runtime,
+            peer,
+            paired_at: 123,
+            plugin: target.plugin.clone(),
+        },
+        from: peer,
+        request: RequestId::new(),
+        trace: TraceId::new(),
+        deadline: Instant::now() + EVENT_TTL,
+        bytes: 2,
+        payload: serde_json::json!({}),
+        cause: context::Cause::root(target.runtime),
+    }
+}
+
+#[test]
+fn direct_event_can_reserve_only_once_and_never_after_return() {
+    let target = execution();
+    let event = request(&target);
+    let _execution = context::enter(target.clone());
+    assert!(take_remote(&target.plugin).is_err());
+    {
+        let _event = enter(&event, &target);
+        let permission = take_remote(&target.plugin).unwrap();
+        assert_eq!(permission.peer, event.from);
+        assert_eq!(permission.paired_at, 123);
+        assert!(take_remote(&target.plugin).is_err());
+    }
+    drop(enter(&event, &target));
+    assert!(take_remote(&target.plugin).is_err());
+    assert!(EventName::parse(CLIPBOARD_COMPLETED).is_ok());
+}
+
+#[test]
+fn identity_is_bound_to_execution_and_not_a_payload_field() {
+    let target = execution();
+    let other = execution();
+    let _execution = context::enter(other.clone());
+    let event = request(&target);
+    let _event = enter(&event, &target);
+    assert!(take_remote(&other.plugin).is_err());
+}
+
+#[test]
+fn local_cross_plugin_and_stale_events_cannot_lend_authority() {
+    let target = execution();
+    let _execution = context::enter(target.clone());
+    let rejected = |event| {
+        let _event = enter(event, &target);
+        assert!(take_remote(&target.plugin).is_err());
+    };
+    let mut local = request(&target);
+    local.source = Origin::Local(target.clone());
+    rejected(&local);
+    let mut cross = request(&target);
+    if let Origin::Remote { plugin, .. } = &mut cross.source {
+        *plugin = PluginId::parse("@test/other").unwrap();
+    }
+    rejected(&cross);
+    let mut expired = request(&target);
+    expired.deadline = Instant::now();
+    rejected(&expired);
+}

@@ -98,7 +98,7 @@ impl EventService {
                     continue;
                 }
             };
-            if !matches!(pending.source, Origin::Probe(_))
+            if !matches!(pending.source, Origin::Probe(_) | Origin::Clipboard(_))
                 && !policy.accepts(pending.event.as_str(), &pending.payload)
             {
                 continue;
@@ -197,6 +197,7 @@ impl EventService {
             return Err(expired());
         }
         let _cause = context::enter_cause(pending.cause.clone());
+        let _remote = super::clipboard::enter(pending, target);
         set.call_event(
             target,
             grants,
@@ -217,6 +218,7 @@ impl EventService {
         match &pending.source {
             Origin::Devices(_) => Ok(()),
             Origin::Probe(recipient) => recipient.check(self, set),
+            Origin::Clipboard(recipient) => recipient.check(self, set),
             Origin::Local(source) => {
                 if !set.event_execution_current(source) {
                     return Err(stopped());
