@@ -17,4 +17,4 @@
 pub const MAX_WASM_BYTES: u64 = synra_plugin_host::engine::MAX_COMPONENT_BYTES as u64;
 
 /// The most bytes read from manifest.json before parsing it.
-pub(super) const MAX_MANIFEST_BYTES: u64 = 256 * 1024;
+pub(crate) const MAX_MANIFEST_BYTES: u64 = 256 * 1024;

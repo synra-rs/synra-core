@@ -80,7 +80,8 @@ pub fn pack_plugin(args: &crate::args::PackArgs) -> Result<Outcome, String> {
     // the key?" — which is a decision the installing device makes later.
     let mut signed_by = None;
     if signature_path.is_file() {
-        let document = std::fs::read_to_string(&signature_path)
+        let document = crate::verify::read_file(dir, "signature.json", crate::verify::MAX_MANIFEST_BYTES)
+            .and_then(|bytes| String::from_utf8(bytes).map_err(|error| error.to_string()))
             .map_err(|error| format!("{}/signature.json: {error}", dir.display()))?;
         let trust = synra_plugin_api::publisher::PublisherTrustStore::new();
         match crate::sign::verify(&document, dir, &trust) {

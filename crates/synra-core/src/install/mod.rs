@@ -29,7 +29,7 @@ mod review;
 mod security;
 mod writing;
 
-pub use archive::{artifact_names, package_directory};
+pub use archive::{artifact_names, check_archive_target, package_directory};
 pub use automatic::{PreparedUpdate, prepare_automatic_update};
 pub use directory::{from_directory, update_from_directory};
 pub use package::{

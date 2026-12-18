@@ -22,25 +22,7 @@ pub fn package_directory(source: &Path, archive: &Path) -> Result<(), InstallRef
         .join("signature.json")
         .try_exists()
         .map_err(failure)?;
-    if archive.try_exists().map_err(failure)? {
-        let destination = archive.canonicalize().map_err(failure)?;
-        for name in [
-            "manifest.json",
-            &wasm.artifact,
-            "signature.json",
-            "source.json",
-        ] {
-            let input = source.join(name);
-            if input.try_exists().map_err(failure)?
-                && input.canonicalize().map_err(failure)? == destination
-            {
-                return Err(InstallRefusal::new(
-                    "archive",
-                    "destination would replace a package input",
-                ));
-            }
-        }
-    }
+    check_archive_target(source, archive, &wasm.artifact).map_err(failure)?;
     let parent = archive
         .parent()
         .filter(|p| !p.as_os_str().is_empty())
@@ -50,6 +32,28 @@ pub fn package_directory(source: &Path, archive: &Path) -> Result<(), InstallRef
         .map_err(|error| InstallRefusal::new("archive", error))?;
     temp.persist(archive)
         .map_err(|error| failure(error.error))?;
+    Ok(())
+}
+
+/// Protect package inputs and local metadata when publishing either archive format.
+///
+/// # Errors
+/// Rejects unsafe artifact paths, I/O errors and destinations aliasing package files.
+pub fn check_archive_target(source: &Path, archive: &Path, artifact: &str) -> std::io::Result<()> {
+    if !is_artifact_path(artifact) {
+        return Err(std::io::Error::other("invalid component path"));
+    }
+    if archive.try_exists()? {
+        let destination = archive.canonicalize()?;
+        for name in ["manifest.json", artifact, "signature.json", "source.json"] {
+            let input = source.join(name);
+            if input.try_exists()? && input.canonicalize()? == destination {
+                return Err(std::io::Error::other(
+                    "destination would replace a package input",
+                ));
+            }
+        }
+    }
     Ok(())
 }
 

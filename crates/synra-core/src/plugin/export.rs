@@ -1,6 +1,10 @@
 //! Build a minimal bundle from the same reviewed bytes that can be activated.
 use super::verified::{Verified, for_export, read};
-use std::{fs::File, io::Write as _, path::Path};
+use std::{
+    fs::File,
+    io::{Read, Write as _},
+    path::Path,
+};
 use synra_plugin_api::{
     publisher::{Digests, SignatureFile, VerifyOutcome},
     revocation::RevocationList,
@@ -32,7 +36,8 @@ pub fn export_authorized(
         &mut file,
         package.text.as_bytes(),
         &package.version.artifact,
-        &package.bytes,
+        package.bytes.as_slice(),
+        package.bytes.len() as u64,
         signature.as_deref(),
     )
 }
@@ -68,7 +73,9 @@ pub fn package_native(
         }
         parent = dir.parent();
     }
-    let bytes = read(&path, crate::install::MAX_ARTIFACT_BYTES)?;
+    let input = crate::bounded_file::open(&path, crate::install::MAX_ARTIFACT_BYTES)
+        .map_err(|error| error.to_string())?;
+    let size = input.metadata().map_err(|error| error.to_string())?.len();
     let signature = directory.join("signature.json");
     if signature.try_exists().map_err(|e| e.to_string())? != signed {
         return Err("signature presence changed after verification".into());
@@ -80,7 +87,8 @@ pub fn package_native(
         file,
         &text,
         &component.artifact,
-        &bytes,
+        input,
+        size,
         signature.as_deref(),
     )
 }
@@ -89,21 +97,32 @@ fn write_bundle(
     file: &mut File,
     manifest: &[u8],
     artifact: &str,
-    component: &[u8],
+    component: impl Read,
+    size: u64,
     signature: Option<&[u8]>,
 ) -> Result<(), String> {
     let mut zip = zip::ZipWriter::new(file);
     let options = zip::write::SimpleFileOptions::default()
         .compression_method(zip::CompressionMethod::Deflated)
         .compression_level(Some(1));
-    let mut write = |name: &str, bytes: &[u8]| {
-        zip.start_file(name, options).map_err(|e| e.to_string())?;
-        zip.write_all(bytes).map_err(|e| e.to_string())
-    };
-    write("manifest.json", manifest)?;
-    write(artifact, component)?;
+    if size > crate::install::MAX_ARTIFACT_BYTES {
+        return Err("component exceeds package limit".into());
+    }
+    zip.start_file("manifest.json", options)
+        .map_err(|e| e.to_string())?;
+    zip.write_all(manifest).map_err(|e| e.to_string())?;
+    zip.start_file(artifact, options)
+        .map_err(|e| e.to_string())?;
+    // A changing input must not leave a partial archive or grow past the byte budget.
+    let copied =
+        std::io::copy(&mut component.take(size + 1), &mut zip).map_err(|e| e.to_string())?;
+    if copied != size {
+        return Err("component length changed while packaging".into());
+    }
     if let Some(signature) = signature {
-        write("signature.json", signature)?;
+        zip.start_file("signature.json", options)
+            .map_err(|e| e.to_string())?;
+        zip.write_all(signature).map_err(|e| e.to_string())?;
     }
     let file = zip.finish().map_err(|e| e.to_string())?;
     if file.metadata().map_err(|e| e.to_string())?.len() > crate::install::MAX_PACKAGE_BYTES {
@@ -133,4 +152,14 @@ fn checked_signature(package: &Verified) -> Result<Option<Vec<u8>>, String> {
         return Err("the installed package signature changed".into());
     }
     Ok(Some(bytes))
+}
+
+#[test]
+fn a_component_that_changes_size_cannot_be_published() {
+    for size in [2, 4] {
+        let mut file = tempfile::tempfile().unwrap();
+        let error =
+            write_bundle(&mut file, b"{}", "guest.wasm", &b"abc"[..], size, None).unwrap_err();
+        assert!(error.contains("length changed"), "{error}");
+    }
 }

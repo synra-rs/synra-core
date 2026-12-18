@@ -71,3 +71,20 @@ fn an_unsigned_local_package_is_not_a_registry_tarball() {
     args.registry = Some("https://example.com".into());
     assert!(pack_plugin(&args).is_err());
 }
+
+#[test]
+fn a_failed_registry_pack_preserves_the_previous_archive_and_inputs() {
+    let (dir, _) = project();
+    let manifest = dir.path().join("manifest.json");
+    let component = dir.path().join("plugin.wasm");
+    let target = dir.path().join("plugin.tgz");
+    fs::write(&target, b"previous").unwrap();
+    let names = ["plugin.wasm".to_owned()];
+    assert!(write_archive(&component, &manifest, &names, None).is_err());
+    fs::File::create(&component)
+        .unwrap()
+        .set_len(crate::verify::MAX_WASM_BYTES + 1)
+        .unwrap();
+    assert!(write_archive(&target, &manifest, &names, None).is_err());
+    assert_eq!(fs::read(&target).unwrap(), b"previous");
+}

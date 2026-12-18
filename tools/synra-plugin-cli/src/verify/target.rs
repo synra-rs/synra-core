@@ -60,7 +60,11 @@ fn contained(root: &Path, relative: &str) -> Result<PathBuf, String> {
     Ok(resolved)
 }
 
-fn read_file(root: &Path, relative: &str, limit: u64) -> Result<Vec<u8>, String> {
+pub(crate) fn open_file(
+    root: &Path,
+    relative: &str,
+    limit: u64,
+) -> Result<(std::fs::File, u64), String> {
     let path = contained(root, relative)?;
     let kind = std::fs::metadata(&path).map_err(|error| format!("{relative}: {error}"))?;
     if !kind.is_file() {
@@ -79,7 +83,12 @@ fn read_file(root: &Path, relative: &str, limit: u64) -> Result<Vec<u8>, String>
             metadata.len()
         ));
     }
-    let mut bytes = Vec::new();
+    Ok((file, metadata.len()))
+}
+
+pub(crate) fn read_file(root: &Path, relative: &str, limit: u64) -> Result<Vec<u8>, String> {
+    let (file, size) = open_file(root, relative, limit)?;
+    let mut bytes = Vec::with_capacity(usize::try_from(size).map_err(|e| e.to_string())?);
     file.take(limit + 1)
         .read_to_end(&mut bytes)
         .map_err(|error| format!("{relative}: {error}"))?;

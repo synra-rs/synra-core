@@ -56,4 +56,5 @@ mod counter;
 mod decoding;
 mod capabilities;
 mod host_calls;
+mod packaging;
 mod routing;
