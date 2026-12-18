@@ -99,7 +99,7 @@ pub enum PluginTransferFailure {
     Connection,
     /// A transfer budget expired.
     TimedOut,
-    /// The authenticated link could no longer be authorized.
+    /// The transfer no longer has permission to continue.
     Authorization,
     /// The peer ended the transfer with a structured reason.
     PeerAborted {

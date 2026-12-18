@@ -7,12 +7,10 @@ use crate::limits;
 
 use super::datagram::{DeviceAnnouncement, DiscoveryDatagram};
 
-/// How much confidence there is in a device's identity.
+/// How far discovery and pairing have progressed.
 ///
-/// Discovery cannot raise this above [`Self::Announced`]: a UDP datagram's contents are
-/// unauthenticated, so anything it claims is a hint. Only a completed handshake — TCP, `Hello`, and
-/// the challenge check — reaches [`Self::Handshaked`], and only that level may appear in the user's
-/// device list.
+/// UDP gives an address hint. A completed plaintext Hello confirms reachability
+/// and the ID claimed by the endpoint. Neither step proves device identity.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
 #[non_exhaustive]
 pub enum TrustLevel {
@@ -20,7 +18,7 @@ pub enum TrustLevel {
     Announced,
     /// A TCP connection was made and a `Hello` exchanged.
     Handshaked,
-    /// The pairing token was accepted.
+    /// The user approved pairing with this device ID.
     Paired,
 }
 

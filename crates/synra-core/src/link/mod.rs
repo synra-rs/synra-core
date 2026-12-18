@@ -48,7 +48,7 @@ use crate::peer::{Flags, HandshakeError};
 #[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
 #[non_exhaustive]
 pub enum LinkError {
-    /// The captured authenticated authorization was revoked or does not match this link.
+    /// The operation no longer has permission to use this link.
     #[error("the link is no longer authorized")]
     Unauthorized,
     /// Authorization could not be checked; the connection must not continue.

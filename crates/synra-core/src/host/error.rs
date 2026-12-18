@@ -9,18 +9,17 @@ use crate::peer::HandshakeError;
 #[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
 #[non_exhaustive]
 pub enum HostError {
-    /// Persistent network credentials could not be initialized; local operations can continue.
-    #[error("authenticated networking is unavailable: {why}")]
-    NetworkUnavailable {
-        /// The local initialization failure without private credentials.
-        why: String,
+    /// The remote Hello named a different device than the selected destination.
+    #[error("expected device {expected}, but the endpoint announced {announced}")]
+    UnexpectedPeer {
+        /// Device selected by the caller.
+        expected: DeviceId,
+        /// Device ID claimed in the endpoint's Hello.
+        announced: DeviceId,
     },
-    /// Mutual authentication, a current approval or the profile binding was refused.
-    #[error("peer authentication was refused: {why}")]
-    Authentication {
-        /// The initialization or connection failure without private credentials.
-        why: String,
-    },
+    /// A completed handshake was passed to a host with different link endpoints.
+    #[error("the connection does not belong to this host")]
+    WrongHost,
     /// The listener could not be bound.
     #[error("could not listen on {address}: {why}")]
     Bind {
@@ -42,7 +41,7 @@ pub enum HostError {
     ///
     /// # Why this is reported after the handshake rather than as a handshake failure
     ///
-    /// Because the handshake *succeeded*: the two devices agreed who each other were and what they could do, and the
+    /// Because the handshake *succeeded*: the two devices exchanged IDs and feature lists, and the
     /// answer was that they cannot work together. Collapsing it into a connection failure would tell the user their
     /// network is broken when the real answer is a version.
     #[error("the peer is reachable and the two cannot work together: missing {missing}")]

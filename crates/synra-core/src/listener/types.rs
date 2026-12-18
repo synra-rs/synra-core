@@ -98,8 +98,8 @@ pub enum KernelEventOutcome {
 /// Because running an action needs the plugin set and the intent board, which belong to the host; the listener owns the
 /// connection, not the runtime. The callback is the same seam `FinishedCallback` uses, and it exists for the same reason:
 /// a reply belongs on the connection that asked, so the answer has to be produced **while the link is still open**.
-/// The captured authority accompanies the envelope so deferred consumers can recheck it without
-/// refreshing the connection to a newer approval. The listener refuses unauthenticated links.
+/// The callback receives the ID from the peer's Hello. It must check pairing and
+/// operation permissions before doing work, including after a queue delay.
 pub type KernelEventCallback =
     dyn Fn(&Envelope, &synra_protocol::ids::DeviceId) -> KernelEventOutcome + Send + Sync;
 

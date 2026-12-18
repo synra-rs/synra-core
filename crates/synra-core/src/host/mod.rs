@@ -10,10 +10,9 @@
 //! The composition is where a *sequence* becomes a rule. Dialling is the clearest case:
 //!
 //! 1. The candidate's address comes from the discovery table, which is unauthenticated.
-//! 2. The handshake is what establishes identity, so nothing before it may be believed.
-//! 3. The session is recorded **only after** the handshake, because a session for a device whose identity is unproven is
-//!    a session that attributes work to the wrong peer.
-//! 4. The trust level rises, because a completed connection is better evidence than a datagram.
+//! 2. A plaintext Hello exchanges self-reported device IDs and negotiates features.
+//! 3. The endpoint must announce the requested ID before the session is recorded.
+//! 4. A successful handshake establishes reachability. Pairing and grants are checked separately.
 //!
 //! Any of those in a different order is a bug that no single module's tests can see, which is why this one exists and why
 //! its tests drive two hosts against each other.

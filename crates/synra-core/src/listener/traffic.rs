@@ -11,7 +11,7 @@ use crate::pairing::Service;
 
 use super::{CancelCallback, FinishedCallback, KernelEventCallback, ProgressCallback};
 
-/// Resources shared by the message loop and handlers on an authenticated connection.
+/// Resources shared by the message loop and handlers on a negotiated connection.
 pub(super) struct TrafficContext<'a> {
     pub(super) host: &'a Arc<Mutex<Host>>,
     pub(super) data_dir: &'a Path,

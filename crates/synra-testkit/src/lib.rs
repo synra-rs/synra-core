@@ -14,7 +14,6 @@
 //! * [`transport`] — an in-memory transport, so two kernels can be linked in one process with no sockets. This is
 //!   what makes the end-to-end tests of §4.3 possible without a network.
 //! * [`pair`] — two kernels wired together and already paired, which is the starting point of every integration test.
-//! * [`authentication`] — real device credentials and file-backed trust facts for authenticated host integration tests.
 //!
 //! # The crate is not published
 //!

@@ -2,23 +2,18 @@
 //!
 //! # The split, and why it is where it is
 //!
-//! This crate is the first that performs IO. Everything below it — [`synra_protocol`]'s framing, envelopes and
-//! handshake — is pure, and everything above it is the kernel's state machines. That leaves this crate holding
-//! the authenticated socket boundary and decisions about time and failure:
+//! The protocol defines the frames. The host owns TCP and its plaintext Hello exchange.
+//! This crate supplies the transport state machines used by the host.
 //!
-//! * [`authentication`] — prove possession of an approved device key before exposing a stream.
 //! * [`backoff`] — when to try a peer again, and how long to wait.
 //! * [`liveness`] — whether an open socket is still carrying anything.
 //! * [`write_queue`] — what to do when a peer stops reading.
 //!
 //! The scheduling state machines own no clock and perform no IO, taking the current time from the caller.
-//! Authentication uses real sockets and a bounded monotonic handshake deadline.
 //!
 //! # What is deliberately not here
 //!
-//! No async runtime, UDP or mDNS listener. Listening and discovery belong to the application layer;
-//! authentication takes ownership of an already connected TCP socket. What is here includes an off-by-one in a
-//! backoff, a timeout that fires on one lost packet, an overflow that loses a message silently.
+//! No async runtime, device authentication, sockets or discovery listeners.
 //!
 //! # The three failures this crate exists to prevent
 //!

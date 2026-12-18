@@ -1,11 +1,11 @@
+use super::super::{Host, HostError};
+use super::{A, B, device, host, listening, network_now};
+use crate::link::PeerLink;
+use crate::peer::Flags;
 use synra_protocol::discovery::DeviceAnnouncement;
 use synra_protocol::handshake::PROTOCOL_VERSION;
 use synra_protocol::ids::DeviceId;
 use synra_protocol::session::PlatformKind;
-use crate::link::PeerLink;
-use crate::peer::Flags;
-use super::super::{Host, HostError};
-use super::{A, B, device, host, network_now, listening};
 
 fn accept_bounded(mut server: Host) -> (Host, PeerLink) {
     server.listen_nonblocking().expect("nonblocking listener");
@@ -60,7 +60,7 @@ fn accepting_a_connection_preserves_the_announced_listening_port() {
 }
 
 #[test]
-fn a_discovered_endpoint_cannot_answer_as_another_paired_device() {
+fn an_unexpected_hello_id_cannot_create_a_session() {
     let (server, _server_db, address) = listening(A, "Laptop");
     let (mut client, _client_db) = host(B, "Phone");
     client.set_flags(Flags::production());
@@ -68,6 +68,36 @@ fn a_discovered_endpoint_cannot_answer_as_another_paired_device() {
     let expected = DeviceId::new();
     let result = client.dial(address, expected, network_now());
     serving.join().expect("finished");
-    assert!(matches!(result, Err(HostError::Authentication { .. })));
+    assert_eq!(
+        result.unwrap_err(),
+        HostError::UnexpectedPeer {
+            expected,
+            announced: device(A)
+        }
+    );
     assert!(client.sessions().is_empty());
+}
+
+#[test]
+fn a_handshake_cannot_be_adopted_by_a_different_local_identity() {
+    let (server, _server_db, address) = listening(A, "Laptop");
+    let (client, _client_db) = host(B, "Phone");
+    let (parts, _) = client.dialling_parts();
+    let serving = std::thread::spawn(move || accept_bounded(server));
+    let dialled = crate::host::dial_peer(
+        &parts,
+        Flags::production(),
+        address,
+        device(A),
+        network_now(),
+    )
+    .expect("client Hello");
+    let (mut other, _other_db) = host(&DeviceId::new().to_string(), "Tablet");
+    serving.join().expect("finished");
+    assert_eq!(
+        other.adopt(dialled, network_now()).unwrap_err(),
+        HostError::WrongHost
+    );
+    assert!(other.sessions().is_empty());
+    assert!(other.address_of(device(A)).is_none());
 }

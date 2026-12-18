@@ -36,31 +36,25 @@ pub(super) fn accept_hello(
     } else {
         configuration.accept_stream(stream, flags, now)
     }
+    .map_err(|error| error.to_string())
     .and_then(|accepted| {
         let peer = accepted.negotiated().device_id.to_string();
         let blocked = synra_store::SynraDb::open(&data_dir.join(synra_store::DB_FILE_NAME))
             .and_then(|db| db.paired_device(&peer))
-            .map_err(|error| crate::HostError::Authentication {
-                why: error.to_string(),
-            })?
+            .map_err(|error| error.to_string())?
             .is_some_and(|row| row.blocked);
         if blocked {
-            return Err(crate::HostError::Authentication {
-                why: "this peer is blocked".to_owned(),
-            });
+            return Err("this peer is blocked".to_owned());
         }
         Ok(accepted)
     });
-    handshake.map_err(|error| {
+    handshake.inspect_err(|_| {
         host.lock().count_link_closed("handshake");
-        error.to_string()
     })
 }
 
-/// Authenticates an approved peer and reads business traffic with per-frame authorization checks.
-///
-/// The host must have persistent credentials configured. This wrapper chooses default transfer
-/// callbacks; neither an unknown peer nor a legacy token can bypass the authenticated entry.
+/// Receives traffic after checking Hello and the local block list.
+/// A new device can request pairing. Business handlers must validate their own grants.
 #[must_use]
 pub fn handle(
     host: &Arc<Mutex<Host>>,

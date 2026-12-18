@@ -69,7 +69,7 @@ impl DialConfig {
         })
     }
 }
-/// An authenticated application handshake waiting to be recorded in the host.
+/// A completed application handshake waiting to be recorded in the host.
 #[derive(Debug)]
 pub struct Dialled {
     link: PeerLink,
@@ -78,9 +78,10 @@ pub struct Dialled {
     outbound: bool,
 }
 
-/// Opens an authenticated business connection to the exact requested device outside the host lock.
+/// Dials outside the host lock and checks the ID claimed by the endpoint.
+/// The transport is plaintext. Pairing and operation permissions are checked separately.
 /// # Errors
-/// Refuses missing durable approvals, connection failures, mismatched TLS identities and invalid Hello.
+/// Refuses connection failures, invalid Hello messages and unexpected device IDs.
 pub fn dial_peer(
     ours: &DialConfig,
     flags: Flags,
@@ -91,8 +92,9 @@ pub fn dial_peer(
     let (stream, negotiated) =
         crate::peer::dial(address, &ours.ours, now_ms, flags).map_err(HostError::Handshake)?;
     if negotiated.device_id != peer {
-        return Err(HostError::Authentication {
-            why: "the endpoint answered as a different device".to_owned(),
+        return Err(HostError::UnexpectedPeer {
+            expected: peer,
+            announced: negotiated.device_id,
         });
     }
     let link = PeerLink::new(
@@ -111,7 +113,7 @@ pub fn dial_peer(
 }
 // The rest of `impl Host`, whose first part is in `kernel`.
 impl Host {
-    /// Clones authentication and profile metadata for network IO outside the host mutex.
+    /// Clones the local announcement and handshake settings for network IO outside the host mutex.
     #[must_use]
     pub fn dialling_parts(&self) -> (DialConfig, Flags) {
         (
@@ -122,7 +124,7 @@ impl Host {
         )
     }
 
-    /// Records an authenticated connection without network IO.
+    /// Records a completed handshake without network IO.
     /// # Errors
     /// Refuses a connection belonging to another local identity or an invalid session transition.
     pub fn adopt(&mut self, dialled: Dialled, now_ms: u64) -> Result<PeerLink, HostError> {
@@ -130,7 +132,7 @@ impl Host {
             .map(|(link, _)| link)
     }
 
-    /// Records the authenticated connection and returns the resulting lifecycle events.
+    /// Records the connection and returns the resulting lifecycle events.
     /// # Errors
     /// Refuses mismatched local identities and failed session transitions.
     pub fn adopt_with_events(
@@ -145,9 +147,7 @@ impl Host {
             outbound,
         } = dialled;
         if link.local() != self.identity.device_id || link.peer() != negotiated.device_id {
-            return Err(HostError::Authentication {
-                why: "connection identities do not match this host".to_owned(),
-            });
+            return Err(HostError::WrongHost);
         }
         let (key, mut events) = self.sessions.open(
             SessionId::new(),
@@ -188,9 +188,8 @@ impl Host {
     ///
     /// # The order is the rule
     ///
-    /// The session is created **after** the handshake, because the handshake is what establishes identity — a session
-    /// for a device whose identity is unproven is one that attributes work to the wrong peer. And the trust level rises
-    /// only once the connection completed, because a datagram is a hint and a connection is evidence.
+    /// Create a session only after the peer announces the expected ID and negotiates features.
+    /// This confirms that a compatible endpoint answered. It cannot prove who controls it.
     ///
     /// ★ **A caller that already holds the host's lock should not use this.** It is [`dial_peer`] and [`Host::adopt`] in
     /// one call, which is right for a test and wrong for a command: the lock ends up held across the exchange. The four
@@ -264,7 +263,7 @@ impl Host {
 }
 
 impl Dialled {
-    /// Returns the authenticated, generation-bound link without exposing its socket or changing its identities.
+    /// Returns the negotiated link. Callers still need to check operation permissions.
     #[must_use]
     pub fn into_link(self) -> PeerLink {
         self.link

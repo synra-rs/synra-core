@@ -23,7 +23,7 @@ pub enum TransferFailure {
     Connection,
     /// The transfer ran out of time.
     TimedOut,
-    /// The authenticated link's grant was revoked or could no longer be checked.
+    /// The transfer permission was revoked or could no longer be checked.
     Authorization,
     /// A peer rejected the transfer or reported a local problem.
     PeerAborted(TransferAbortReason),

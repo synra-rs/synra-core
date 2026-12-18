@@ -100,7 +100,7 @@ impl Board {
         self.raise_with_trace(source, choice, origin, request_id, None, now_ms)
     }
 
-    /// Receive authenticated remote work while retaining the originating operation's trace.
+    /// Receive remote work admitted by the caller while retaining the originating operation's trace.
     /// A duplicate keeps the original trace and outcome, even if the new envelope claims another trace.
     pub fn receive(
         &mut self,

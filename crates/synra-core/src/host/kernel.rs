@@ -24,7 +24,6 @@ pub struct Host {
     pub(super) listener: Option<TcpListener>,
     /// Flags a handshake runs under.
     pub(super) flags: Flags,
-    /// Authentication is unavailable until persistent credentials have been initialized.
     /// Envelopes sent, for a report.
     pub(super) sent: u64,
     /// Where this host's numbers go, when anybody is keeping them.
@@ -80,7 +79,7 @@ impl Host {
         std::sync::Arc::clone(&self.pairing)
     }
 
-    /// A host with chosen flags; authenticated handshakes always retain a finite total IO budget.
+    /// A host with explicit handshake flags, including the IO timeout.
     #[must_use]
     pub fn with_flags(identity: Identity, local: LocalPeer, flags: Flags) -> Self {
         let mut host = Self::new(identity, local);

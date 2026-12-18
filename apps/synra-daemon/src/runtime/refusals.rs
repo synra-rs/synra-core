@@ -11,8 +11,8 @@ use synra_protocol::error::ErrorCode;
 /// would leave the client unable to say anything but the message the kernel wrote.
 pub(super) fn refusal_of(error: &HostError) -> Refusal {
     let code = match error {
-        HostError::NetworkUnavailable { .. } => ErrorCode::Unsupported,
-        HostError::Authentication { .. } => ErrorCode::NotPaired,
+        HostError::UnexpectedPeer { .. } => ErrorCode::TransportNotOpen,
+        HostError::WrongHost => ErrorCode::Internal,
         HostError::Link(synra_core::link::LinkError::Unauthorized) => ErrorCode::NotPaired,
         HostError::Link(synra_core::link::LinkError::AuthorizationUnavailable { .. }) => {
             ErrorCode::Internal
