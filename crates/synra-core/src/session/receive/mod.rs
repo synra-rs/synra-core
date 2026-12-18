@@ -8,6 +8,9 @@
 
 mod flow;
 mod model;
+mod receipt;
+
+pub(crate) use receipt::{confirm, failure_reason};
 
 pub use model::{InboundProgress, Received, Receiving, bundle_of, version_of};
 

@@ -2,15 +2,13 @@ use std::path::Path;
 
 use synra_protocol::envelope::Envelope;
 use synra_protocol::ids::{TraceId, TransferId};
-use synra_protocol::session::{
-    TransferAbort, TransferAbortReason, TransferComplete, TransferRequest,
-};
+use synra_protocol::session::{TransferAbort, TransferComplete, TransferRequest};
 
 use crate::link::{Inbound, LinkError, PeerLink};
 use crate::transfer::{ObjectDigest, TransferError, TransferReceiver};
 
 use super::super::types::SessionError;
-use super::super::wire::{Message, classify, envelope_for, payload_of};
+use super::super::wire::{Message, classify, payload_of};
 use super::{InboundProgress, Received, Receiving, bundle_of, version_of};
 
 impl Receiving {
@@ -143,6 +141,48 @@ impl Receiving {
         now_ms: i64,
         deadline: std::time::Instant,
     ) -> Result<Received, SessionError> {
+        match self.absorb_staged(link, deadline) {
+            Ok(verified @ Received::Verified { .. }) => {
+                // Direct receivers already use their final path. The digest has been
+                // checked against both the request and the sender's completion.
+                super::confirm(
+                    link,
+                    self.transfer_id(),
+                    self.receiver.expected_digest(),
+                    self.trace_id,
+                    now_ms,
+                )?;
+                Ok(verified)
+            }
+            Err(SessionError::Transfer(
+                error @ (TransferError::DigestMismatch { .. }
+                | TransferError::CompletionMismatch { .. }
+                | TransferError::Incomplete { .. }
+                | TransferError::Read { .. }
+                | TransferError::Write { .. }),
+            )) => {
+                crate::abort(
+                    link,
+                    self.transfer_id(),
+                    super::failure_reason(&error),
+                    self.trace_id,
+                    now_ms,
+                )?;
+                Ok(Received::Failed {
+                    transfer_id: self.transfer_id(),
+                    why: error.to_string(),
+                })
+            }
+            other => other,
+        }
+    }
+
+    // The interactive listener must close the file and publish it before replying.
+    pub(crate) fn absorb_staged(
+        &mut self,
+        link: &mut PeerLink,
+        deadline: std::time::Instant,
+    ) -> Result<Received, SessionError> {
         // ★ A quiet link is not a closed one, and this is the read a receiver spends most of a transfer sitting on. An
         // earlier version propagated the socket's timeout with `?`, so the caller saw a link failure and closed the
         // connection — while the sender's completion was on its way down the same stream, one frame behind the last block.
@@ -182,55 +222,11 @@ impl Receiving {
                             expected: self.receiver.transfer_id().to_string(),
                         });
                     }
-                    match self.receiver.finish(&complete.digest) {
-                        Ok(digest) => {
-                            // ★ The confirmation goes back, and it carries the digest **the receiver verified** — not a
-                            // second opinion. The design's `CompletionMismatch` check is for the sender's message
-                            // disagreeing with its own earlier request, which `finish` refuses before reading the file.
-                            let confirmation = TransferComplete {
-                                transfer_id: self.receiver.transfer_id(),
-                                digest: complete.digest,
-                            };
-                            let reply = envelope_for(
-                                Message::Complete,
-                                link.local(),
-                                link.peer(),
-                                self.trace_id,
-                                now_ms,
-                                &confirmation,
-                            )?;
-                            link.send(&reply)?;
-                            Ok(Received::Verified {
-                                transfer_id: self.receiver.transfer_id(),
-                                digest: digest.encoded().to_owned(),
-                            })
-                        }
-                        Err(error) => {
-                            // The object did not verify. The sender is told why, so it can distinguish "the bytes were
-                            // wrong" from "you never finished".
-                            let reason = match error {
-                                TransferError::Incomplete { .. } => TransferAbortReason::IoError,
-                                _ => TransferAbortReason::DigestMismatch,
-                            };
-                            let notice = TransferAbort {
-                                transfer_id: self.receiver.transfer_id(),
-                                reason,
-                            };
-                            let reply = envelope_for(
-                                Message::Abort,
-                                link.local(),
-                                link.peer(),
-                                self.trace_id,
-                                now_ms,
-                                &notice,
-                            )?;
-                            link.send(&reply)?;
-                            Ok(Received::Failed {
-                                transfer_id: self.receiver.transfer_id(),
-                                why: error.to_string(),
-                            })
-                        }
-                    }
+                    let digest = self.receiver.finish(&complete.digest)?;
+                    Ok(Received::Verified {
+                        transfer_id: self.receiver.transfer_id(),
+                        digest: digest.encoded().to_owned(),
+                    })
                 }
                 Some(Message::Abort) => {
                     let abort: TransferAbort = payload_of(&envelope, "abort")?;

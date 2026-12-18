@@ -66,14 +66,9 @@ impl TransferReceiver {
             .create(true)
             .truncate(true)
             .open(destination)
-            .map_err(|error| TransferError::Write {
-                path: destination.to_path_buf(),
-                why: error.to_string(),
-            })?;
-        file.set_len(request.byte_length).map_err(|error| TransferError::Write {
-            path: destination.to_path_buf(),
-            why: error.to_string(),
-        })?;
+            .map_err(|error| TransferError::write(destination, &error))?;
+        file.set_len(request.byte_length)
+            .map_err(|error| TransferError::write(destination, &error))?;
 
         let blocks = plan_blocks(request.byte_length, request.chunk_size)?;
         let total = u32::try_from(blocks.len()).unwrap_or(u32::MAX);
@@ -157,10 +152,7 @@ impl TransferReceiver {
         self.file
             .seek(SeekFrom::Start(block.offset))
             .and_then(|_| self.file.write_all(data))
-            .map_err(|error| TransferError::Write {
-                path: self.path.clone(),
-                why: error.to_string(),
-            })?;
+            .map_err(|error| TransferError::write(&self.path, &error))?;
 
         self.have.set(index);
         // Saturating, because the count is a report and a wrap would make a completed transfer look empty.
@@ -202,10 +194,7 @@ impl TransferReceiver {
 
         // Flushed before it is read back, because the bytes are in the operating system's cache rather than on the disk and
         // a second handle would not necessarily see them.
-        self.file.flush().map_err(|error| TransferError::Write {
-            path: self.path.clone(),
-            why: error.to_string(),
-        })?;
+        self.file.flush().map_err(|error| TransferError::write(&self.path, &error))?;
 
         let mut reader = std::fs::File::open(&self.path).map_err(|error| TransferError::Read {
             path: self.path.clone(),
@@ -219,6 +208,11 @@ impl TransferReceiver {
             });
         }
         Ok(actual)
+    }
+
+    /// Check for delayed write failures once, before publishing a verified download.
+    pub(crate) fn sync_data(&self) -> Result<(), TransferError> {
+        self.file.sync_data().map_err(|error| TransferError::write(&self.path, &error))
     }
 
     /// The declared length.

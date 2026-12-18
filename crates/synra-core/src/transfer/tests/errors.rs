@@ -8,7 +8,11 @@ use super::super::TransferError;
 fn every_error_explains_itself() {
     let errors = [
         TransferError::Read { path: PathBuf::from("/tmp/a"), why: "denied".to_owned() },
-        TransferError::Write { path: PathBuf::from("/tmp/b"), why: "full".to_owned() },
+        TransferError::Write {
+            path: PathBuf::from("/tmp/b"),
+            kind: std::io::ErrorKind::StorageFull,
+            why: "full".to_owned(),
+        },
         TransferError::ChunkSize { size: 0, max: 256 },
         TransferError::UnknownTransfer(TransferId::new()),
         TransferError::BlockTooLong { len: 9, size: 4 },

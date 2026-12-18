@@ -11,7 +11,8 @@ use super::{PairingResult, connection::accept_hello, pairing::answer_pairing};
 use crate::supervisor::Cancellation;
 use crate::{Message, PeerLink, Received, Receiving, SessionError, SharedHost};
 
-use crate::transfer::MAX_BLOCKS;
+use crate::session::receive::{confirm, failure_reason};
+use crate::transfer::{MAX_BLOCKS, TransferError};
 const IDLE: Duration = Duration::from_secs(120);
 
 /// A pairing round has its own user decision. Files still need host approval.
@@ -161,25 +162,62 @@ impl IncomingTransfer {
     ///
     /// # Errors
     /// Returns a session error if the sender is already gone.
-    pub fn refuse(mut self, now_ms: i64) -> Result<(), SessionError> {
+    pub fn refuse(self, now_ms: i64) -> Result<(), SessionError> {
+        self.reject(TransferAbortReason::UserCancelled, now_ms)
+    }
+
+    /// Report a failed staging allocation after the user has approved reception.
+    /// No local storage details cross the wire.
+    ///
+    /// # Errors
+    /// Returns a session error if the peer cannot receive the abort.
+    pub fn storage_unavailable(self, now_ms: i64) -> Result<(), SessionError> {
+        self.reject(TransferAbortReason::IoError, now_ms)
+    }
+
+    fn reject(mut self, reason: TransferAbortReason, now_ms: i64) -> Result<(), SessionError> {
         crate::abort(
             &mut self.link,
             self.request.transfer_id,
-            TransferAbortReason::UserCancelled,
+            reason,
             self.envelope.trace_id,
             now_ms,
         )?;
         Ok(())
     }
 
-    /// Receive into an unused path in a private staging directory owned by the host.
-    /// The caller removes the entire staging directory on any failure. Only a
-    /// verified and acknowledged object can be retained.
+    /// Verify in private staging, close the file, then call `publish` exactly once.
+    /// A sender can only receive success after publication. A lost reply cannot
+    /// roll back local storage. The caller owns cleanup on earlier failures.
     ///
     /// # Errors
     /// Returns a session error on timeout, cancellation, I/O or failed verification.
-    pub fn receive(
+    pub fn receive<T>(
         mut self,
+        destination: &Path,
+        clock: fn() -> i64,
+        progress: impl FnMut(u64),
+        publish: impl FnOnce() -> std::io::Result<T>,
+    ) -> Result<T, SessionError> {
+        let result = self.stage(destination, clock, progress).and_then(|()| {
+            publish().map_err(|error| TransferError::write(destination, &error).into())
+        });
+        let trace = self.envelope.trace_id;
+        let id = self.request.transfer_id;
+        match &result {
+            Ok(_) => {
+                let _ = confirm(&mut self.link, id, &self.request.digest, trace, clock());
+            }
+            Err(SessionError::Transfer(error)) => {
+                let _ = crate::abort(&mut self.link, id, failure_reason(error), trace, clock());
+            }
+            Err(_) => {}
+        }
+        result
+    }
+
+    fn stage(
+        &mut self,
         destination: &Path,
         clock: fn() -> i64,
         mut progress: impl FnMut(u64),
@@ -195,7 +233,7 @@ impl IncomingTransfer {
             if Instant::now() >= deadline {
                 return Err(SessionError::TimedOut);
             }
-            match receiving.absorb(&mut self.link, clock(), deadline)? {
+            match receiving.absorb_staged(&mut self.link, deadline)? {
                 Received::Block { duplicate, .. } => {
                     crate::report_progress(&mut self.link, receiving.receiver(), trace, clock())?;
                     if !duplicate {
@@ -203,17 +241,11 @@ impl IncomingTransfer {
                         progress(receiving.receiver().bytes_received());
                     }
                 }
-                Received::Verified { .. } => return Ok(()),
+                Received::Verified { .. } => return Ok(receiving.receiver().sync_data()?),
                 Received::Ignored if Instant::now() >= deadline => {
                     return Err(SessionError::TimedOut);
                 }
                 Received::Aborted { reason, .. } => return Err(SessionError::Aborted { reason }),
-                Received::Failed { why, .. } => {
-                    return Err(SessionError::Payload {
-                        message: "transfer",
-                        why,
-                    });
-                }
                 _ => {
                     return Err(SessionError::Payload {
                         message: "transfer",
@@ -224,6 +256,9 @@ impl IncomingTransfer {
         }
     }
 }
+
+#[cfg(test)]
+mod publication;
 
 #[cfg(test)]
 mod tests {

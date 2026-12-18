@@ -1,4 +1,5 @@
-use std::path::PathBuf;
+use std::io;
+use std::path::{Path, PathBuf};
 
 use synra_protocol::ids::TransferId;
 
@@ -18,6 +19,8 @@ pub enum TransferError {
     /// The file could not be written.
     #[error("could not write {}: {why}", path.display())]
     Write {
+        /// Machine-readable local failure, never sent to the peer.
+        kind: io::ErrorKind,
         /// Which file.
         path: PathBuf,
         /// What the operating system said.
@@ -101,4 +104,14 @@ pub enum TransferError {
     /// The chunk size in the request is unusable.
     #[error("the sender offered a chunk size of {0}, which is zero")]
     ZeroChunkSize(u32),
+}
+
+impl TransferError {
+    pub(crate) fn write(path: &Path, error: &io::Error) -> Self {
+        Self::Write {
+            path: path.to_owned(),
+            kind: error.kind(),
+            why: error.to_string(),
+        }
+    }
 }
