@@ -78,6 +78,8 @@ pub trait Host {
     fn platform_read_clipboard() -> Outcome;
     /// `platform-write-clipboard`. Requires `platform:write-clipboard`. The contract documents it.
     fn platform_write_clipboard(text: String) -> Outcome;
+    /// `platform-read-selection`. Requires `platform:read-selection`. The contract documents it.
+    fn platform_read_selection() -> Outcome;
     /// `platform-capabilities`. Ungated: it reads a fact about the environment.
     fn platform_capabilities() -> Vec<String>;
     /// `action-declare`. Requires `action:declare:*`. The contract documents it.

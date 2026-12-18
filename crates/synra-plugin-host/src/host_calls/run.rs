@@ -205,6 +205,7 @@ impl HostCalls<'_> {
             "platform-notify" => self.platform(PlatformAction::Notify, argument),
             "platform-read-clipboard" => self.platform(PlatformAction::ReadClipboard, argument),
             "platform-write-clipboard" => self.platform(PlatformAction::WriteClipboard, argument),
+            "platform-read-selection" => self.platform(PlatformAction::ReadSelection, ""),
 
             // ── Actions ───────────────────────────────────────────────────────────────────────────────
             "action-declare" => {

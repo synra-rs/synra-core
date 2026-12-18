@@ -56,6 +56,7 @@ fn every_function_in_the_contract_reaches_the_host_rather_than_an_unknown_functi
         ("platform-notify", r#"{"title":"t","body":"b"}"#),
         ("platform-read-clipboard", ""),
         ("platform-write-clipboard", "text"),
+        ("platform-read-selection", ""),
         ("action-declare", r#"{"name":"greet","schema":"{}"}"#),
         (
             "action-invoke",
@@ -206,7 +207,7 @@ fn the_host_implements_every_function_the_contract_declares_and_no_others() {
     assert_eq!(implemented.len(), provided().len());
     // The count is written down as well as derived, because a *contract* change is a decision rather than a
     // consequence: a function added to the WIT file without anybody noticing is what this number is here to catch.
-    assert_eq!(implemented.len(), 39, "the contract's own count");
+    assert_eq!(implemented.len(), 40, "the contract's own count");
     for (function, import) in &implemented {
         assert!(
             import.ends_with(&format!("#{function}")),

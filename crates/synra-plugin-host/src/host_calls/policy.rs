@@ -55,6 +55,7 @@ impl HostCalls<'_> {
         "platform-simulate-keys",
         "platform-notify",
         "platform-write-clipboard",
+        "platform-read-selection",
         "action-declare",
         "action-invoke",
     ];

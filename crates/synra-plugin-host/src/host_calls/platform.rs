@@ -1,4 +1,4 @@
-/// The seven actions `platform:*` covers, as the host names them.
+/// The actions `platform:*` covers, as the host names them.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 #[non_exhaustive]
 pub enum PlatformAction {
@@ -16,6 +16,8 @@ pub enum PlatformAction {
     ReadClipboard,
     /// Write the clipboard.
     WriteClipboard,
+    /// Request one reviewed text selection without clipboard access.
+    ReadSelection,
 }
 
 impl PlatformAction {
@@ -28,6 +30,7 @@ impl PlatformAction {
         Self::Notify,
         Self::ReadClipboard,
         Self::WriteClipboard,
+        Self::ReadSelection,
     ];
 
     /// The name the contract uses.
@@ -41,6 +44,7 @@ impl PlatformAction {
             Self::Notify => "notify",
             Self::ReadClipboard => "readClipboard",
             Self::WriteClipboard => "writeClipboard",
+            Self::ReadSelection => "readSelection",
         }
     }
 
@@ -61,6 +65,7 @@ impl PlatformAction {
             Self::Notify => "platform:notify",
             Self::ReadClipboard => "platform:read-clipboard",
             Self::WriteClipboard => "platform:write-clipboard",
+            Self::ReadSelection => "platform:read-selection",
         }
     }
 

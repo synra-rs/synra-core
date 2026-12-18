@@ -119,6 +119,26 @@ fn approval_needs_both_the_exact_effect_and_the_subscription() {
     }
     let keys = CapabilitySet::parse_all([watch, "platform:simulate-keys"]).unwrap();
     assert!(recipient.authorize(&keys).is_ok());
+    recipient.action = ReviewAction::ReadSelection;
+    let target = format!("device:send:{}", recipient.peer);
+    let selection = "platform:read-selection";
+    for caps in [
+        vec![watch, selection],
+        vec![watch, "platform:read-clipboard", &target],
+        vec![
+            watch,
+            selection,
+            "device:send:11111111-1111-4111-8111-111111111111",
+        ],
+    ] {
+        assert!(
+            recipient
+                .authorize(&CapabilitySet::parse_all(caps).unwrap())
+                .is_err()
+        );
+    }
+    let allowed = CapabilitySet::parse_all([watch, selection, &target]).unwrap();
+    assert!(recipient.authorize(&allowed).is_ok());
     recipient.action = ReviewAction::OpenUrl;
     assert!(recipient.authorize(&keys).is_err());
     assert!(recipient.authorize(&clipboard).is_err());

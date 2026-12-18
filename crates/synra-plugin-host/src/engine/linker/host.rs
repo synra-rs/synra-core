@@ -149,6 +149,10 @@ impl host::Host for StoreData {
         )?)?)
     }
 
+    fn platform_read_selection(&mut self) -> wasmtime::Result<Outcome> {
+        Ok(outcome(self, "platform-read-selection", ""))
+    }
+
     fn platform_read_clipboard(&mut self) -> wasmtime::Result<Outcome> {
         Ok(outcome(self, "platform-read-clipboard", ""))
     }

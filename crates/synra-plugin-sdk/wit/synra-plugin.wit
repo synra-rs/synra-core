@@ -447,6 +447,11 @@ interface host {
     /// @capability("platform:write-clipboard")
     platform-write-clipboard: func(text: string) -> outcome;
 
+    /// Request a local selection preview during a direct incoming event. The outcome
+    /// contains an approval ID. Only the private completion may contain approved text.
+    /// @capability("platform:read-selection")
+    platform-read-selection: func() -> outcome;
+
     /// Which platform actions this host can perform at all.
     ///
     /// Ungated: a plugin deciding whether to offer a menu item needs to know whether the host can do the thing, and

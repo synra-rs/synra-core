@@ -28,6 +28,8 @@ pub enum PlatformAction {
     ReadClipboard,
     /// Replace the clipboard's contents.
     WriteClipboard,
+    /// Request one reviewed text selection without clipboard access.
+    ReadSelection,
     /// Show a notification.
     Notify,
 }
@@ -43,6 +45,7 @@ impl PlatformAction {
             Self::SimulateKeys => "platform:simulate-keys",
             Self::ReadClipboard => "platform:read-clipboard",
             Self::WriteClipboard => "platform:write-clipboard",
+            Self::ReadSelection => "platform:read-selection",
             Self::Notify => "platform:notify",
         }
     }
@@ -66,16 +69,15 @@ impl PlatformAction {
     /// foreground interaction — a plugin that types while the user is elsewhere is acting without them.
     #[must_use]
     pub const fn needs_visible_indicator(self) -> bool {
-        matches!(self, Self::SimulateKeys | Self::ReadClipboard)
+        matches!(self, Self::SimulateKeys | Self::ReadClipboard | Self::ReadSelection)
     }
 
     /// Whether granting this one is the user's decision alone, and off by default.
     ///
-    /// Only simulating keys. It is the one action that lets a plugin drive *other* applications, and the design
-    /// document is explicit that it must not be granted by default and must be shown in red.
+    /// Driving other applications and sharing their contents both require explicit consent.
     #[must_use]
     pub const fn is_off_by_default(self) -> bool {
-        matches!(self, Self::SimulateKeys)
+        matches!(self, Self::SimulateKeys | Self::ReadSelection)
     }
 
     /// A sentence naming the risk, for the consent screen.
@@ -88,6 +90,7 @@ impl PlatformAction {
             Self::SimulateKeys => "can type into your other applications, as if you were typing",
             Self::ReadClipboard => "can read whatever is on your clipboard, including passwords",
             Self::WriteClipboard => "can replace what is on your clipboard",
+            Self::ReadSelection => "can receive the selected text you approve for sharing",
             Self::Notify => "can show notifications",
         }
     }

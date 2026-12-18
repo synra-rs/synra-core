@@ -46,6 +46,7 @@ impl Capability {
             (Domain::Platform, "notify") => "show notifications".to_owned(),
             (Domain::Platform, "simulate-keys") => "type on your behalf".to_owned(),
             (Domain::Platform, "read-clipboard") => "read your clipboard".to_owned(),
+            (Domain::Platform, "read-selection") => "request selected text for your review".to_owned(),
             (Domain::Platform, "write-clipboard") => "change your clipboard".to_owned(),
             // Kept for a legacy declaration that reached this far without canonicalisation; the manifest reader and the
             // store migration are what make it rare, and the prompt still has to say something a user can read.

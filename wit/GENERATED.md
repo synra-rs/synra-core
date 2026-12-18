@@ -1,12 +1,12 @@
 synra:plugin@1.0.0
 world plugin
-import host (39 function(s))
+import host (40 function(s))
 export lifecycle (5 function(s))
 export share (2 function(s))
 export actions (1 function(s))
 export views (4 function(s))
 export gestures (1 function(s))
-30 gated function(s), 9 ungated, 25 distinct capabilit(ies)
+31 gated function(s), 9 ungated, 26 distinct capabilit(ies)
 
 ungated:
   env-sdk-version: reads a fact about the environment
@@ -36,6 +36,7 @@ gated:
   platform-open-path: platform:open-path
   platform-open-url: platform:open-url
   platform-read-clipboard: platform:read-clipboard
+  platform-read-selection: platform:read-selection
   platform-reveal-path: platform:reveal-path
   platform-simulate-keys: platform:simulate-keys
   platform-write-clipboard: platform:write-clipboard
@@ -70,6 +71,7 @@ capabilities:
   platform:open-path
   platform:open-url
   platform:read-clipboard
+  platform:read-selection
   platform:reveal-path
   platform:simulate-keys
   platform:write-clipboard

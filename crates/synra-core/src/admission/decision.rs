@@ -210,6 +210,7 @@ pub fn host_requirement(capability: &Capability) -> Option<PlatformAction> {
         "simulate-keys" => Some(PlatformAction::SimulateKeys),
         "read-clipboard" => Some(PlatformAction::ReadClipboard),
         "write-clipboard" => Some(PlatformAction::WriteClipboard),
+        "read-selection" => Some(PlatformAction::ReadSelection),
         "notify" => Some(PlatformAction::Notify),
         _ => None,
     }

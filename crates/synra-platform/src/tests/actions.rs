@@ -9,6 +9,7 @@ fn every_action_has_its_own_capability() {
         PlatformAction::OpenPath,
         PlatformAction::RevealPath,
         PlatformAction::SimulateKeys,
+        PlatformAction::ReadSelection,
         PlatformAction::ReadClipboard,
         PlatformAction::WriteClipboard,
         PlatformAction::Notify,
@@ -29,9 +30,7 @@ fn every_action_has_its_own_capability() {
 }
 
 #[test]
-fn only_simulating_keys_is_off_by_default() {
-    // It is the one action that lets a plugin drive other applications, and the design document requires it to
-    // be a separate, default-off authorisation.
+fn typing_and_selection_are_off_by_default() {
     for action in [
         PlatformAction::OpenUrl,
         PlatformAction::OpenPath,
@@ -43,6 +42,7 @@ fn only_simulating_keys_is_off_by_default() {
         assert!(!action.is_off_by_default(), "{action}");
     }
     assert!(PlatformAction::SimulateKeys.is_off_by_default());
+    assert!(PlatformAction::ReadSelection.is_off_by_default());
 }
 
 #[test]
@@ -51,6 +51,7 @@ fn the_silent_actions_are_the_ones_needing_an_indicator() {
     // something else.
     assert!(PlatformAction::SimulateKeys.needs_visible_indicator());
     assert!(PlatformAction::ReadClipboard.needs_visible_indicator());
+    assert!(PlatformAction::ReadSelection.needs_visible_indicator());
     assert!(!PlatformAction::WriteClipboard.needs_visible_indicator());
     assert!(!PlatformAction::Notify.needs_visible_indicator());
     // And the visible ones do not need an extra indicator, because they are their own.
@@ -67,6 +68,7 @@ fn every_action_names_its_risk() {
         PlatformAction::OpenPath,
         PlatformAction::RevealPath,
         PlatformAction::SimulateKeys,
+        PlatformAction::ReadSelection,
         PlatformAction::ReadClipboard,
         PlatformAction::WriteClipboard,
         PlatformAction::Notify,
@@ -84,6 +86,7 @@ fn action_capabilities_parse_as_capabilities() {
         PlatformAction::OpenPath,
         PlatformAction::RevealPath,
         PlatformAction::SimulateKeys,
+        PlatformAction::ReadSelection,
         PlatformAction::ReadClipboard,
         PlatformAction::WriteClipboard,
         PlatformAction::Notify,

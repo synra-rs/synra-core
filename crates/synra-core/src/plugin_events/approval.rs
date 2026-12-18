@@ -13,6 +13,7 @@ use synra_protocol::{
     DeviceId, ErrorCode, PluginId, RequestId, SynraError, TraceId, event::EventName,
 };
 
+mod decision;
 #[cfg(test)]
 mod tests;
 
@@ -101,6 +102,8 @@ pub enum ReviewAction {
     OpenApplication,
     /// Deliver a fixed shortcut to a locally reviewed foreground target.
     SimulateKeys,
+    /// Share a locally previewed selection once with the requesting instance.
+    ReadSelection,
 }
 
 impl ReviewAction {
@@ -112,6 +115,7 @@ impl ReviewAction {
             Self::OpenUrl => "platform:open-url",
             Self::OpenApplication => "platform:open-path",
             Self::SimulateKeys => "platform:simulate-keys",
+            Self::ReadSelection => "platform:read-selection",
         }
     }
 }
@@ -128,6 +132,9 @@ pub(super) struct Recipient {
 impl Recipient {
     pub(super) fn authorize(&self, grants: &CapabilitySet) -> Result<(), SynraError> {
         policy::require(grants, self.action.capability())?;
+        if self.action == ReviewAction::ReadSelection {
+            policy::require(grants, &format!("device:send:{}", self.peer))?;
+        }
         policy::require(grants, &format!("event:subscribe:{}", self.event.as_str()))
     }
 
@@ -152,7 +159,7 @@ pub struct ActionApproval {
     cause: context::Cause,
 }
 
-/// The result reported to the originating plugin. No user content or native errors are returned.
+/// Status reported to the originating plugin. Only an approved selection may include text.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Serialize)]
 #[serde(rename_all = "camelCase")]
 pub enum ActionOutcome {
@@ -218,76 +225,5 @@ impl EventService {
             deadline: Instant::now() + Duration::from_secs(30),
             cause,
         })
-    }
-}
-
-impl ActionApproval {
-    /// Local approval ID, also used for the private result callback.
-    #[must_use]
-    pub const fn id(&self) -> RequestId {
-        self.ticket
-    }
-
-    /// Peer claimed by the incoming transport and checked against this pairing.
-    #[must_use]
-    pub const fn peer(&self) -> DeviceId {
-        self.recipient.peer
-    }
-
-    /// Consent revision captured by the incoming handler.
-    #[must_use]
-    pub const fn revision(&self) -> i64 {
-        self.recipient.revision
-    }
-
-    /// Remaining human review time.
-    #[must_use]
-    pub fn remaining(&self) -> Duration {
-        self.deadline.saturating_duration_since(Instant::now())
-    }
-
-    /// Called outside the guest worker. A host must supply the exact reviewed value to the corresponding adapter.
-    /// Completion delivery is best effort. A full callback queue must never repeat an action.
-    /// # Errors
-    /// Refuses a changed runtime, removed pairing or revoked grant before calling the adapter.
-    pub fn resolve(
-        self,
-        approved: bool,
-        execute: impl FnOnce(ReviewAction) -> bool,
-    ) -> Result<ActionOutcome, SynraError> {
-        let service = &self.service;
-        let plugins = {
-            let state = service.state.lock();
-            if state.stopping || state.runtime != Some(self.recipient.source.runtime) {
-                return Err(stale());
-            }
-            state.plugins.upgrade().ok_or_else(stale)?
-        };
-        self.recipient.check(service, &plugins.lock())?;
-        let (_, grants) = service.policy(&self.recipient.source)?;
-        self.recipient.authorize(&grants)?;
-        let result = if self.remaining().is_zero() {
-            ActionOutcome::Expired
-        } else if !approved {
-            ActionOutcome::Declined
-        } else if execute(self.recipient.action) {
-            ActionOutcome::Completed
-        } else {
-            ActionOutcome::Failed
-        };
-        let payload =
-            serde_json::json!({"action": self.recipient.action.capability(),"status":result});
-        let _ = service.enqueue(Pending {
-            event: EventName::parse(ACTION_COMPLETED).map_err(policy::invalid)?,
-            from: self.recipient.peer,
-            source: Origin::Approval(self.recipient),
-            request: self.ticket,
-            trace: self.trace,
-            bytes: payload.to_string().len(),
-            payload,
-            deadline: Instant::now() + EVENT_TTL,
-            cause: self.cause,
-        });
-        Ok(result)
     }
 }

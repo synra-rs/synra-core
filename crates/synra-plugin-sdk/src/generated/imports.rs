@@ -80,6 +80,8 @@ pub const PLATFORM_NOTIFY_IMPORT: &str = "synra:plugin/host#platform-notify";
 pub const PLATFORM_READ_CLIPBOARD_IMPORT: &str = "synra:plugin/host#platform-read-clipboard";
 /// The import name for `platform-write-clipboard`.
 pub const PLATFORM_WRITE_CLIPBOARD_IMPORT: &str = "synra:plugin/host#platform-write-clipboard";
+/// The import name for `platform-read-selection`.
+pub const PLATFORM_READ_SELECTION_IMPORT: &str = "synra:plugin/host#platform-read-selection";
 /// The import name for `platform-capabilities`.
 pub const PLATFORM_CAPABILITIES_IMPORT: &str = "synra:plugin/host#platform-capabilities";
 /// The import name for `action-declare`.
