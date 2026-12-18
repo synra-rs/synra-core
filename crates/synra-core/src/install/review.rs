@@ -165,6 +165,25 @@ impl ReviewedPackage {
         Ok(())
     }
 
+    /// Apply automatic update gates to these verified bytes, retaining their original
+    /// registry provenance. The caller must serialize lifecycle changes at commit.
+    ///
+    /// # Errors
+    /// Refuses a first install, a changed authority, or an update requiring consent.
+    pub fn into_automatic(
+        self,
+        db: &SynraDb,
+        plugins: &Path,
+        policy: synra_plugin_api::update::UpdatePolicy,
+    ) -> Result<super::PreparedUpdate, InstallRefusal> {
+        if self.previous.is_none() || revision(db, self.manifest().id.as_str())? != self.revision {
+            return Err(error(
+                "automatic replacement requires an unchanged installation",
+            ));
+        }
+        super::automatic::from_prepared(db, plugins, self.prepared, policy)
+    }
+
     /// Commit the reviewed files. The caller serializes changes to the same profile.
     ///
     /// # Errors

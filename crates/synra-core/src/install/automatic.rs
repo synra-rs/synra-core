@@ -95,6 +95,15 @@ pub fn prepare_automatic_update(
         host,
         super::intent::Intent::Replace,
     )?;
+    from_prepared(db, plugins_dir, prepared, policy)
+}
+
+pub(super) fn from_prepared(
+    db: &synra_store::SynraDb,
+    plugins_dir: &Path,
+    prepared: Prepared,
+    policy: UpdatePolicy,
+) -> Result<PreparedUpdate, InstallRefusal> {
     let previous_version = admit(db, plugins_dir, &prepared, policy)?;
     Ok(PreparedUpdate {
         prepared,
@@ -134,6 +143,14 @@ fn admit(
     let directory = plugins_dir.join(synra_store::sanitise_component(candidate.id.as_str()));
     let text = crate::install::read_document(directory.join("manifest.json"))
         .map_err(|error| refused(format!("installed manifest: {error}")))?;
+    let recorded = db
+        .active_plugin_manifest(candidate.id.as_str(), &current.version)
+        .map_err(|error| refused(error.to_string()))?;
+    if recorded.as_deref() != Some(&text) {
+        return Err(refused(
+            "the installed manifest changed outside the installer",
+        ));
+    }
     let previous = Manifest::from_json(&text).map_err(|error| refused(error.to_string()))?;
     if previous.id != candidate.id || previous.version != current.version {
         return Err(refused("the installed manifest and version row disagree"));
@@ -142,6 +159,11 @@ fn admit(
         .map_err(|error| refused(format!("installed signature: {error}")))?;
     let old = signed_publisher(&previous_signature)
         .ok_or_else(|| refused("the installed version has no valid signer"))?;
+    if current.fingerprint.as_deref() != Some(&old.fingerprint) {
+        return Err(refused(
+            "the installed signing key changed outside the installer",
+        ));
+    }
     let new = prepared
         .signature
         .as_deref()

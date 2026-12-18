@@ -69,9 +69,36 @@ fn a_superseded_check_cannot_commit_even_when_its_version_and_time_match() {
     let old_bytes = std::fs::read(&installed_manifest).expect("installed manifest");
 
     let replacement = fixture.save_check("1.1.0");
-    let error = prepared.install(&mut fixture.db, &check, 4).expect_err("stale check");
+    let error = prepared
+        .install(&mut fixture.db, &check, 4)
+        .expect_err("stale check");
     assert_eq!(error.stage, "record");
     assert_eq!(fixture.version(), "1.0.0");
-    assert_eq!(std::fs::read(installed_manifest).expect("restored manifest"), old_bytes);
-    assert!(fixture.db.is_plugin_update_check_current(&replacement).expect("current check"));
+    assert_eq!(
+        std::fs::read(installed_manifest).expect("restored manifest"),
+        old_bytes
+    );
+    assert!(
+        fixture
+            .db
+            .is_plugin_update_check_current(&replacement)
+            .expect("current check")
+    );
+}
+
+#[test]
+fn changing_the_installed_manifest_cannot_hide_an_added_capability() {
+    let mut fixture = Fixture::new();
+    fixture.install();
+    fixture.source("1.1.0", 7, "@acme", true);
+    let text = std::fs::read_to_string(fixture.root.join("source/manifest.json")).unwrap();
+    let altered = text.replace("1.1.0", "1.0.0");
+    std::fs::write(
+        fixture.root.join("plugins/acme+hello/manifest.json"),
+        altered,
+    )
+    .unwrap();
+    let error = fixture.prepare(UpdatePolicy::AutoAll).unwrap_err();
+    assert!(error.reason.contains("manifest changed"));
+    assert_eq!(fixture.version(), "1.0.0");
 }
