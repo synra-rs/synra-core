@@ -1,4 +1,11 @@
-use super::migrated;
+use super::{SynraDb, migrated};
+
+#[test]
+fn missing_table_does_not_authorize_a_fresh_install() {
+    let db = SynraDb::open_in_memory().unwrap();
+    assert!(db.plugin_is_installed("@acme/plugin").is_err());
+    assert!(!migrated().plugin_is_installed("@acme/plugin").unwrap());
+}
 
 #[test]
 fn removing_a_plugin_takes_its_decisions_with_it() {

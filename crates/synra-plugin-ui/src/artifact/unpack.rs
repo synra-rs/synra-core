@@ -15,6 +15,9 @@ use super::{ArchiveLimits, ArtifactError, EntryKind};
 /// What can go wrong writing a bundle out.
 #[derive(Debug, thiserror::Error)]
 pub enum UnpackError {
+    /// The supplied integrity check refused the encoded bytes.
+    #[error("received package changed")]
+    Integrity,
     /// The archive could not be read.
     #[error("the bundle could not be read: {0}")]
     Zip(#[from] zip::result::ZipError),
@@ -39,8 +42,22 @@ pub fn unpack(
     dest: &Path,
     limits: ArchiveLimits,
 ) -> Result<Vec<PathBuf>, UnpackError> {
+    unpack_checked(archive, dest, limits, |_| true)
+}
+
+/// Verify a bounded snapshot before parsing its ZIP directory or creating output.
+/// The callback sees the same bytes that the decoder will consume.
+///
+/// # Errors
+/// Returns the caller's verification failure or an extraction failure as in [unpack].
+pub fn unpack_checked(
+    archive: &Path,
+    dest: &Path,
+    limits: ArchiveLimits,
+    verify: impl FnOnce(&[u8]) -> bool,
+) -> Result<Vec<PathBuf>, UnpackError> {
     let mut archive =
-        super::archive::Archive::open(archive, limits, limits.max_total_uncompressed)?;
+        super::archive::Archive::open(archive, limits, limits.max_total_uncompressed, verify)?;
     let root_exists = match std::fs::symlink_metadata(dest) {
         Ok(metadata) => {
             if !metadata.is_dir()

@@ -18,6 +18,7 @@ impl Archive<std::io::Cursor<Vec<u8>>> {
         path: &Path,
         limits: ArchiveLimits,
         encoded_limit: u64,
+        verify: impl FnOnce(&[u8]) -> bool,
     ) -> Result<Self, UnpackError> {
         if !std::fs::symlink_metadata(path)?.is_file() {
             return Err(std::io::Error::new(
@@ -48,6 +49,12 @@ impl Archive<std::io::Cursor<Vec<u8>>> {
         file.take(encoded_limit.saturating_add(1))
             .read_to_end(&mut bytes)?;
         let observed = u64::try_from(bytes.len()).unwrap_or(u64::MAX);
+        if observed > encoded_limit {
+            return Err(ArtifactError::TooLarge { found: observed, limit: encoded_limit }.into());
+        }
+        if !verify(&bytes) {
+            return Err(UnpackError::Integrity);
+        }
         Self::new(std::io::Cursor::new(bytes), observed, limits, encoded_limit)
     }
 }

@@ -5,6 +5,7 @@ use synra_plugin_api::publisher::Digests;
 use synra_plugin_host::Backend;
 use synra_plugin_host::verify::{self, Candidate, DependencyGraph, HostFacts};
 
+use super::super::intent::{Intent, Origin};
 use crate::transfer::ObjectDigest;
 
 use super::super::{
@@ -18,7 +19,7 @@ pub(crate) fn prepare(
     source: &Path,
     now_ms: i64,
     host: HostFacts,
-    replace: bool,
+    intent: Intent<'_>,
 ) -> Result<Prepared, InstallRefusal> {
     let source = source
         .canonicalize()
@@ -40,21 +41,7 @@ pub(crate) fn prepare(
         .map_err(|error| InstallRefusal::new("manifest", error.to_string()))?;
     let plugin_id = manifest.id.to_string();
 
-    let installed = db
-        .plugin_is_installed(&plugin_id)
-        .map_err(|error| InstallRefusal::new("record", error.to_string()))?;
-    if replace && !installed {
-        return Err(InstallRefusal::new(
-            "update",
-            format!("{plugin_id} is not installed, so there is nothing to update"),
-        ));
-    }
-    if !replace && installed {
-        return Err(InstallRefusal::new(
-            "install",
-            format!("{plugin_id} is already installed; remove it before installing another copy"),
-        ));
-    }
+    intent.check(db, &plugin_id)?;
 
     // ── Every file the manifest names, read once and hashed ─────────────────────────────────────────────────────────
     //
@@ -111,19 +98,11 @@ pub(crate) fn prepare(
         }
     };
 
-    // ── Where this copy came from, recorded beside it ────────────────────────────────────────────────────────────────
-    //
-    // ★ `source.json`, because the design's restore flow ends with "reinstall these" and a list of identifiers is not
-    // enough: the packages this host installs are directories, and the path is the one fact the user cannot reconstruct
-    // from what a backup carries. It is written as part of `files` so every rollback path removes it with the rest — a
-    // leftover source note beside a directory the install discarded would be a lie about a plugin that is not there.
-    let source_note = serde_json::json!({
-        "path": source.display().to_string(),
-        "installedAtMs": now_ms,
-    });
-    let source_note = serde_json::to_vec_pretty(&source_note)
-        .map_err(|error| InstallRefusal::new("write", format!("source.json: {error}")))?;
-    files.push(("source.json".to_owned(), source_note));
+    // Stage the true origin with the verified files so rollback includes the source note.
+    files.push((
+        "source.json".to_owned(),
+        intent.source_note(&source, now_ms)?,
+    ));
 
     // Actual component validation runs after digest/signature checks in the shared pipeline.
     let headless = manifest
@@ -158,10 +137,7 @@ pub(crate) fn prepare(
         manifest_digest: &manifest_digest,
         artifacts: &digests,
         signature: signature.as_deref(),
-        // A local package is not publisher-signed by policy: an author testing their own build has no publisher. A
-        // package that *does* carry a signature is still checked against it — `verify` refuses one that covers other
-        // bytes — so this is "a signature is not required", not "a signature is not looked at".
-        signature_required: false,
+        signature_required: matches!(intent, Intent::Review(Origin::Registry(_))),
         dependencies: &DependencyGraph::new(),
         host,
     };

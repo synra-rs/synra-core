@@ -21,6 +21,8 @@
 mod archive;
 mod automatic;
 mod directory;
+mod intent;
+mod local;
 mod package;
 mod replacement;
 mod review;
@@ -34,7 +36,8 @@ pub use package::{
     UnpackedTarball, from_package, package_manifest, unpack_published_tarball, update_from_package,
 };
 pub use replacement::{PreparedReplacement, prepare_replacement};
-pub use review::{ReviewedPackage, review_package};
+pub use local::{PackageSource, review_package};
+pub use review::ReviewedPackage;
 
 pub(crate) use archive::{discard, discard_unpacked, is_artifact_path};
 pub(crate) use directory::{Prepared, prepare};

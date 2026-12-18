@@ -49,9 +49,13 @@ fn changing_the_input_file_cannot_change_the_validated_archive_snapshot() {
         &path,
         ArchiveLimits::package(),
         crate::artifact::MAX_ARCHIVE_BYTES,
+        |bytes| {
+            assert_eq!(bytes, std::fs::read(&path).unwrap());
+            std::fs::write(&path, zip(&[("index.html", b"replaced")], false)).unwrap();
+            true
+        },
     )
     .unwrap();
-    std::fs::write(&path, zip(&[("index.html", b"replaced")], false)).unwrap();
     let mut bytes = Vec::new();
     archive.copy(0, &mut bytes).unwrap();
     assert_eq!(bytes, b"original");

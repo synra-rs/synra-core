@@ -1,0 +1,81 @@
+//! Local and received archives share extraction, verification and review.
+use std::path::Path;
+
+use synra_plugin_host::{Backend, verify::HostFacts};
+use synra_plugin_ui::artifact::{ArchiveLimits, UnpackError, unpack_checked};
+use synra_store::SynraDb;
+
+use super::{InstallRefusal, ReviewedPackage, intent::Origin, review::review_directory};
+use crate::transfer::ObjectDigest;
+
+/// A local archive or a transfer bound to the sender's length and digest.
+#[derive(Clone, Copy)]
+pub enum PackageSource<'a> {
+    /// A file chosen directly by the user.
+    Local(&'a Path),
+    /// A completed transfer. Verify its exact contents before parsing ZIP metadata.
+    Received {
+        /// Local file saved by the transfer service.
+        path: &'a Path,
+        /// Expected encoded archive size.
+        size: u64,
+        /// Integrity string announced by the paired peer.
+        digest: &'a str,
+    },
+}
+
+impl PackageSource<'_> {
+    /// Verify a package in an empty private directory owned and reclaimed by the caller.
+    /// No guest is executed and no authority is granted.
+    ///
+    /// # Errors
+    /// Rejects changed transfers, invalid archives, publisher changes and version regressions.
+    pub fn review(
+        self,
+        db: &SynraDb,
+        backend: &Backend,
+        scratch: &Path,
+        now_ms: i64,
+        facts: HostFacts,
+    ) -> Result<ReviewedPackage, InstallRefusal> {
+        let path = match self {
+            Self::Local(path) | Self::Received { path, .. } => path,
+        };
+        unpack_checked(
+            path,
+            scratch,
+            ArchiveLimits::package(),
+            |bytes| match self {
+                Self::Local(_) => true,
+                Self::Received { size, digest, .. } => {
+                    bytes.len() as u64 == size
+                        && ObjectDigest::of(bytes).as_sri().to_string() == digest
+                }
+            },
+        )
+        .map_err(|error| {
+            let stage = if matches!(error, UnpackError::Integrity) {
+                "integrity"
+            } else {
+                "archive"
+            };
+            InstallRefusal::new(stage, error.to_string())
+        })?;
+        review_directory(db, backend, scratch, Origin::Local(path), now_ms, facts)
+    }
+}
+
+/// Review a local archive in a caller-owned private scratch directory.
+///
+/// # Errors
+/// See [PackageSource::review].
+pub fn review_package(
+    db: &SynraDb,
+    backend: &Backend,
+    archive: &Path,
+    scratch: &Path,
+    now_ms: i64,
+    facts: HostFacts,
+) -> Result<ReviewedPackage, InstallRefusal> {
+    PackageSource::Local(archive).review(db, backend, scratch, now_ms, facts)
+}

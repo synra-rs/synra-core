@@ -51,7 +51,9 @@ impl PreparedUpdate {
             || check.available_version.as_deref() != Some(self.version())
             || check.current_version != self.previous_version
         {
-            return Err(refused("the verified package does not match the saved update check"));
+            return Err(refused(
+                "the verified package does not match the saved update check",
+            ));
         }
         let current = admit(db, &self.plugins_dir, &self.prepared, self.policy)?;
         if current != self.previous_version {
@@ -85,7 +87,14 @@ pub fn prepare_automatic_update(
     host: HostFacts,
     policy: UpdatePolicy,
 ) -> Result<PreparedUpdate, InstallRefusal> {
-    let prepared = prepare(db, backend, source, now_ms, host, true)?;
+    let prepared = prepare(
+        db,
+        backend,
+        source,
+        now_ms,
+        host,
+        super::intent::Intent::Replace,
+    )?;
     let previous_version = admit(db, plugins_dir, &prepared, policy)?;
     Ok(PreparedUpdate {
         prepared,
@@ -146,7 +155,9 @@ fn admit(
     let new_key =
         Fingerprint::parse(&new.fingerprint).map_err(|error| refused(error.to_string()))?;
     let mut facts = UpdateFacts::routine(
-        trust_store(db).map_err(refused)?.classify(&new.publisher_id, &new_key),
+        trust_store(db)
+            .map_err(refused)?
+            .classify(&new.publisher_id, &new_key),
         change_size(&installed, &offered),
     );
     if old_key != new_key {

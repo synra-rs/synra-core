@@ -152,10 +152,12 @@ impl SynraDb {
     ///
     /// [`DbError::Statement`] when the lookup is refused.
     pub fn plugin_is_installed(&self, plugin_id: &str) -> Result<bool, DbError> {
-        let found: Option<i64> = self
-            .connection
-            .query_row("SELECT 1 FROM plugins WHERE plugin_id = ?1", params![plugin_id], |row| row.get(0))
-            .ok();
-        Ok(found.is_some())
+        self.connection
+            .query_row(
+                "SELECT EXISTS(SELECT 1 FROM plugins WHERE plugin_id = ?1)",
+                params![plugin_id],
+                |row| row.get(0),
+            )
+            .map_err(|error| DbError::Statement { why: error.to_string() })
     }
 }

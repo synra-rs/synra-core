@@ -6,6 +6,7 @@ use synra_plugin_host::{Backend, verify::HostFacts};
 use synra_registry::RegistrySource;
 use synra_store::SynraDb;
 
+use super::intent::{Intent, Origin};
 use super::{InstallRefusal, Installed, Prepared, prepare, signed_publisher, writing};
 
 /// The host may display metadata but cannot replace the reviewed bytes.
@@ -21,47 +22,12 @@ fn error(reason: impl Into<String>) -> InstallRefusal {
     InstallRefusal::new("review", reason)
 }
 
-/// Verify an archive in an empty private scratch directory owned and reclaimed by the caller.
-/// Does not modify installed state, execute the guest or grant any authority.
-///
-/// # Errors
-/// Rejects invalid packages, Web UI artifacts, publisher changes and version regressions.
-pub fn review_package(
-    db: &SynraDb,
-    backend: &Backend,
-    archive: &Path,
-    scratch: &Path,
-    now_ms: i64,
-    facts: HostFacts,
-) -> Result<ReviewedPackage, InstallRefusal> {
-    if std::fs::read_dir(scratch)
-        .map_err(|e| error(e.to_string()))?
-        .next()
-        .is_some()
-    {
-        return Err(error("review requires an empty private directory"));
-    }
-    synra_plugin_ui::artifact::unpack(
-        archive,
-        scratch,
-        synra_plugin_ui::artifact::ArchiveLimits::package(),
-    )
-    .map_err(|e| error(e.to_string()))?;
-    review_directory(db, backend, scratch, Origin::Local(archive), now_ms, facts)
-}
-
-#[derive(Clone, Copy)]
-enum Origin<'a> {
-    Local(&'a Path),
-    Registry(&'a RegistrySource),
-}
-
 impl super::UnpackedTarball {
     /// Prepare a signed registry package for explicit review and reclaim the extracted copy.
     /// Neither a successful review nor a refusal changes the installed plugin.
     ///
     /// # Errors
-    /// Rejects unsigned packages and all failures of [`review_package`].
+    /// Rejects unsigned packages and all failures of [`super::review_package`].
     pub fn review(
         self,
         db: &SynraDb,
@@ -83,7 +49,7 @@ impl super::UnpackedTarball {
     }
 }
 
-fn review_directory(
+pub(super) fn review_directory(
     db: &SynraDb,
     backend: &Backend,
     scratch: &Path,
@@ -91,16 +57,8 @@ fn review_directory(
     now_ms: i64,
     facts: HostFacts,
 ) -> Result<ReviewedPackage, InstallRefusal> {
-    let path = scratch.join("manifest.json");
-    let manifest =
-        Manifest::from_json(&crate::install::read_document(path).map_err(|e| error(e.to_string()))?)
-            .map_err(|e| error(e.to_string()))?;
-    if manifest.runtime.headless.is_none() {
-        return Err(InstallRefusal::new(
-            "runtime",
-            "a native package requires a Wasm component",
-        ));
-    }
+    let prepared = prepare(db, backend, scratch, now_ms, facts, Intent::Review(origin))?;
+    let manifest = &prepared.manifest;
     let id = manifest.id.as_str();
     let current = db.active_plugin(id).map_err(|e| error(e.to_string()))?;
     let revision = revision(db, id)?;
@@ -113,10 +71,6 @@ fn review_directory(
         if !order.is_gt() {
             return Err(error("an update must advance the installed version"));
         }
-    }
-    let mut prepared = prepare(db, backend, scratch, now_ms, facts, current.is_some())?;
-    if manifest != prepared.manifest {
-        return Err(error("package metadata changed during review"));
     }
     let fingerprint = prepared
         .signature
@@ -137,28 +91,6 @@ fn review_directory(
             ));
         }
     }
-    let note = prepared
-        .files
-        .iter_mut()
-        .find(|(name, _)| name == "source.json")
-        .ok_or_else(|| error("missing source record"))?;
-    let source = match origin {
-        Origin::Local(archive) => serde_json::json!({
-            "path": archive.to_string_lossy(), "installedAtMs": now_ms
-        }),
-        Origin::Registry(registry) => {
-            if fingerprint.is_none() {
-                return Err(InstallRefusal::new(
-                    "signature",
-                    "registry packages must be signed",
-                ));
-            }
-            serde_json::json!({
-                "registry": registry.url(), "kind": registry.kind(), "installedAtMs": now_ms
-            })
-        }
-    };
-    note.1 = serde_json::to_vec(&source).map_err(|e| error(e.to_string()))?;
     Ok(ReviewedPackage {
         prepared,
         fingerprint,

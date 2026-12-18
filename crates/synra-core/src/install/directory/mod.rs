@@ -72,7 +72,13 @@ fn from_directory_inner(
     host: HostFacts,
     replace: bool,
 ) -> Result<Installed, InstallRefusal> {
-    let prepared = prepare(db, backend, source, now_ms, host, replace)?;
+    use super::intent::Intent;
+    let intent = if replace {
+        Intent::Replace
+    } else {
+        Intent::Install
+    };
+    let prepared = prepare(db, backend, source, now_ms, host, intent)?;
     let mode = if replace {
         writing::WriteMode::Replace
     } else {

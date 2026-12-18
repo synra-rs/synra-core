@@ -48,15 +48,20 @@ fn web_packages_are_refused_even_when_they_have_a_component() {
     value["runtime"]["ui"] = serde_json::json!({"artifact":"ui.zip","entry":"index.html"});
     fs::write(source.join("manifest.json"), value.to_string()).unwrap();
     fs::write(source.join("ui.zip"), b"not accessed").unwrap();
-    assert_eq!(package_directory(&source, &archive).unwrap_err().stage, "manifest");
+    assert_eq!(
+        package_directory(&source, &archive).unwrap_err().stage,
+        "manifest"
+    );
     assert!(!archive.exists());
 
     // An old package from another tool must be refused by the reader too.
     use std::io::Write as _;
     let mut zip = zip::ZipWriter::new(fs::File::create(&archive).unwrap());
     for name in ["manifest.json", "plugin.wasm", "ui.zip"] {
-        zip.start_file(name, zip::write::SimpleFileOptions::default()).unwrap();
-        zip.write_all(&fs::read(source.join(name)).unwrap()).unwrap();
+        zip.start_file(name, zip::write::SimpleFileOptions::default())
+            .unwrap();
+        zip.write_all(&fs::read(source.join(name)).unwrap())
+            .unwrap();
     }
     drop(zip.finish().unwrap());
     let db = database();
@@ -72,4 +77,97 @@ fn web_packages_are_refused_even_when_they_have_a_component() {
     assert!(refusal.reason.contains("unknown field") && refusal.reason.contains("ui"));
     assert!(db.plugins().unwrap().is_empty());
     fs::remove_dir_all(root).unwrap();
+}
+
+#[test]
+fn received_package_integrity_is_checked_before_extraction() {
+    use super::super::PackageSource;
+    use crate::transfer::ObjectDigest;
+
+    let root = tempfile::tempdir().unwrap();
+    let source = root.path().join("source");
+    let archive = root.path().join("received.synra");
+    write_source(&source);
+    package_directory(&source, &archive).unwrap();
+    let bytes = fs::read(&archive).unwrap();
+    let digest = ObjectDigest::of(&bytes).as_sri().to_string();
+    let size = bytes.len() as u64;
+    let db = database();
+    let backend = backend();
+    let review = |size, digest: &str, scratch: &std::path::Path| {
+        PackageSource::Received {
+            path: &archive,
+            size,
+            digest,
+        }
+        .review(&db, &backend, scratch, 1, HostFacts::desktop())
+    };
+    for (expected, sri) in [(size + 1, digest.as_str()), (size, "wrong")] {
+        let scratch = tempfile::tempdir().unwrap();
+        let refusal = review(expected, sri, scratch.path()).unwrap_err();
+        assert_eq!(refusal.stage, "integrity");
+        assert!(refusal.reason.contains("received package changed"));
+        assert!(fs::read_dir(scratch.path()).unwrap().next().is_none());
+    }
+    let scratch = tempfile::tempdir().unwrap();
+    let package = review(size, &digest, scratch.path()).unwrap();
+    assert_eq!(package.manifest().id.as_str(), "@acme/hello");
+    assert!(db.plugins().unwrap().is_empty());
+}
+
+#[test]
+fn direct_install_and_review_reject_the_same_downgrade_and_publisher_change() {
+    use super::super::{from_package, update_from_package};
+    let root = tempfile::tempdir().unwrap();
+    let source = root.path().join("source");
+    let archive = root.path().join("guest.synra");
+    let plugins = root.path().join("plugins");
+    let mut db = database();
+    let backend = backend();
+    write_source(&source);
+    package_directory(&source, &archive).unwrap();
+    from_package(
+        &mut db,
+        &backend,
+        &plugins,
+        &archive,
+        1,
+        HostFacts::headless(),
+    )
+    .unwrap();
+
+    for (version, change_publisher) in [("0.9.0", false), ("2.0.0", true)] {
+        let mut value: serde_json::Value =
+            serde_json::from_str(&manifest_version(version)).unwrap();
+        if change_publisher {
+            value["publisher"]["id"] = serde_json::json!("@another-author");
+        }
+        fs::write(source.join("manifest.json"), value.to_string()).unwrap();
+        package_directory(&source, &archive).unwrap();
+        let scratch = tempfile::tempdir().unwrap();
+        let review = review_package(
+            &db,
+            &backend,
+            &archive,
+            scratch.path(),
+            2,
+            HostFacts::desktop(),
+        )
+        .unwrap_err();
+        let direct = update_from_package(
+            &mut db,
+            &backend,
+            &plugins,
+            &archive,
+            2,
+            HostFacts::headless(),
+        )
+        .unwrap_err();
+        assert_eq!(review.stage, "review");
+        assert_eq!(review.reason, direct.reason);
+        assert_eq!(
+            db.active_plugin("@acme/hello").unwrap().unwrap().version,
+            "1.0.0"
+        );
+    }
 }

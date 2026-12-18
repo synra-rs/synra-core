@@ -66,7 +66,14 @@ pub fn prepare_replacement(
     now_ms: i64,
     host: HostFacts,
 ) -> Result<PreparedReplacement, InstallRefusal> {
-    let prepared = prepare(db, backend, source, now_ms, host, true)?;
+    let prepared = prepare(
+        db,
+        backend,
+        source,
+        now_ms,
+        host,
+        super::intent::Intent::Replace,
+    )?;
     let previous_version = current(db, &prepared)?;
     if synra_plugin_api::manifest::compare_versions(&prepared.manifest.version, &previous_version)
         .map_err(|error| InstallRefusal::new("update", error.to_string()))?

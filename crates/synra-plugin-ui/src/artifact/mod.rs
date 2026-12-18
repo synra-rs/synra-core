@@ -18,4 +18,4 @@ pub use limits::{
     MAX_ARTIFACT_PATH_LEN, PathRefusal,
 };
 pub use serving::{check_package_artifact_path, check_path};
-pub use unpack::{UnpackError, unpack};
+pub use unpack::{UnpackError, unpack, unpack_checked};

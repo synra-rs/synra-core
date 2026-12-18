@@ -4,7 +4,7 @@ use synra_plugin_api::Manifest;
 use synra_plugin_host::Backend;
 use synra_plugin_host::verify::HostFacts;
 
-use super::{InstallRefusal, Installed, discard_unpacked, from_directory, update_from_directory};
+use super::{InstallRefusal, Installed, discard_unpacked, review_package};
 
 /// A `.tgz` a registry published, opened into a directory this process owns.
 ///
@@ -173,12 +173,13 @@ pub fn package_manifest(archive: &Path) -> Result<Manifest, InstallRefusal> {
             synra_plugin_ui::artifact::ArchiveLimits::package(),
         )
         .map_err(|error| InstallRefusal::new("archive", error.to_string()))?;
-        let text = crate::install::read_document(unpacked.join("manifest.json")).map_err(|error| {
-            InstallRefusal::new(
-                "archive",
-                format!("the manifest could not be read: {error}"),
-            )
-        })?;
+        let text =
+            crate::install::read_document(unpacked.join("manifest.json")).map_err(|error| {
+                InstallRefusal::new(
+                    "archive",
+                    format!("the manifest could not be read: {error}"),
+                )
+            })?;
         Manifest::from_json(&text).map_err(|error| {
             InstallRefusal::new("archive", format!("the manifest is not readable: {error}"))
         })
@@ -240,51 +241,18 @@ fn from_package_inner(
     std::fs::create_dir_all(&staging_root).map_err(|error| {
         InstallRefusal::new("archive", format!("{}: {error}", staging_root.display()))
     })?;
-    // Outside `plugins/` for the same reason the installer's own staging is: a directory with a manifest under the
-    // plugins tree is discovered as an installed plugin, so a half-unpacked archive must not be there.
-    let unpacked = staging_root.join(format!("package.{now_ms}.{}", std::process::id()));
-    if unpacked.exists() {
-        return Err(InstallRefusal::new(
-            "archive",
-            format!(
-                "{} is left over from an earlier install",
-                unpacked.display()
-            ),
-        ));
-    }
-    std::fs::create_dir(&unpacked).map_err(|error| {
-        InstallRefusal::new("archive", format!("{}: {error}", unpacked.display()))
-    })?;
-
-    let written = match synra_plugin_ui::artifact::unpack(
-        archive,
-        &unpacked,
-        synra_plugin_ui::artifact::ArchiveLimits::package(),
-    ) {
-        Ok(written) => written,
-        Err(error) => {
-            // The unpacker removed the files it wrote; what is left is the directory this function made.
-            let _ = std::fs::remove_dir(&unpacked);
-            return Err(InstallRefusal::new("archive", error.to_string()));
-        }
-    };
-    let outcome = if replace {
-        update_from_directory(db, backend, plugins_dir, &unpacked, now_ms, host)
-    } else {
-        from_directory(db, backend, plugins_dir, &unpacked, now_ms, host)
-    };
-    discard_unpacked(&unpacked, &written);
-    // ★ The unpacked directory is about to disappear, so the note the inner install wrote names a path that will not
-    // exist. Rewrite it with the archive the user actually has: a reinstall list that pointed at a deleted temporary
-    // directory would be exactly as useless as no list at all.
-    if let Ok(installed) = &outcome {
-        let note = serde_json::json!({
-            "path": archive.display().to_string(),
-            "installedAtMs": now_ms,
+    // The private directory is outside discovery. Review owns all verified bytes after extraction.
+    let scratch = tempfile::Builder::new()
+        .prefix("package-")
+        .tempdir_in(&staging_root)
+        .map_err(|e| InstallRefusal::new("archive", e.to_string()))?;
+    let reviewed = review_package(db, backend, archive, scratch.path(), now_ms, host)?;
+    if replace != reviewed.previous_version().is_some() {
+        return Err(if replace {
+            InstallRefusal::new("update", "no installed version to replace")
+        } else {
+            InstallRefusal::new("install", "the plugin is already installed")
         });
-        if let Ok(bytes) = serde_json::to_vec_pretty(&note) {
-            let _ = std::fs::write(installed.path.join("source.json"), bytes);
-        }
     }
-    outcome
+    reviewed.install(db, plugins_dir, now_ms)
 }
