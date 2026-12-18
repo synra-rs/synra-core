@@ -76,8 +76,11 @@ fn the_active_version_names_its_signer() {
         artifact: "plugin.wasm",
         digest: "sha256-abc",
         manifest: "{}",
-        publisher_id: Some("@acme"),
-        fingerprint: Some("AB12 CD34 EF56 7890"),
+        signer: Some(crate::PluginSigner {
+            publisher_id: "@acme",
+            fingerprint: "AB12 CD34 EF56 7890",
+            pubkey: "public-key",
+        }),
         installed_ms: 1_000,
     })
     .expect("a recorded version");
@@ -101,7 +104,11 @@ fn only_active_versions_signed_by_a_key_are_named() {
         plugin_id: "@acme/one",
         version: "1.0.0",
         manifest: "{}",
-        fingerprint: Some("KEY A"),
+        signer: Some(crate::PluginSigner {
+            publisher_id: "@acme",
+            fingerprint: "KEY A",
+            pubkey: "public-key-A",
+        }),
         installed_ms: 1_000,
         ..Default::default()
     })
@@ -110,7 +117,11 @@ fn only_active_versions_signed_by_a_key_are_named() {
         plugin_id: "@acme/two",
         version: "1.0.0",
         manifest: "{}",
-        fingerprint: Some("KEY B"),
+        signer: Some(crate::PluginSigner {
+            publisher_id: "@acme",
+            fingerprint: "KEY B",
+            pubkey: "public-key-B",
+        }),
         installed_ms: 1_000,
         ..Default::default()
     })
@@ -119,7 +130,11 @@ fn only_active_versions_signed_by_a_key_are_named() {
         plugin_id: "@acme/two",
         version: "2.0.0",
         manifest: "{}",
-        fingerprint: Some("KEY A"),
+        signer: Some(crate::PluginSigner {
+            publisher_id: "@acme",
+            fingerprint: "KEY A",
+            pubkey: "public-key-A",
+        }),
         installed_ms: 2_000,
         ..Default::default()
     })

@@ -1,5 +1,6 @@
 //! Shared signed package fixture for update policy and commit checks.
 mod commit;
+mod interruption;
 mod manual;
 mod policy;
 
@@ -22,7 +23,13 @@ impl Fixture {
         let unique = NEXT.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
         let root =
             std::env::temp_dir().join(format!("synra-automatic-{}-{unique}", std::process::id()));
-        let mut db = synra_store::SynraDb::open_in_memory().expect("database");
+        Self::with_database(
+            root,
+            synra_store::SynraDb::open_in_memory().expect("database"),
+        )
+    }
+
+    fn with_database(root: PathBuf, mut db: synra_store::SynraDb) -> Self {
         db.migrate().expect("schema");
         let backend = Backend::new(Arc::new(synra_plugin_host::ScriptedBackend::new()));
         let fixture = Self { root, db, backend };
@@ -110,14 +117,21 @@ impl Fixture {
             plugin_id: "@acme/hello".to_owned(),
             current_version: self.version(),
             checked_at_ms: 3,
-            request_order: self.db.begin_plugin_update_check().expect("reserve request"),
+            request_order: self
+                .db
+                .begin_plugin_update_check()
+                .expect("reserve request"),
             registry: None,
             available_version: Some(version.to_owned()),
             added_capabilities: Vec::new(),
             attempts: 0,
             retry_at_ms: None,
         };
-        assert!(self.db.save_plugin_update_check(&check).expect("save check"));
+        assert!(
+            self.db
+                .save_plugin_update_check(&check)
+                .expect("save check")
+        );
         check
     }
 }

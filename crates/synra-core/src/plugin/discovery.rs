@@ -170,8 +170,9 @@ fn register(
         artifact,
         digest: &digest,
         manifest: text,
-        publisher_id: signer.as_ref().map(|_| manifest.publisher.id.as_str()),
-        fingerprint: signer.as_deref(),
+        signer: signer
+            .as_ref()
+            .map(crate::install::SignedPublisher::as_signer),
         installed_ms: now_ms,
     })
     .map_err(|error| error.to_string())
@@ -186,7 +187,7 @@ fn signer(
     text: &str,
     artifact: &str,
     digest: &str,
-) -> Result<Option<String>, String> {
+) -> Result<Option<crate::install::SignedPublisher>, String> {
     use synra_plugin_api::publisher::{Digests, PluginTrust, SignatureFile, VerifyOutcome};
     let signature = match crate::install::read_document(directory.join("signature.json")) {
         Ok(value) => value,
@@ -212,5 +213,9 @@ fn signer(
     {
         return Err(format!("the publisher is not trusted: {why}"));
     }
-    Ok(Some(fingerprint.as_str().to_owned()))
+    Ok(Some(crate::install::SignedPublisher {
+        publisher_id: document.publisher.id,
+        fingerprint: fingerprint.as_str().to_owned(),
+        pubkey: document.pubkey,
+    }))
 }

@@ -13,6 +13,18 @@ use rusqlite::params;
 
 use super::{DbError, SynraDb};
 
+/// Complete publisher identity from a verified signature. A key is recorded
+/// as seen in the same transaction as the version, never promoted to trusted.
+#[derive(Debug, Clone, Copy)]
+pub struct PluginSigner<'a> {
+    /// Publisher identifier in the signature.
+    pub publisher_id: &'a str,
+    /// Fingerprint of this key.
+    pub fingerprint: &'a str,
+    /// Base64-encoded public key.
+    pub pubkey: &'a str,
+}
+
 /// The verified version a host is committing.
 ///
 /// # Why a record rather than eight arguments
@@ -32,10 +44,8 @@ pub struct PluginVersionRecord<'a> {
     pub digest: &'a str,
     /// Exact manifest bytes as UTF-8.
     pub manifest: &'a str,
-    /// Who signed it, when the package was signed.
-    pub publisher_id: Option<&'a str>,
-    /// The signing key's fingerprint, when signed.
-    pub fingerprint: Option<&'a str>,
+    /// Absent only for an unsigned package.
+    pub signer: Option<PluginSigner<'a>>,
     /// Install time in epoch milliseconds.
     pub installed_ms: i64,
 }
@@ -48,10 +58,40 @@ impl Default for PluginVersionRecord<'_> {
             artifact: "",
             digest: "",
             manifest: "{}",
-            publisher_id: None,
-            fingerprint: None,
+            signer: None,
             installed_ms: 0,
         }
+    }
+}
+
+impl PluginVersionRecord<'_> {
+    pub(super) fn activate(&self, transaction: &rusqlite::Transaction<'_>) -> rusqlite::Result<()> {
+        transaction.execute(
+            "UPDATE plugin_versions SET active = 0 WHERE plugin_id = ?1 AND active = 1",
+            params![self.plugin_id],
+        )?;
+        transaction.execute(
+            "INSERT INTO plugin_versions
+             (plugin_id, version, artifact, digest, manifest, publisher_id, fingerprint, installed_ms, active)
+             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, 1) ON CONFLICT(plugin_id, version) DO UPDATE SET
+             artifact = excluded.artifact, digest = excluded.digest, manifest = excluded.manifest,
+             publisher_id = excluded.publisher_id, fingerprint = excluded.fingerprint,
+             installed_ms = excluded.installed_ms, active = 1",
+            params![
+                self.plugin_id,
+                self.version,
+                self.artifact,
+                self.digest,
+                self.manifest,
+                self.signer.map(|s| s.publisher_id),
+                self.signer.map(|s| s.fingerprint),
+                self.installed_ms
+            ],
+        )?;
+        if let Some(signer) = self.signer {
+            super::publishers::remember(transaction, signer, self.installed_ms)?;
+        }
+        Ok(())
     }
 }
 
@@ -113,36 +153,7 @@ impl SynraDb {
                     record.installed_ms,
                 )?;
             }
-            transaction
-                .execute(
-                    "UPDATE plugin_versions SET active = 0 WHERE plugin_id = ?1 AND active = 1",
-                    params![plugin_id],
-                )
-                .map_err(|error| DbError::Statement { why: error.to_string() })?;
-            transaction
-                .execute(
-                    "INSERT INTO plugin_versions \
-                         (plugin_id, version, artifact, digest, manifest, publisher_id, fingerprint, installed_ms, active) \
-                     VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, 1) \
-                     ON CONFLICT(plugin_id, version) DO UPDATE SET \
-                         artifact = excluded.artifact, \
-                         digest = excluded.digest, \
-                         manifest = excluded.manifest, \
-                         publisher_id = excluded.publisher_id, \
-                         fingerprint = excluded.fingerprint, \
-                         installed_ms = excluded.installed_ms, \
-                         active = 1",
-                    params![
-                        record.plugin_id,
-                        record.version,
-                        record.artifact,
-                        record.digest,
-                        record.manifest,
-                        record.publisher_id,
-                        record.fingerprint,
-                        record.installed_ms
-                    ],
-                )
+            record.activate(&transaction)
                 .map_err(|error| DbError::Statement { why: error.to_string() })?;
             transaction
                 .commit()

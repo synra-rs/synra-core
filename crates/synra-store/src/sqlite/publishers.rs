@@ -10,7 +10,20 @@ use rusqlite::params;
 
 use super::DbError;
 
-use super::SynraDb;
+use super::{PluginSigner, SynraDb};
+
+pub(super) fn remember(
+    db: &rusqlite::Connection,
+    signer: PluginSigner<'_>,
+    now_ms: i64,
+) -> rusqlite::Result<()> {
+    db.execute(
+        "INSERT INTO publishers (publisher_id, fingerprint, pubkey, trust, first_seen_ms, decided_ms)
+         VALUES (?1, ?2, ?3, ?4, ?5, NULL) ON CONFLICT (publisher_id) DO NOTHING",
+        params![signer.publisher_id, signer.fingerprint, signer.pubkey, TRUST_SEEN, now_ms],
+    )?;
+    Ok(())
+}
 
 /// The value of `trust` for a publisher whose signature has been seen but never judged.
 pub const TRUST_SEEN: &str = "seen";
@@ -49,7 +62,9 @@ impl SynraDb {
                 "SELECT publisher_id, fingerprint, pubkey, trust, first_seen_ms, decided_ms \
                  FROM publishers ORDER BY publisher_id",
             )
-            .map_err(|error| DbError::Statement { why: error.to_string() })?;
+            .map_err(|error| DbError::Statement {
+                why: error.to_string(),
+            })?;
         let rows = statement
             .query_map([], |row| {
                 Ok(PublisherRow {
@@ -61,9 +76,13 @@ impl SynraDb {
                     decided_ms: row.get(5)?,
                 })
             })
-            .map_err(|error| DbError::Statement { why: error.to_string() })?
+            .map_err(|error| DbError::Statement {
+                why: error.to_string(),
+            })?
             .collect::<Result<Vec<PublisherRow>, _>>()
-            .map_err(|error| DbError::Statement { why: error.to_string() })?;
+            .map_err(|error| DbError::Statement {
+                why: error.to_string(),
+            })?;
         Ok(rows)
     }
 
@@ -86,15 +105,18 @@ impl SynraDb {
         now_ms: i64,
     ) -> Result<(), DbError> {
         timed_write!(self, "publisher", {
-            self.connection
-                .execute(
-                    "INSERT INTO publishers (publisher_id, fingerprint, pubkey, trust, first_seen_ms, decided_ms) \
-                     VALUES (?1, ?2, ?3, ?4, ?5, NULL) \
-                     ON CONFLICT (publisher_id) DO NOTHING",
-                    params![publisher_id, fingerprint, pubkey, TRUST_SEEN, now_ms],
-                )
-                .map_err(|error| DbError::Statement { why: error.to_string() })?;
-            Ok(())
+            remember(
+                &self.connection,
+                PluginSigner {
+                    publisher_id,
+                    fingerprint,
+                    pubkey,
+                },
+                now_ms,
+            )
+            .map_err(|error| DbError::Statement {
+                why: error.to_string(),
+            })
         })
     }
 

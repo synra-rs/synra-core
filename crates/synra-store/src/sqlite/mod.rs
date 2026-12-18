@@ -47,7 +47,7 @@ mod sync;
 pub use retries::IntentRetryRow;
 pub use sync::InstallationStatus;
 mod versions;
-pub use versions::PluginVersionRecord;
+pub use versions::{PluginSigner, PluginVersionRecord};
 mod plugin_authority;
 pub use plugin_authority::{PluginActivation, PluginAuthority, PluginUiSnapshot};
 mod plugin_devices;

@@ -7,8 +7,16 @@ fn database() -> SynraDb {
     db.migrate().expect("schema");
     db.insert_plugin("@acme/hello", true, true, "good", 1, 1)
         .expect("plugin");
-    db.record_plugin_version(&PluginVersionRecord { plugin_id: "@acme/hello", version: "1.0.0", artifact: "plugin.wasm", digest: "old", manifest: "{}", installed_ms: 1, ..Default::default() })
-        .expect("version");
+    db.record_plugin_version(&PluginVersionRecord {
+        plugin_id: "@acme/hello",
+        version: "1.0.0",
+        artifact: "plugin.wasm",
+        digest: "old",
+        manifest: "{}",
+        installed_ms: 1,
+        ..Default::default()
+    })
+    .expect("version");
     db.record_grants(
         "@acme/hello",
         &[
@@ -25,18 +33,19 @@ fn database() -> SynraDb {
 
 fn replacement<'a>(capabilities: &'a [String]) -> PluginReplacement<'a> {
     PluginReplacement {
-        plugin_id: "@acme/hello",
-        version: "1.1.0",
-        artifact: "plugin.wasm",
-        digest: "new",
-        manifest: "{}",
+        record: PluginVersionRecord {
+            plugin_id: "@acme/hello",
+            version: "1.1.0",
+            artifact: "plugin.wasm",
+            digest: "new",
+            manifest: "{}",
+            installed_ms: 2,
+            signer: None,
+        },
         manifest_digest: "new-manifest",
         previous_manifest_digest: Some("old-manifest"),
         capabilities,
-        publisher_id: None,
-        fingerprint: None,
         expected_update: None,
-        now_ms: 2,
     }
 }
 
@@ -81,7 +90,7 @@ fn consecutive_permissionless_updates_keep_the_existing_trust() {
             .is_empty()
     );
     let mut next = replacement(&[]);
-    next.version = "1.2.0";
+    next.record.version = "1.2.0";
     next.previous_manifest_digest = Some("new-manifest");
     db.replace_plugin_version(&next)
         .expect("permissionless update");
@@ -91,6 +100,37 @@ fn consecutive_permissionless_updates_keep_the_existing_trust() {
             .expect("decisions")
             .is_empty()
     );
+}
+
+#[test]
+fn a_failed_publisher_write_rolls_back_the_install_or_replacement() {
+    let db = database();
+    db.connection
+        .execute_batch(
+            "CREATE TRIGGER refuse_key BEFORE INSERT ON publishers
+         BEGIN SELECT RAISE(ABORT, 'publisher write refused'); END",
+        )
+        .expect("failure injection");
+    let mut update = replacement(&[]);
+    update.record.signer = Some(crate::PluginSigner {
+        publisher_id: "@acme",
+        fingerprint: "KEY",
+        pubkey: "key",
+    });
+    let before = db.plugin_grants("@acme/hello").expect("grants");
+    assert!(db.replace_plugin_version(&update).is_err());
+    let active = db
+        .active_plugin("@acme/hello")
+        .expect("read")
+        .expect("installed");
+    assert_eq!(active.version, "1.0.0");
+    assert_eq!(db.plugin_grants("@acme/hello").expect("grants"), before);
+    assert!(db.plugins().expect("installed")[0].should_run());
+
+    update.record.plugin_id = "@acme/new";
+    assert!(db.register_plugin(&update.record).is_err());
+    assert!(!db.plugin_is_installed("@acme/new").expect("read"));
+    assert!(db.publishers().expect("read").is_empty());
 }
 
 #[test]

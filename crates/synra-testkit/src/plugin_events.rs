@@ -45,8 +45,7 @@ impl EventPlugin {
             artifact: "plugin.wasm",
             digest: "fixture-component",
             manifest: &self.manifest,
-            publisher_id: None,
-            fingerprint: None,
+            signer: None,
             installed_ms: 1,
         })
         .map_err(|error| error.to_string())

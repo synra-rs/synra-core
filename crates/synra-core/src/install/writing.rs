@@ -1,7 +1,13 @@
 //! Commit verified bytes, keeping the previous directory until the version row lands.
 
 mod consent;
+#[cfg(test)]
+pub(super) mod faults;
 use consent::continued_consent;
+#[cfg(test)]
+use faults::{Boundary, write_file};
+#[cfg(not(test))]
+use std::fs::write as write_file;
 use std::path::Path;
 
 use super::{InstallRefusal, Installed, Prepared, discard, signed_publisher};
@@ -91,7 +97,7 @@ pub(super) fn write(
             failure = Some(format!("{name}: {error}"));
             break;
         }
-        if let Err(error) = std::fs::write(target, bytes) {
+        if let Err(error) = write_file(target, bytes) {
             failure = Some(format!("{name}: {error}"));
             break;
         }
@@ -107,7 +113,10 @@ pub(super) fn write(
         // Only recovery can determine which copy the installation record owns.
         if !matches!(path.symlink_metadata(), Err(e) if e.kind() == std::io::ErrorKind::NotFound) {
             discard(&staging, &files);
-            return Err(InstallRefusal::new("write", "an earlier replacement needs recovery"));
+            return Err(InstallRefusal::new(
+                "write",
+                "an earlier replacement needs recovery",
+            ));
         }
         if let Err(error) = std::fs::rename(&destination, &path) {
             discard(&staging, &files);
@@ -116,6 +125,8 @@ pub(super) fn write(
                 format!("{}: {error}", destination.display()),
             ));
         }
+        #[cfg(test)]
+        faults::checkpoint(Boundary::Backup);
         Some(path)
     } else {
         None
@@ -143,6 +154,9 @@ pub(super) fn write(
         ));
     }
 
+    #[cfg(test)]
+    faults::checkpoint(Boundary::Published);
+
     // ── The row, and the rollback if it does not land ───────────────────────────────────────────────────────────────
     //
     // The two writes — the directory and the row — cannot both be atomic together, so the directory is undone when the
@@ -168,46 +182,31 @@ pub(super) fn write(
     } else {
         String::new()
     };
-    // Read before the version row: who signed it is a column on that row, and the publisher registration below must not
-    // be the only place the fact exists.
+    // Commit the first sighting and the version together. Losing either one
+    // makes the publisher history inconsistent after an interrupted install.
     let signed_by = signature.as_deref().and_then(signed_publisher);
+    let record = synra_store::PluginVersionRecord {
+        plugin_id: &plugin_id,
+        version: &version,
+        artifact: headless.as_deref().unwrap_or_default(),
+        digest: &active_digest,
+        manifest: &manifest_json,
+        signer: signed_by.as_ref().map(super::SignedPublisher::as_signer),
+        installed_ms: now_ms,
+    };
     let recorded = if replace {
         db.replace_plugin_version(&synra_store::PluginReplacement {
-            plugin_id: &plugin_id,
-            version: &version,
-            artifact: headless.as_deref().unwrap_or_default(),
-            digest: &active_digest,
-            manifest: &manifest_json,
+            record,
             manifest_digest: &manifest_digest,
             previous_manifest_digest: previous_digest.as_deref(),
             capabilities: &capabilities,
-            publisher_id: signed_by
-                .as_ref()
-                .map(|publisher| publisher.publisher_id.as_str()),
-            fingerprint: signed_by
-                .as_ref()
-                .map(|publisher| publisher.fingerprint.as_str()),
             expected_update: match mode {
                 WriteMode::Automatic(check) => Some(check),
                 WriteMode::Replace | WriteMode::Install | WriteMode::ReviewReplacement => None,
             },
-            now_ms,
         })
     } else {
-        db.register_plugin(&synra_store::PluginVersionRecord {
-            plugin_id: &plugin_id,
-            version: &version,
-            artifact: headless.as_deref().unwrap_or_default(),
-            digest: &active_digest,
-            manifest: &manifest_json,
-            publisher_id: signed_by
-                .as_ref()
-                .map(|publisher| publisher.publisher_id.as_str()),
-            fingerprint: signed_by
-                .as_ref()
-                .map(|publisher| publisher.fingerprint.as_str()),
-            installed_ms: now_ms,
-        })
+        db.register_plugin(&record)
     };
     if let Err(error) = recorded {
         if let Some(backup) = &backup {
@@ -216,27 +215,20 @@ pub(super) fn write(
         } else {
             // The failed transaction already rolled back. A concurrent install may own this ID.
             discard(&destination, &files);
-            if let Some(marker) = marker && matches!(destination.try_exists(), Ok(false)) {
+            if let Some(marker) = marker
+                && matches!(destination.try_exists(), Ok(false))
+            {
                 let _ = std::fs::remove_file(marker);
             }
         }
         return Err(InstallRefusal::new("record", error.to_string()));
     }
 
+    #[cfg(test)]
+    faults::checkpoint(Boundary::Committed);
+
     if let Some(marker) = marker {
         let _ = std::fs::remove_file(marker);
-    }
-
-    // ★ Recorded after the install succeeded, not before: a package that failed a check did not make its publisher a
-    // part of this device's history, and a row written for it would make the next prompt say "seen before" about a
-    // signature this device refused.
-    if let Some(publisher) = &signed_by {
-        let _ = db.record_publisher(
-            &publisher.publisher_id,
-            &publisher.fingerprint,
-            &publisher.pubkey,
-            now_ms,
-        );
     }
 
     // ★ The old directory is removed only now: it was the rollback for both the move and the version row, and deleting it
