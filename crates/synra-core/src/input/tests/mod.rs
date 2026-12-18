@@ -71,7 +71,28 @@ fn host(name: &str) -> (Host, synra_testkit::fixtures::NetworkFixture) {
     (Host::new(identity, peer), db)
 }
 
+/// Exercise the interruptible listener used by the native application, including
+/// the real handshake, blocked-device check and first-envelope dispatch.
+fn serve(
+    host: Host,
+    db: &synra_testkit::fixtures::NetworkFixture,
+    stop: &crate::supervisor::Cancellation,
+) {
+    let deadline = Instant::now() + Duration::from_secs(5);
+    let stream = loop {
+        if let Some(stream) = host.try_accept().unwrap() {
+            break stream;
+        }
+        assert!(Instant::now() < deadline, "no incoming connection");
+        std::thread::sleep(Duration::from_millis(5));
+    };
+    let host = crate::host::shared(host);
+    let result = crate::listener::receive_request(&host, stream, db.root(), stop).unwrap();
+    assert!(matches!(result, crate::listener::IncomingRequest::Input));
+}
+
 struct Harness {
+    stop: crate::supervisor::Cancellation,
     link: PeerLink,
     receiver: Arc<Receiver>,
     notifications: mpsc::Receiver<Option<Snapshot>>,
@@ -111,28 +132,13 @@ impl Harness {
             }),
         ));
         server.set_input_receiver(Arc::clone(&receiver));
-        let server = std::thread::spawn(move || {
-            let _db_guard = server_db;
-            let deadline = Instant::now() + Duration::from_secs(5);
-            let stream = loop {
-                if let Some(stream) = server.try_accept().unwrap() {
-                    break stream;
-                }
-                assert!(Instant::now() < deadline, "no incoming connection");
-                std::thread::sleep(Duration::from_millis(5));
-            };
-            let (parts, flags) = server.dialling_parts();
-            let now = crate::reading_millis(synra_store::sqlite::now_ms());
-            let accepted = parts.accept_stream(stream, flags, now).unwrap();
-            let mut link = server.adopt(accepted, now).unwrap();
-            link.set_read_timeout(Some(Duration::from_secs(3)));
-            let request = link.receive().unwrap();
-            let host = crate::host::shared(server);
-            assert!(serve_if_requested(&host, &mut link, &request));
-        });
+        let stop = crate::supervisor::Cancellation::new();
+        let socket = stop.clone();
+        let server = std::thread::spawn(move || serve(server, &server_db, &socket));
         let link = policy.connect(peer).unwrap();
         drop(client_db);
         let mut harness = Self {
+            stop,
             link,
             receiver,
             notifications,
@@ -197,6 +203,6 @@ impl Harness {
     }
 }
 
-mod shutdown;
 mod execution;
 mod revocation;
+mod shutdown;

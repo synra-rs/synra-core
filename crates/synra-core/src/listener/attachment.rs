@@ -18,6 +18,9 @@ const IDLE: Duration = Duration::from_secs(120);
 pub enum IncomingRequest {
     /// The pairing service has finished processing the peer's request.
     Pairing(PairingResult),
+    /// The dedicated input link has ended or was refused. Consent and cleanup
+    /// belong to the registered receiver, never to a plugin event handler.
+    Input,
     /// No file or block plan has been created yet.
     Transfer(Box<IncomingTransfer>),
     /// A scoped event or a single-package setup question awaiting pairing checks.
@@ -63,6 +66,13 @@ pub fn receive_request(
         return Ok(IncomingRequest::Pairing(answer_pairing(
             &mut link, &desk, &envelope, data_dir, &peer,
         )));
+    }
+    if envelope.event.as_str() == crate::input::OPEN_EVENT {
+        if envelope.target != link.local() || envelope.reply_to.is_some() {
+            return Err("invalid input request".into());
+        }
+        crate::input::serve_if_requested(host, &mut link, &envelope);
+        return Ok(IncomingRequest::Input);
     }
     if envelope.event.plugin_scope().is_some()
         || envelope.event.as_str() == synra_protocol::event::events::PLUGIN_STATUS_REQUEST

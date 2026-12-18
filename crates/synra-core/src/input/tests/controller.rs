@@ -1,5 +1,5 @@
 use super::{Effect, TestPolicy, host};
-use crate::input::{Command, Controller, Phase, Receiver, serve_if_requested};
+use crate::input::{Command, Controller, Phase, Receiver};
 use parking_lot::Mutex;
 use serde_json::{Value, json};
 use std::net::{Ipv4Addr, SocketAddr};
@@ -76,26 +76,7 @@ fn with_session(
     ));
     server.set_input_receiver(Arc::clone(&receiver));
     let worker = std::thread::spawn(move || {
-        let _db = server_db;
-        let deadline = Instant::now() + Duration::from_secs(5);
-        let stream = loop {
-            if let Some(stream) = server.try_accept().unwrap() {
-                break stream;
-            }
-            assert!(Instant::now() < deadline);
-            std::thread::sleep(Duration::from_millis(5));
-        };
-        let (parts, flags) = server.dialling_parts();
-        let now = crate::reading_millis(synra_store::sqlite::now_ms());
-        let accepted = parts.accept_stream(stream, flags, now).unwrap();
-        let mut link = server.adopt(accepted, now).unwrap();
-        link.set_read_timeout(Some(Duration::from_secs(3)));
-        let request = link.receive().unwrap();
-        assert!(serve_if_requested(
-            &crate::host::shared(server),
-            &mut link,
-            &request
-        ));
+        super::serve(server, &server_db, &crate::supervisor::Cancellation::new());
     });
     let controller = Controller::new(policy.clone());
     let plugin = PluginId::parse("@synra-plugin/touchpad").unwrap();
