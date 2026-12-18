@@ -6,6 +6,27 @@ use crate::{Client, Limits};
 use super::{Server, get, local_guard, raw_server, response};
 
 #[test]
+fn cancelling_binary_reads_discards_partial_bytes_and_releases_the_slot() {
+    let server = Server::always(200, &"a".repeat(32 * 1024));
+    let client = Client::new(local_guard(), Limits {
+        max_response_bytes: 32 * 1024,
+        max_concurrent: 1,
+        ..Limits::default()
+    });
+    let request = get(&server.url("/artifact"));
+    assert!(client.fetch_bytes_cancellable(&request, &|| true).is_err());
+    assert_eq!(server.requests(), 0);
+
+    let reading = std::cell::Cell::new(false);
+    let cancelled = || server.requests() > 0 && reading.replace(true);
+    let refusal = client.fetch_bytes_cancellable(&request, &cancelled).expect_err("cancelled mid-body");
+    assert_eq!(refusal.code, ErrorCode::TransportNotOpen);
+    let retry = client.fetch_bytes(&request).expect("retry up to the exact limit");
+    assert_eq!(retry.body.len(), 32 * 1024);
+    assert_eq!(server.requests(), 2);
+}
+
+#[test]
 fn the_binary_body_has_the_same_ceiling_as_a_text_one() {
     let address = raw_server(vec![7u8; 16]);
     let url = format!("http://{address}/big");

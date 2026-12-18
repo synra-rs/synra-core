@@ -1,4 +1,5 @@
 use std::borrow::Cow;
+use std::io::Read;
 use std::time::Instant;
 
 use synra_core::network::Refusal;
@@ -7,19 +8,29 @@ use synra_protocol::error::ErrorCode;
 use super::transport::{body_refusal, timeout_refusal};
 use super::{BodyMode, Client, Fetched, Request};
 
+impl BodyMode<'_> {
+    fn check_cancelled(self) -> Result<(), Refusal> {
+        if let Self::Bytes(cancelled) = self && cancelled() {
+            return Err(Refusal::new(ErrorCode::TransportNotOpen, "download cancelled"));
+        }
+        Ok(())
+    }
+}
+
 impl Client {
     /// The request itself, with the redirect loop.
     pub(super) fn send(
         &self,
         request: &Request,
         body: &str,
-        mode: BodyMode,
+        mode: BodyMode<'_>,
         grants: Option<&synra_capability::CapabilitySet>,
     ) -> Result<Fetched, Refusal> {
         let started = Instant::now();
         let mut url = request.url.clone();
 
         for hop in 0..=self.limits.max_redirects {
+            mode.check_cancelled()?;
             // ★ The clock starts once, at the first hop, and every hop spends from what is left. A timeout per hop would
             // let a chain of five redirects take five times the budget the caller was promised — and a chain a name
             // controls is exactly how a plugin would be made to hold one.
@@ -33,6 +44,7 @@ impl Client {
             let addresses = self.resolve(&checked)?;
             let agent = self.agent(&addresses, remaining)?;
 
+            mode.check_cancelled()?;
             let mut response = self.one_request(&agent, request, body, &target)?;
 
             let status = response.status().as_u16();
@@ -81,13 +93,27 @@ impl Client {
                         .map_err(|error| body_refusal(&url, self.limits.max_response_bytes, &error))?;
                     (Some(text), None)
                 }
-                BodyMode::Bytes => {
-                    let bytes = response
-                        .body_mut()
-                        .with_config()
-                        .limit(ceiling)
-                        .read_to_vec()
-                        .map_err(|error| body_refusal(&url, self.limits.max_response_bytes, &error))?;
+                BodyMode::Bytes(_) => {
+                    let mut reader = response.body_mut().with_config().limit(ceiling).reader();
+                    let mut bytes = Vec::new();
+                    let mut chunk = [0; 16 * 1024];
+                    loop {
+                        mode.check_cancelled()?;
+                        match reader.read(&mut chunk) {
+                            Ok(0) => break,
+                            Ok(count) => {
+                                let part = chunk.get(..count).ok_or_else(|| {
+                                    Refusal::new(ErrorCode::Internal, "invalid response read length")
+                                })?;
+                                bytes.extend_from_slice(part);
+                            }
+                            Err(error) if error.kind() == std::io::ErrorKind::Interrupted => continue,
+                            Err(error) => {
+                                return Err(body_refusal(&url, self.limits.max_response_bytes, &error.into()));
+                            }
+                        }
+                    }
+                    mode.check_cancelled()?;
                     (None, Some(bytes))
                 }
             };

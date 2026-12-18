@@ -26,12 +26,12 @@ pub struct Client {
 
 /// How a body is read. The two answers are the two response types, and a caller chooses one rather than a client
 /// guessing from the bytes.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-enum BodyMode {
+#[derive(Clone, Copy)]
+enum BodyMode<'a> {
     /// A string, for a plugin reading a page or an API.
     Text,
     /// Bytes, for a package or any other artefact.
-    Bytes,
+    Bytes(&'a dyn Fn() -> bool),
 }
 
 /// What one request produced, before it is shaped into a [`Response`] or a [`BinaryResponse`].
@@ -146,7 +146,21 @@ impl Client {
     ///
     /// As [`Client::fetch`].
     pub fn fetch_bytes(&self, request: &Request) -> Result<BinaryResponse, Refusal> {
-        let fetched = self.request(request, BodyMode::Bytes, None)?;
+        self.fetch_bytes_cancellable(request, &|| false)
+    }
+
+    /// Fetches bytes until the owner cancels. Checks before each hop and between
+    /// body reads. An in-progress blocking call retains its original timeout.
+    ///
+    /// # Errors
+    ///
+    /// As [`Self::fetch_bytes`]. Cancellation closes the transport without returning partial bytes.
+    pub fn fetch_bytes_cancellable(
+        &self,
+        request: &Request,
+        cancelled: &dyn Fn() -> bool,
+    ) -> Result<BinaryResponse, Refusal> {
+        let fetched = self.request(request, BodyMode::Bytes(cancelled), None)?;
         Ok(BinaryResponse {
             status: fetched.status,
             status_text: fetched.status_text,
@@ -161,7 +175,7 @@ impl Client {
     fn request(
         &self,
         request: &Request,
-        mode: BodyMode,
+        mode: BodyMode<'_>,
         grants: Option<&synra_capability::CapabilitySet>,
     ) -> Result<Fetched, Refusal> {
         if request.method.trim().is_empty() {
