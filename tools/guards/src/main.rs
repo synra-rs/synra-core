@@ -40,6 +40,7 @@
 use std::path::Path;
 
 mod documents;
+mod lines;
 mod policy;
 mod workspace;
 
@@ -99,14 +100,32 @@ fn guards() -> Vec<Guard> {
             source: "11 §C4",
             run: guard_daemon_dials_without_the_lock,
         },
+        Guard {
+            rule: "handwritten source files contain at most 300 physical lines",
+            source: "AGENTS.md",
+            run: lines::check,
+        },
     ]
 }
 
 fn main() -> std::process::ExitCode {
+    if std::env::args_os().nth(1).as_deref() == Some(std::ffi::OsStr::new("--lines-only")) {
+        let violations = lines::check(Path::new("."));
+        if violations.is_empty() {
+            println!("ok    source line limit");
+            return std::process::ExitCode::SUCCESS;
+        }
+        for violation in violations {
+            eprintln!("{violation}");
+        }
+        return std::process::ExitCode::FAILURE;
+    }
     let root = match workspace_root() {
         Some(root) => root,
         None => {
-            eprintln!("guards: run this from inside the workspace (no [workspace] Cargo.toml above)");
+            eprintln!(
+                "guards: run this from inside the workspace (no [workspace] Cargo.toml above)"
+            );
             return std::process::ExitCode::FAILURE;
         }
     };
@@ -137,8 +156,7 @@ fn main() -> std::process::ExitCode {
     if failures == 0 && app_ok && msrv_ok && links_ok && claims_ok && counts_ok {
         println!("{} guard(s) passed", total_checks());
         std::process::ExitCode::SUCCESS
-    }
-    else {
+    } else {
         if failures > 0 {
             println!("{failures} guard(s) failed");
         }
