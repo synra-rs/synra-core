@@ -19,7 +19,7 @@ pub fn deactivation_component(looping: bool) -> Result<Vec<u8>, String> {
     } else {
         ""
     };
-    lifecycle("", "(i32.const 0)", deactivate)
+    lifecycle("", "(i32.const 0)", deactivate, "unreachable")
 }
 
 /// Store the real activation configuration under `activation`. The call returns
@@ -33,12 +33,28 @@ pub fn storage_component() -> Result<Vec<u8>, String> {
         r#"(call $save (i32.const 2048) (i32.const 10) (local.get 0) (local.get 1) (i32.const 512))
            (i32.const 512)"#,
         "",
+        "unreachable",
     )
 }
 
-fn lifecycle(imports: &str, activate: &str, deactivate: &str) -> Result<Vec<u8>, String> {
-    let module = headless_module(&format!(
-        r#"(module
+/// Build a component whose only custom export is the body of views.read.
+/// The fixture controls the raw result so tests can represent invalid variants.
+///
+/// # Errors
+/// Returns the assembler or WIT encoder diagnostic.
+pub fn view_read_component(read: &str) -> Result<Vec<u8>, String> {
+    lifecycle("", "(i32.const 0)", "", read)
+}
+
+fn lifecycle(
+    imports: &str,
+    activate: &str,
+    deactivate: &str,
+    read: &str,
+) -> Result<Vec<u8>, String> {
+    let module = with_views(
+        &format!(
+            r#"(module
       {imports}
       (memory (export "memory") 4)
       (data (i32.const 2048) "activation")
@@ -54,7 +70,9 @@ fn lifecycle(imports: &str, activate: &str, deactivate: &str) -> Result<Vec<u8>,
       (func (export "synra:plugin/share@1.0.0#can-handle") (param i32 i32) (result i32) (i32.const 0))
       (func (export "synra:plugin/share@1.0.0#execute") (param i32 i32 i32 i32) (result i32) (i32.const 0))
       (func (export "synra:plugin/actions@1.0.0#invoke") (param i32 i32 i32 i32) (result i32) (i32.const 0)))"#
-    ))?;
+        ),
+        read,
+    )?;
     encode(module)
 }
 
@@ -64,13 +82,17 @@ fn lifecycle(imports: &str, activate: &str, deactivate: &str) -> Result<Vec<u8>,
 /// # Errors
 /// Returns a parse error if the fixture is not a single module.
 pub fn headless_module(source: &str) -> Result<Vec<u8>, String> {
+    with_views(source, "unreachable")
+}
+
+fn with_views(source: &str, read: &str) -> Result<Vec<u8>, String> {
     let body = source
         .trim_end()
         .strip_suffix(')')
         .ok_or("expected a complete WAT module")?;
     wat::parse_str(format!(r#"{body}
       (func (export "synra:plugin/views@1.0.0#open") (param i64 i32 i32 i32 i32 i32) (result i32) unreachable)
-      (func (export "synra:plugin/views@1.0.0#read") (param i64) (result i32) unreachable)
+      (func (export "synra:plugin/views@1.0.0#read") (param i64) (result i32) {read})
       (func (export "synra:plugin/views@1.0.0#interact") (param i64 i32 i32 i32 i64 i32 i32 i32) (result i32) unreachable)
       (func (export "synra:plugin/gestures@1.0.0#sample") (param i64 i64 i32 f64 f64 f64 i32 i32) (result i32) unreachable)
       (func (export "synra:plugin/views@1.0.0#close") (param i64) unreachable))"#))

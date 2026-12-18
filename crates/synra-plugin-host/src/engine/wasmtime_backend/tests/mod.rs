@@ -181,3 +181,4 @@ mod enforcement;
 mod epoch;
 mod fuel;
 mod memory;
+mod views;
