@@ -2674,6 +2674,7 @@ dependencies = [
 name = "synra-plugin-sdk"
 version = "0.2.0"
 dependencies = [
+ "serde_json",
  "synra-wit-codegen",
  "wit-bindgen",
 ]

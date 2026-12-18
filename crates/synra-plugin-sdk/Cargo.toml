@@ -13,8 +13,12 @@ authors.workspace = true
 [lib]
 crate-type = ["cdylib", "rlib"]
 
+[features]
+peer-check = ["dep:serde_json"]
+
 [dependencies]
-# Only generated component glue is linked into the guest; manifest and signing belong to the host.
+# Only guests using the optional status component need to parse lifecycle events.
+serde_json = { version = "1", optional = true }
 wit-bindgen = "=0.57.1"
 
 [lints]

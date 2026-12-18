@@ -11,8 +11,8 @@
 //!
 //! # Why this crate is thin
 //!
-//! It is what a plugin *links*, so everything in it is in the user's download. The generated bindings are the whole
-//! surface, and the logic is the kernel's, on the other side of the boundary.
+//! It is what a plugin *links*, so everything in it is in the user's download. The bindings define the whole host
+//! surface. Optional view helpers store only local UI state and never grant authority.
 //!
 //! # How the bindings are made
 //!
@@ -94,6 +94,9 @@ pub use generated::bindings::synra::plugin::types::{
 pub mod views;
 
 pub mod devices;
+
+#[cfg(feature = "peer-check")]
+pub mod peer_check;
 
 /// Inline contacts and batched input for a host-owned capture.
 pub mod gestures {
