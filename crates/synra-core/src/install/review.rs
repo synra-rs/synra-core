@@ -131,16 +131,11 @@ impl ReviewedPackage {
         &self.prepared.warnings
     }
 
-    /// Commit the reviewed files. The caller serializes changes to the same profile.
+    /// Recheck authority after background preparation and again before writing.
     ///
     /// # Errors
-    /// Refuses stale decisions, active instances, revoked keys or failed writes.
-    pub fn install(
-        self,
-        db: &mut SynraDb,
-        plugins: &Path,
-        now_ms: i64,
-    ) -> Result<Installed, InstallRefusal> {
+    /// Refuses stale decisions, active instances and revoked keys.
+    pub fn revalidate(&self, db: &SynraDb) -> Result<(), InstallRefusal> {
         let manifest = &self.prepared.manifest;
         let id = manifest.id.as_str();
         let authority = db.plugin_authority(id).map_err(|e| error(e.to_string()))?;
@@ -167,6 +162,20 @@ impl ReviewedPackage {
                 }
             }
         }
+        Ok(())
+    }
+
+    /// Commit the reviewed files. The caller serializes changes to the same profile.
+    ///
+    /// # Errors
+    /// Refuses stale decisions, active instances, revoked keys or failed writes.
+    pub fn install(
+        self,
+        db: &mut SynraDb,
+        plugins: &Path,
+        now_ms: i64,
+    ) -> Result<Installed, InstallRefusal> {
+        self.revalidate(db)?;
         let mode = if self.previous.is_some() {
             writing::WriteMode::ReviewReplacement
         } else {

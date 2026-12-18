@@ -25,11 +25,13 @@ fn review_owns_the_verified_bytes_and_rejects_a_second_stale_commit() {
     assert!(first.previous_version().is_none());
     fs::write(&archive, b"replaced after inspection").unwrap();
     fs::write(root.join("first/plugin.wasm"), b"also replaced").unwrap();
+    first.revalidate(&db).unwrap();
     let installed = first.install(&mut db, &plugins, 2).unwrap();
     assert_eq!(
         fs::read(installed.path.join("plugin.wasm")).unwrap(),
         fs::read(source.join("plugin.wasm")).unwrap()
     );
+    assert!(stale.revalidate(&db).is_err());
     assert!(stale.install(&mut db, &plugins, 3).is_err());
     let authority = db.plugin_authority("@acme/hello").unwrap().unwrap();
     assert!(!authority.enabled && !authority.trusted);
