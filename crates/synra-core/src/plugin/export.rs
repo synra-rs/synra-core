@@ -1,5 +1,5 @@
 //! Build a minimal bundle from the same reviewed bytes that can be activated.
-use super::verified::{Verified, authorized, read};
+use super::verified::{Verified, for_export, read};
 use std::{fs::File, io::Write as _, path::Path};
 use synra_plugin_api::{
     publisher::{Digests, SignatureFile, VerifyOutcome},
@@ -22,7 +22,7 @@ pub fn export_authorized(
     revoked: &RevocationList,
     archive: &Path,
 ) -> Result<(), String> {
-    let package = authorized(db, plugins_dir, id, revoked)?;
+    let package = for_export(db, plugins_dir, id, revoked)?;
     if package.version.version != version {
         return Err("the installed version changed".into());
     }

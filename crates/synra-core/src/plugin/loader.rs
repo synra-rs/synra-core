@@ -41,8 +41,12 @@ pub fn load_installed_with_config(
         return summary;
     }
 
-    let Ok(rows) = db.lock().plugins() else {
-        return summary;
+    let rows = match db.lock().plugins() {
+        Ok(rows) => rows,
+        Err(error) => {
+            summary.catalog_error = Some(error.to_string());
+            return summary;
+        }
     };
 
     for row in rows {
@@ -67,7 +71,7 @@ pub fn load_installed_with_config(
     summary
 }
 
-/// Loads one plugin from its directory, whether or not the database says it should run.
+/// Loads one enabled, authorized installation, verifying the exact bytes before activation.
 pub fn load_plugin(
     set: &mut PluginSet,
     db: &parking_lot::Mutex<synra_store::SynraDb>,
@@ -89,67 +93,25 @@ pub fn load_plugin_with_config(
 ) -> Result<PluginId, String> {
     let id = PluginId::try_from(plugin_id.to_owned())
         .map_err(|error| format!("the id is not usable: {error}"))?;
-    let directory = plugins_dir.join(synra_store::sanitise_component(plugin_id));
-    let manifest_text = crate::install::read_document(directory.join("manifest.json"))
-        .map_err(|error| format!("the manifest could not be read: {error}"))?;
-    let manifest: synra_plugin_api::Manifest = serde_json::from_str(&manifest_text)
-        .map_err(|error| format!("the manifest is not readable: {error}"))?;
-    if manifest.id != id {
-        return Err("the manifest belongs to another plugin".to_owned());
-    }
-
-    if let Some(reason) = revocations.revokes(plugin_id, &manifest.version) {
-        let now = synra_store::sqlite::now_ms();
-        if let Err(error) = db.lock().set_plugin_enabled(plugin_id, false, now) {
-            eprintln!(
-                "synra: {plugin_id} is revoked and could not be disabled in the store: {error}"
-            );
-        }
-        return Err(format!("it is revoked and has been disabled: {reason}"));
-    }
-
-    let Some(headless) = manifest.runtime.headless.as_ref() else {
-        return Err("the manifest declares no headless half".to_owned());
-    };
-    let wasm = crate::bounded_file::read(
-        &directory.join(&headless.artifact),
-        crate::install::MAX_ARTIFACT_BYTES,
-    )
-    .map_err(|error| format!("the artifact could not be read: {error}"))?;
-    let digest = synra_plugin_api::manifest_digest(&manifest_text);
-    let decisions = db
-        .lock()
-        .plugin_grants(plugin_id)
-        .map_err(|error| format!("the decisions could not be read: {error}"))?;
-    start(set, &manifest, wasm, &decisions, digest, activation)
+    // Release the shared database before filesystem I/O and guest callbacks.
+    let record = super::verified::record(&db.lock(), &id, revocations)?;
+    let package = super::verified::verify(record, plugins_dir, &id)?;
+    start(set, package, activation)
 }
 
 pub(super) fn start(
     set: &mut PluginSet,
-    manifest: &synra_plugin_api::Manifest,
-    wasm: Vec<u8>,
-    decisions: &[synra_store::PluginGrantRow],
-    digest: String,
+    package: super::verified::Verified,
     activation: &str,
 ) -> Result<PluginId, String> {
+    let manifest = &package.manifest;
     let id = manifest.id.clone();
     let headless = manifest
         .runtime
         .headless
         .as_ref()
         .ok_or("missing Wasm component")?;
-    if decisions.is_empty() && !manifest.capabilities.is_empty() {
-        return Err("it has not been confirmed by the user".to_owned());
-    }
-    if decisions
-        .iter()
-        .any(|decision| decision.manifest_digest != digest)
-    {
-        return Err(
-            "it has changed since the user confirmed it, and needs confirming again".to_owned(),
-        );
-    }
-
+    let decisions = &package.grants;
     let grants = granted_of(decisions)?;
     let partially_denied = decisions.iter().any(|decision| !decision.granted);
     // Importing an optional API lets the guest branch on env-can. This set never
@@ -179,13 +141,13 @@ pub(super) fn start(
         PluginSpec {
             id: id.clone(),
             version: manifest.version.clone(),
-            wasm,
+            wasm: package.bytes,
             grants,
             policy,
             limit: INSTANCE_LIMIT,
             quota: quota.clone(),
         },
-        digest,
+        synra_plugin_api::manifest_digest(&package.text),
         partially_denied,
         imports.as_ref(),
     )

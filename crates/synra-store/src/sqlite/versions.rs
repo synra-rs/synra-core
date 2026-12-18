@@ -84,12 +84,35 @@ impl SynraDb {
         &self,
         record: &PluginVersionRecord<'_>,
     ) -> Result<(), DbError> {
+        self.store_version(record, false)
+    }
+
+    /// Publish a new disabled, untrusted installation and its exact version together.
+    /// Discovery and manual installation must never leave a row without a digest.
+    ///
+    /// # Errors
+    /// A duplicate identifier or failed version write rolls back both records.
+    pub fn register_plugin(&self, record: &PluginVersionRecord<'_>) -> Result<(), DbError> {
+        self.store_version(record, true)
+    }
+
+    fn store_version(&self, record: &PluginVersionRecord<'_>, register: bool) -> Result<(), DbError> {
         let plugin_id = record.plugin_id;
         timed_write!(self, "plugin", {
             let transaction = self
                 .connection
                 .unchecked_transaction()
                 .map_err(|error| DbError::Statement { why: error.to_string() })?;
+            if register {
+                self.insert_plugin(
+                    plugin_id,
+                    false,
+                    false,
+                    "installed",
+                    record.installed_ms,
+                    record.installed_ms,
+                )?;
+            }
             transaction
                 .execute(
                     "UPDATE plugin_versions SET active = 0 WHERE plugin_id = ?1 AND active = 1",

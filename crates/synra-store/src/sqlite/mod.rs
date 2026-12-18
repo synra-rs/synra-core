@@ -49,7 +49,7 @@ pub use sync::InstallationStatus;
 mod versions;
 pub use versions::PluginVersionRecord;
 mod plugin_authority;
-pub use plugin_authority::{PluginAuthority, PluginUiSnapshot};
+pub use plugin_authority::{PluginActivation, PluginAuthority, PluginUiSnapshot};
 mod plugin_devices;
 pub use plugin_devices::PluginDeviceRow;
 mod plugins;

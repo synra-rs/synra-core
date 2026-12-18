@@ -1,6 +1,47 @@
 use super::*;
 
 #[test]
+fn a_failed_catalog_read_is_distinct_from_an_empty_installation() {
+    let db = synra_store::SynraDb::open_in_memory().unwrap();
+    let (mut set, _) = set();
+    let root = tempfile::tempdir().unwrap();
+    let summary = load_installed(
+        &mut set,
+        &parking_lot::Mutex::new(db),
+        root.path(),
+        &synra_observe::crash::StartupVerdict::Clean,
+        &synra_plugin_api::revocation::RevocationList::empty(),
+    );
+    assert!(summary.catalog_error.is_some());
+    assert!(summary.safe_mode.is_none() && summary.refused.is_empty());
+}
+
+#[test]
+fn both_hosts_reject_a_component_changed_after_directory_discovery() {
+    let dir = tempfile::tempdir().unwrap();
+    let root = dir.path();
+    let id = PluginId::parse("@acme/hello").unwrap();
+    write_plugin(root, id.as_str(), &["log:info"]);
+    let db = database();
+    let found = crate::plugin::record_discovered_plugins(&db, root, 100);
+    assert_eq!(found.len(), 1);
+    assert_eq!(found[0].problem, None);
+    consent(&db, root, id.as_str(), &["log:info"]);
+    db.set_plugin_enabled(id.as_str(), true, 200).unwrap();
+    db.set_plugin_trusted(id.as_str(), true, 200).unwrap();
+    let (mut plugins, _) = set();
+    let revoked = synra_plugin_api::revocation::RevocationList::empty();
+    std::fs::write(plugin_dir(root, id.as_str()).join("plugin.wasm"), b"modified").unwrap();
+    let app = crate::plugin::load_authorized(&mut plugins, &db, root, &id, &revoked, "{}")
+        .unwrap_err();
+    let db = parking_lot::Mutex::new(db);
+    let daemon = load_plugin(&mut plugins, &db, root, id.as_str(), &revoked).unwrap_err();
+    assert_eq!(app, daemon);
+    assert!(daemon.contains("digest changed"));
+    assert!(!plugins.contains(&id));
+}
+
+#[test]
 fn a_ui_only_plugin_is_refused_because_it_has_no_headless_half() {
     let root = scratch("ui-only");
     let plugins = root.join("plugins");
@@ -16,7 +57,7 @@ fn a_ui_only_plugin_is_refused_because_it_has_no_headless_half() {
     );
     std::fs::write(directory.join("manifest.json"), &text).expect("a manifest");
     let db = database();
-    install(&db, "@acme/hello", true, true);
+    install(&db, &plugins, "@acme/hello", true, true);
     db.record_grants("@acme/hello", &[("log:info".to_owned(), true)], 200, &synra_plugin_api::manifest_digest(&text))
         .expect("the decisions");
 
@@ -40,7 +81,7 @@ fn a_plugin_that_is_not_enabled_is_neither_loaded_nor_refused() {
     let plugins = root.join("plugins");
     write_plugin(&plugins, "@acme/hello", &["log:info"]);
     let db = database();
-    install(&db, "@acme/hello", false, true);
+    install(&db, &plugins, "@acme/hello", false, true);
     consent(&db, &plugins, "@acme/hello", &["log:info"]);
 
     let (mut set, _backend) = set();
@@ -63,7 +104,7 @@ fn loading_one_plugin_records_it_without_claiming_the_rest() {
     let plugins = root.join("plugins");
     write_plugin(&plugins, "@acme/hello", &["log:info"]);
     let db = database();
-    install(&db, "@acme/hello", true, true);
+    install(&db, &plugins, "@acme/hello", true, true);
     consent(&db, &plugins, "@acme/hello", &["log:info"]);
 
     let (mut set, _backend) = set();
@@ -106,7 +147,7 @@ fn a_missing_artifact_is_refused_with_the_reason_the_author_needs() {
     write_plugin(&plugins, "@acme/hello", &["log:info"]);
     std::fs::remove_file(plugin_dir(&plugins, "@acme/hello").join("plugin.wasm")).expect("the artifact is removed");
     let db = database();
-    install(&db, "@acme/hello", true, true);
+    install(&db, &plugins, "@acme/hello", true, true);
     consent(&db, &plugins, "@acme/hello", &["log:info"]);
 
     let (mut set, _backend) = set();

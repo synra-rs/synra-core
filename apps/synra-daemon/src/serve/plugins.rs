@@ -145,6 +145,9 @@ pub(super) fn load_plugins(
     };
     // ★ Printed, because a plugin that failed to load is invisible otherwise and a silent skip is how a broken
     // plugin becomes a support question months later.
+    if let Some(error) = &summary.catalog_error {
+        eprintln!("synra-daemon: cannot read the plugin catalog: {error}");
+    }
     for refused in &summary.refused {
         eprintln!(
             "synra-daemon: {} was not loaded: {}",

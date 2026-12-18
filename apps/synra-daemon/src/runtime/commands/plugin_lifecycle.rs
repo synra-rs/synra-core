@@ -103,19 +103,15 @@ impl Runtime {
         plugin_id: &str,
         granted: &[String],
     ) -> Result<serde_json::Value, Refusal> {
-        // The manifest on disk is the document the decision is about. Its digest is what makes a later edit — or an
-        // update that adds a capability — visible to the loader, instead of silently inheriting the old consent.
-        let text = std::fs::read_to_string(
-            self.plugins_dir
-                .join(synra_store::sanitise_component(plugin_id))
-                .join("manifest.json"),
-        )
-        .map_err(|_| {
-            Refusal::new(
-                ErrorCode::PluginNotInstalled,
-                format!("no plugin is installed as `{plugin_id}`"),
-            )
-        })?;
+        // Bind consent to the installed version. Editing the directory cannot
+        // change what the user grants. Activation checks these bytes again.
+        let text = self
+            .db
+            .lock()
+            .plugin_activation(plugin_id)
+            .map_err(|error| Refusal::new(ErrorCode::Internal, error.to_string()))?
+            .ok_or_else(|| Refusal::new(ErrorCode::PluginNotInstalled, plugin_id))?
+            .manifest;
         let manifest = synra_plugin_api::Manifest::from_json(&text)
             .map_err(|error| Refusal::new(ErrorCode::Internal, error.to_string()))?;
         let decision = synra_core::consent::decide(&manifest, &text, granted)

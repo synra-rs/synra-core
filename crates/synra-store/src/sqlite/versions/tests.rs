@@ -198,3 +198,32 @@ fn recording_a_second_version_moves_the_active_row_and_keeps_the_old_one() {
     assert_eq!(versions, 2, "the older version is kept for a rollback");
     assert_eq!(active, 1, "exactly one row is the one in effect");
 }
+
+#[test]
+fn registration_rolls_back_without_removing_a_prior_install() {
+    let mut db = SynraDb::open_in_memory().unwrap();
+    db.migrate().unwrap();
+    let mut version = PluginVersionRecord {
+        plugin_id: "@acme/hello",
+        version: "1.0.0",
+        artifact: "plugin.wasm",
+        digest: "expected",
+        manifest: "{}",
+        installed_ms: 1,
+        ..Default::default()
+    };
+    db.connection.execute_batch(
+        "CREATE TRIGGER refuse_version BEFORE INSERT ON plugin_versions
+         BEGIN SELECT RAISE(ABORT, 'injected'); END;",
+    ).unwrap();
+    assert!(db.register_plugin(&version).is_err());
+    assert!(!db.plugin_is_installed(version.plugin_id).unwrap());
+    db.connection.execute_batch("DROP TRIGGER refuse_version").unwrap();
+    db.register_plugin(&version).unwrap();
+    version.digest = "other";
+    assert!(db.register_plugin(&version).is_err());
+    let record = db.plugin_activation(version.plugin_id).unwrap().unwrap();
+    assert_eq!(record.version.digest, "expected");
+    assert!(!record.authority.enabled && !record.authority.trusted);
+    assert!(record.grants.is_empty());
+}

@@ -123,13 +123,8 @@ fn runtime_over(
     }
 }
 
-/// Inserts a plugin row, which is what the database is the source of truth for.
-fn install(runtime: &Runtime, id: &str, enabled: i64, trusted: i64) {
-    runtime
-        .db()
-        .insert_plugin(id, enabled != 0, trusted != 0, "healthy", 100, 200)
-        .expect("a plugin row");
-}
+mod installation;
+use installation::install;
 
 /// Records the user's decision about a plugin's capabilities, which is what makes it loadable.
 ///

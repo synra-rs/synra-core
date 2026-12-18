@@ -205,30 +205,27 @@ pub(super) fn write(
             now_ms,
         })
     } else {
-        db.insert_plugin(&plugin_id, false, false, "installed", now_ms, now_ms)
-            .and_then(|()| {
-                db.record_plugin_version(&synra_store::PluginVersionRecord {
-                    plugin_id: &plugin_id,
-                    version: &version,
-                    artifact: headless.as_deref().unwrap_or_default(),
-                    digest: &active_digest,
-                    manifest: &manifest_json,
-                    publisher_id: signed_by
-                        .as_ref()
-                        .map(|publisher| publisher.publisher_id.as_str()),
-                    fingerprint: signed_by
-                        .as_ref()
-                        .map(|publisher| publisher.fingerprint.as_str()),
-                    installed_ms: now_ms,
-                })
-            })
+        db.register_plugin(&synra_store::PluginVersionRecord {
+            plugin_id: &plugin_id,
+            version: &version,
+            artifact: headless.as_deref().unwrap_or_default(),
+            digest: &active_digest,
+            manifest: &manifest_json,
+            publisher_id: signed_by
+                .as_ref()
+                .map(|publisher| publisher.publisher_id.as_str()),
+            fingerprint: signed_by
+                .as_ref()
+                .map(|publisher| publisher.fingerprint.as_str()),
+            installed_ms: now_ms,
+        })
     };
     if let Err(error) = recorded {
         if let Some(backup) = &backup {
             let _ = synra_store::remove_tree(plugins_dir, &destination);
             let _ = std::fs::rename(backup, &destination);
         } else {
-            let _ = db.remove_plugin(&plugin_id);
+            // The failed transaction already rolled back. A concurrent install may own this ID.
             discard(&destination, &files);
         }
         return Err(InstallRefusal::new("record", error.to_string()));

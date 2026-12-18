@@ -4,21 +4,18 @@ use super::SignedPublisher;
 
 /// The publisher decisions this device has made, in the shape the verifier takes.
 ///
-/// A malformed fingerprint is skipped rather than failing the install: the row is this device's own record, and a
-/// package must not be refused because a storage row cannot be read — the signature was checked regardless.
-pub(crate) fn trust_store(db: &synra_store::SynraDb) -> PublisherTrustStore {
+/// Do not turn a read failure into a first install with no revocations.
+pub(crate) fn trust_store(db: &synra_store::SynraDb) -> Result<PublisherTrustStore, String> {
     let mut store = PublisherTrustStore::new();
-    for row in db.publishers().unwrap_or_default() {
-        let Ok(fingerprint) = Fingerprint::parse(&row.fingerprint) else {
-            continue;
-        };
+    for row in db.publishers().map_err(|error| error.to_string())? {
+        let fingerprint = Fingerprint::parse(&row.fingerprint).map_err(|error| error.to_string())?;
         match row.trust.as_str() {
             synra_store::TRUST_TRUSTED => store.trust(row.publisher_id, fingerprint),
             synra_store::TRUST_REVOKED => store.revoke(fingerprint, "the user revoked this key"),
             _ => {}
         }
     }
-    store
+    Ok(store)
 }
 
 /// The publisher of a signature this build verified, if it is one.

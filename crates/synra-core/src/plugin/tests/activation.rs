@@ -18,7 +18,7 @@ fn a_plugin_that_refuses_to_activate_is_not_left_loaded() {
     let plugins = root.join("plugins");
     write_plugin(&plugins, "@acme/hello", &["log:info"]);
     let db = database();
-    install(&db, "@acme/hello", true, true);
+    install(&db, &plugins, "@acme/hello", true, true);
     consent(&db, &plugins, "@acme/hello", &["log:info"]);
 
     let (mut set, backend) = set();
@@ -69,7 +69,7 @@ fn a_plugin_the_user_enabled_and_confirmed_loads_with_the_granted_capabilities()
     let plugins = root.join("plugins");
     write_plugin(&plugins, "@acme/hello", &["log:info", "device:list"]);
     let db = database();
-    install(&db, "@acme/hello", true, true);
+    install(&db, &plugins, "@acme/hello", true, true);
     consent(&db, &plugins, "@acme/hello", &["log:info"]);
 
     let (mut set, _backend) = set();
@@ -106,7 +106,7 @@ fn safe_mode_loads_nothing_and_says_why() {
     let plugins = root.join("plugins");
     write_plugin(&plugins, "@acme/hello", &["log:info"]);
     let db = database();
-    install(&db, "@acme/hello", true, true);
+    install(&db, &plugins, "@acme/hello", true, true);
     consent(&db, &plugins, "@acme/hello", &["log:info"]);
 
     let crashes = synra_observe::crash::CrashStore::new(&root);

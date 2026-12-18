@@ -40,7 +40,9 @@ pub(crate) fn prepare(
         .map_err(|error| InstallRefusal::new("manifest", error.to_string()))?;
     let plugin_id = manifest.id.to_string();
 
-    let installed = db.plugin_is_installed(&plugin_id).unwrap_or(false);
+    let installed = db
+        .plugin_is_installed(&plugin_id)
+        .map_err(|error| InstallRefusal::new("record", error.to_string()))?;
     if replace && !installed {
         return Err(InstallRefusal::new(
             "update",
@@ -164,13 +166,9 @@ pub(crate) fn prepare(
         host,
     };
 
-    // The publisher store is empty, which is the honest state of a daemon that has never recorded a publisher: every
-    // publisher is new, and the pipeline reports that so the interface can ask rather than refusing the first install
-    // from anybody. Persisting it is `PublisherTrustStore`'s own gap, not this module's.
-    // ★ The decisions this device has made, in the shape the verifier takes. An unknown publisher still installs — the
-    // pipeline's own rule — but a trusted one installs as trusted, and a revoked key is refused here rather than at the
-    // signature check, because "the user revoked it" is not a cryptographic fact.
-    let trust = trust_store(db);
+    // An unknown publisher may be reviewed. Unavailable trust decisions
+    // must never be treated as an empty set of revoked keys.
+    let trust = trust_store(db).map_err(|error| InstallRefusal::new("publisher", error))?;
     let report = verify::verify(&candidate, &trust)
         .map_err(|(stage, error)| InstallRefusal::new(stage.as_str(), error.to_string()))?;
 

@@ -146,7 +146,7 @@ fn admit(
     let new_key =
         Fingerprint::parse(&new.fingerprint).map_err(|error| refused(error.to_string()))?;
     let mut facts = UpdateFacts::routine(
-        trust_store(db).classify(&new.publisher_id, &new_key),
+        trust_store(db).map_err(refused)?.classify(&new.publisher_id, &new_key),
         change_size(&installed, &offered),
     );
     if old_key != new_key {

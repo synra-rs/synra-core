@@ -73,7 +73,7 @@ pub use records::{
 // `Paired` is here because `SynraDb::pair_device` takes one: a public method whose argument type is not exported is
 // a method no caller outside this crate can call at all.
 pub use sqlite::{
-    ConfigChange, DbError, IntentRetryRow, Paired, PluginAuthority, PluginReplacement,
+    ConfigChange, DbError, IntentRetryRow, Paired, PluginActivation, PluginAuthority, PluginReplacement,
     PluginUiSnapshot, PluginUpdateCheck, PluginUpdateOrder, PluginVersionRecord, RestoreReport, SynraDb,
     WriteObserver, migration_versions, restore_from,
 };

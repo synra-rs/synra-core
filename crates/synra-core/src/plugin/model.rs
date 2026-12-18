@@ -16,6 +16,8 @@ pub struct LoadedSummary {
     pub refused: Vec<Refused>,
     /// Why nothing was loaded at all, when the host chose not to start plugins.
     pub safe_mode: Option<String>,
+    /// A failed enumeration must not be reported as an empty plugin directory.
+    pub catalog_error: Option<String>,
 }
 
 impl LoadedSummary {

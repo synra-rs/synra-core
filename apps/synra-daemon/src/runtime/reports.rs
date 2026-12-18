@@ -176,10 +176,10 @@ impl Runtime {
         // A user with one broken plugin can act on that; a user told only "nothing is loaded" cannot.
         // ★ Copied out under a short lock rather than held across the JSON.
         //
-        // The summary is four small values, and holding the guard while building a `serde_json::Value` would keep every
+        // Holding the guard while building a `serde_json::Value` would keep every
         // other thread that wants to load a plugin out for the length of a serialization — which is exactly the class
         // of bug this lint exists to catch, and the reason it is denied in this workspace rather than warned about.
-        let (loaded_count, loaded_ids, refusals, safe_mode) = {
+        let (loaded_count, loaded_ids, refusals, safe_mode, catalog_error) = {
             let loads = self.plugin_loads.lock();
             let ids: Vec<String> = loads.loaded.iter().map(ToString::to_string).collect();
             let refusals: Vec<serde_json::Value> = loads
@@ -187,7 +187,7 @@ impl Runtime {
                 .iter()
                 .map(|refused| serde_json::json!({"id": refused.plugin_id, "reason": refused.reason}))
                 .collect();
-            (loads.len(), ids, refusals, loads.safe_mode.clone())
+            (loads.len(), ids, refusals, loads.safe_mode.clone(), loads.catalog_error.clone())
         };
 
         Ok(serde_json::json!({
@@ -197,6 +197,7 @@ impl Runtime {
             "loadedCount": loaded_count,
             "loadedIds": loaded_ids,
             "notLoaded": refusals,
+            "catalogError": catalog_error,
             // ★ Why nothing is loaded, when the daemon chose not to start plugins.
             //
             // Without this a client sees `loaded: false` with an empty `notLoaded`, which reads as "this machine has no

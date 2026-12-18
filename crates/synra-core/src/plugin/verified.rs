@@ -33,63 +33,80 @@ pub fn load_authorized(
     revoked: &RevocationList,
     activation: &str,
 ) -> Result<(), String> {
-    let package = authorized(db, plugins_dir, id, revoked)?;
-    loader::start(
-        set,
-        &package.manifest,
-        package.bytes,
-        &package.grants,
-        synra_plugin_api::manifest_digest(&package.text),
-        activation,
-    )?;
-    Ok(())
+    let package = verify(record(db, id, revoked)?, plugins_dir, id)?;
+    loader::start(set, package, activation).map(|_| ())
 }
 
-pub(super) fn authorized(
+pub(super) fn for_export(
     db: &SynraDb,
     plugins_dir: &Path,
     id: &PluginId,
     revoked: &RevocationList,
 ) -> Result<Verified, String> {
+    // Export must not change enablement behind the running instance's back.
+    let state = checked_record(db, id, revoked, Purpose::Export)?;
+    verify(state, plugins_dir, id)
+}
+
+#[derive(Clone, Copy)]
+enum Purpose {
+    Activate,
+    Export,
+}
+
+pub(super) fn record(
+    db: &SynraDb,
+    id: &PluginId,
+    revoked: &RevocationList,
+) -> Result<synra_store::PluginActivation, String> {
+    checked_record(db, id, revoked, Purpose::Activate)
+}
+
+fn checked_record(
+    db: &SynraDb,
+    id: &PluginId,
+    revoked: &RevocationList,
+    purpose: Purpose,
+) -> Result<synra_store::PluginActivation, String> {
     let key = id.as_str();
-    let snapshot = db
-        .plugin_ui_snapshot(key)
+    let record = db
+        .plugin_activation(key)
         .map_err(|e| e.to_string())?
-        .ok_or("plugin removed")?;
-    if !snapshot.authority.enabled || !snapshot.authority.trusted {
+        .ok_or("missing installed version or manifest")?;
+    if !record.authority.enabled || !record.authority.trusted {
         return Err("execution is not authorized".into());
     }
-    let version = db
-        .active_plugin(key)
-        .map_err(|e| e.to_string())?
-        .ok_or("missing installed version")?;
-    if let Some(why) = revoked.revokes(key, &version.version) {
-        return Err(format!("version revoked: {why}"));
+    if let Some(why) = revoked.revokes(key, &record.version.version) {
+        if matches!(purpose, Purpose::Export) {
+            return Err(format!("version revoked: {why}"));
+        }
+        db.set_plugin_enabled(key, false, synra_store::sqlite::now_ms())
+            .map_err(|error| format!("version revoked: {why}; could not disable: {error}"))?;
+        return Err(format!("version revoked and disabled: {why}"));
     }
-    if let Some(fingerprint) = &version.fingerprint {
+    if let Some(fingerprint) = &record.version.fingerprint {
         let parsed = Fingerprint::parse(fingerprint).map_err(|e| e.to_string())?;
-        if revoked.revokes_key(&parsed).is_some()
-            || db
-                .publishers()
-                .map_err(|e| e.to_string())?
-                .iter()
-                .any(|row| {
-                    row.fingerprint == *fingerprint && row.trust == synra_store::TRUST_REVOKED
-                })
-        {
+        if record.key_revoked || revoked.revokes_key(&parsed).is_some() {
             return Err("signing key revoked".into());
         }
     }
-    let text = db
-        .active_plugin_manifest(key, &version.version)
-        .map_err(|e| e.to_string())?
-        .ok_or("missing installed manifest")?;
+    Ok(record)
+}
+
+pub(super) fn verify(
+    snapshot: synra_store::PluginActivation,
+    plugins_dir: &Path,
+    id: &PluginId,
+) -> Result<Verified, String> {
+    let key = id.as_str();
+    let version = snapshot.version;
+    let text = snapshot.manifest;
     let manifest = Manifest::from_json(&text).map_err(|e| e.to_string())?;
     let component = manifest
         .runtime
         .headless
         .as_ref()
-        .ok_or("missing Wasm component")?;
+        .ok_or("missing headless Wasm component")?;
     if manifest.id != *id
         || version.version != manifest.version
         || manifest.runtime.ui.is_some()
@@ -97,6 +114,19 @@ pub(super) fn authorized(
         || !is_artifact_path(&component.artifact)
     {
         return Err("inconsistent native installation".into());
+    }
+    if snapshot.grants.is_empty() && !manifest.capabilities.is_empty() {
+        return Err("it has not been confirmed by the user".into());
+    }
+    let digest = synra_plugin_api::manifest_digest(&text);
+    if snapshot
+        .grants
+        .iter()
+        .any(|grant| grant.manifest_digest != digest)
+    {
+        return Err(
+            "it has changed since the user confirmed it, and needs confirming again".into(),
+        );
     }
     if snapshot.grants.len() != manifest.capabilities.len()
         || manifest
@@ -107,20 +137,17 @@ pub(super) fn authorized(
         return Err("capability decisions are incomplete".into());
     }
     let dir = plugins_dir.join(synra_store::sanitise_component(key));
-    let mut path = plugins_dir.to_owned();
-    for part in std::iter::once(dir.file_name().ok_or("invalid installation path")?)
-        .chain(Path::new(&component.artifact).iter())
-    {
-        path.push(part);
-        if path.is_symlink() {
-            return Err("linked installation path".into());
-        }
+    if dir.is_symlink() {
+        return Err("linked installation path".into());
     }
-    let limit = u64::try_from(text.len()).map_err(|e| e.to_string())?;
-    if read(&dir.join("manifest.json"), limit)? != text.as_bytes() {
-        return Err("the installed manifest changed".into());
+    let current = crate::install::read_document(dir.join("manifest.json"))
+        .map_err(|error| format!("cannot read the installed manifest: {error}"))?;
+    if current != text {
+        return Err(
+            "the manifest changed since the user confirmed it; reinstall for review".into(),
+        );
     }
-    let bytes = read(&dir.join(&component.artifact), MAX_ARTIFACT_BYTES)?;
+    let bytes = read_component(&dir, &component.artifact)?;
     if ObjectDigest::of(&bytes).as_sri().to_string() != version.digest {
         return Err("the installed component digest changed".into());
     }
@@ -132,6 +159,21 @@ pub(super) fn authorized(
         version,
         dir,
     })
+}
+
+pub(super) fn read_component(directory: &Path, artifact: &str) -> Result<Vec<u8>, String> {
+    if !is_artifact_path(artifact) || directory.is_symlink() {
+        return Err("invalid installation path".into());
+    }
+    let mut path = directory.to_owned();
+    for part in Path::new(artifact) {
+        path.push(part);
+        if path.is_symlink() {
+            return Err("linked installation path".into());
+        }
+    }
+    read(&path, MAX_ARTIFACT_BYTES)
+        .map_err(|error| format!("the artifact could not be read: {error}"))
 }
 
 pub(super) fn read(path: &Path, limit: u64) -> Result<Vec<u8>, String> {

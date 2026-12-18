@@ -31,7 +31,61 @@ pub struct PluginUiSnapshot {
     pub grants: Vec<crate::PluginGrantRow>,
 }
 
+/// Everything needed to verify an installed component, from one read transaction.
+/// The caller can release its database lock before reading files or executing code.
+pub struct PluginActivation {
+    /// Persistent enablement, trust and revision.
+    pub authority: PluginAuthority,
+    /// Decisions recorded against the reviewed manifest.
+    pub grants: Vec<crate::PluginGrantRow>,
+    /// The installed artifact and its expected digest.
+    pub version: crate::ActiveVersion,
+    /// Exact manifest text stored at installation.
+    pub manifest: String,
+    /// Whether the local publisher store has revoked this signing key.
+    pub key_revoked: bool,
+}
+
 impl SynraDb {
+    /// Returns no activation record for a missing or incomplete installation.
+    ///
+    /// # Errors
+    /// Propagates storage failures separately from absent installation records.
+    pub fn plugin_activation(&self, id: &str) -> Result<Option<PluginActivation>, DbError> {
+        let failure = |error: rusqlite::Error| DbError::Statement {
+            why: error.to_string(),
+        };
+        let transaction = self.connection.unchecked_transaction().map_err(failure)?;
+        let Some(authority) = self.plugin_authority(id)? else {
+            return Ok(None);
+        };
+        let Some(version) = self.active_plugin(id)? else {
+            return Ok(None);
+        };
+        let Some(manifest) = self.active_plugin_manifest(id, &version.version)? else {
+            return Ok(None);
+        };
+        let key_revoked = match &version.fingerprint {
+            Some(key) => transaction
+                .query_row(
+                    "SELECT EXISTS(SELECT 1 FROM publishers WHERE fingerprint = ?1 AND trust = ?2)",
+                    params![key, crate::TRUST_REVOKED],
+                    |row| row.get(0),
+                )
+                .map_err(failure)?,
+            None => false,
+        };
+        let grants = self.plugin_grants(id)?;
+        transaction.commit().map_err(failure)?;
+        Ok(Some(PluginActivation {
+            authority,
+            grants,
+            version,
+            manifest,
+            key_revoked,
+        }))
+    }
+
     /// Reads UI eligibility and grants without mixing commits from another connection.
     ///
     /// # Errors

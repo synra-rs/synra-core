@@ -68,7 +68,7 @@ pub fn record_discovered_plugins(
     };
     for entry in entries.flatten() {
         let path = entry.path();
-        if !path.is_dir() {
+        if !entry.file_type().is_ok_and(|kind| kind.is_dir()) {
             continue;
         }
         let Some(directory_name) = path.file_name().and_then(|name| name.to_str()) else {
@@ -83,8 +83,9 @@ pub fn record_discovered_plugins(
             // half-copied plugin but the shape an older layout used (a scope directory), and reporting it would put a
             // warning in front of every user whose plugin directory predates the sanitised name. One that has no
             // children is a stray or a half-copy, and the user needs to know which.
-            let has_children = std::fs::read_dir(&path)
-                .is_ok_and(|mut inner| inner.any(|child| child.is_ok_and(|child| child.path().is_dir())));
+            let has_children = std::fs::read_dir(&path).is_ok_and(|mut inner| {
+                inner.any(|child| child.is_ok_and(|child| child.path().is_dir()))
+            });
             if !has_children {
                 found.push(Discovered {
                     plugin_id: directory_name.to_owned(),
@@ -106,7 +107,7 @@ pub fn record_discovered_plugins(
             });
             continue;
         };
-        let Ok(manifest) = serde_json::from_str::<synra_plugin_api::Manifest>(&text) else {
+        let Ok(manifest) = synra_plugin_api::Manifest::from_json(&text) else {
             found.push(Discovered {
                 plugin_id: directory_name.to_owned(),
                 problem: Some("the manifest is not readable".to_owned()),
@@ -127,94 +128,89 @@ pub fn record_discovered_plugins(
 
         // Already known: the database is the record, and re-reading the manifest on every start would make the host the
         // thing that decides what a plugin declares rather than what the user approved.
-        if db.plugin_is_installed(&plugin_id).unwrap_or(false) {
-            continue;
-        }
-
-        // ★ A signature in the directory is checked here, because this scan is the **second** way into `plugins/`.
-        //
-        // `plugin install` runs the eleven checks; a directory copied in by hand — which is what an author does while
-        // developing, and what this scan exists for — used to be recorded as installed on the strength of a manifest. So
-        // a package whose `plugin.wasm` had been replaced beside a genuine `signature.json` became an installed plugin,
-        // and the consent prompt would then be about a document nobody had signed.
-        if let Some(problem) = signature_problem(&path, &manifest, &text) {
-            found.push(Discovered {
-                plugin_id,
-                problem: Some(problem),
-            });
-            continue;
-        }
-
-        match db.insert_plugin(&plugin_id, false, false, "installed", now_ms, now_ms) {
-            Ok(()) => found.push(Discovered { plugin_id, problem: None }),
-            Err(error) => found.push(Discovered { plugin_id, problem: Some(error.to_string()) }),
-        }
+        let result = match db.plugin_is_installed(&plugin_id) {
+            Ok(true) => continue,
+            Ok(false) => register(db, &path, &manifest, &text, now_ms),
+            Err(error) => Err(error.to_string()),
+        };
+        found.push(Discovered {
+            plugin_id,
+            problem: result.err(),
+        });
     }
 
     found
 }
 
-/// Whether a package's own signature agrees with the bytes in its directory.
-///
-/// # Why the scan checks this and does not run the eleven checks
-///
-/// Because the scan runs at every start and the full pipeline compiles an artifact; a signature check costs one hash per
-/// file and no engine. What it catches is the case that matters for a hand-copied directory: **the signature does not
-/// describe what is here** — a replaced artifact, an edited manifest, a `signature.json` copied from another release.
-///
-/// # Why an unsigned package is not refused
-///
-/// Because that is what an author's own build produces, and the design allows a local unsigned install in development.
-/// The row it gets is untrusted and disabled, so the consent prompt is still the gate; what changes is that a *signed*
-/// package can no longer claim to be one while carrying other bytes.
-fn signature_problem(
+/// A copied directory has no installer to record its immutable inputs. Bind
+/// the component digest to the same bytes the signature covers. Do not
+/// copy the user's approval or enablement from any file in this directory.
+fn register(
+    db: &synra_store::SynraDb,
     directory: &Path,
     manifest: &synra_plugin_api::Manifest,
-    manifest_json: &str,
-) -> Option<String> {
-    let text = match crate::install::read_document(directory.join("signature.json")) {
-        Ok(text) => text,
-        Err(error) if error.kind() == std::io::ErrorKind::NotFound => return None,
-        Err(error) => return Some(format!("signature.json could not be read: {error}")),
-    };
-    let document = match synra_plugin_api::publisher::SignatureFile::parse(&text) {
-        Ok(document) => document,
-        Err(error) => return Some(format!("signature.json is not a signature document: {error}")),
-    };
-    let outcome = match document.verify() {
-        Ok(outcome) => outcome,
-        Err(error) => return Some(format!("the signature does not verify: {error}")),
-    };
-    let synra_plugin_api::publisher::VerifyOutcome::Good { fingerprint } = outcome else {
-        return Some("the signature does not verify".to_owned());
-    };
-
-    let mut digests = synra_plugin_api::publisher::Digests::new();
-    for name in crate::install::artifact_names(manifest) {
-        let bytes = match crate::bounded_file::read(
-            &directory.join(&name),
-            crate::install::MAX_ARTIFACT_BYTES,
-        ) {
-            Ok(bytes) => bytes,
-            Err(error) => return Some(format!("{name}, which the manifest names, could not be read: {error}")),
-        };
-        digests.insert(name, crate::ObjectDigest::of(&bytes).as_sri().to_string());
+    text: &str,
+    now_ms: i64,
+) -> Result<(), String> {
+    if manifest.runtime.ui.is_some() {
+        return Err("expected a native component without a Web UI".into());
     }
-    // ★ The manifest's digest is the contract's own function, not an SRI hash: `manifest_digest` hashes the bytes on
-    // disk in hex, which is what the CLI signs against. Artifacts are SRI — the two encodings differ on purpose, and
-    // using the wrong one for either side makes a genuine signature look like it covers a different document.
-    let manifest_digest = synra_plugin_api::manifest_digest(manifest_json);
+    let artifact = &manifest
+        .runtime
+        .headless
+        .as_ref()
+        .ok_or("missing headless component")?
+        .artifact;
+    let bytes = super::verified::read_component(directory, artifact)?;
+    let digest = crate::ObjectDigest::of(&bytes).as_sri().to_string();
+    let signer = signer(db, directory, manifest, text, artifact, &digest)?;
+    db.register_plugin(&synra_store::PluginVersionRecord {
+        plugin_id: manifest.id.as_str(),
+        version: &manifest.version,
+        artifact,
+        digest: &digest,
+        manifest: text,
+        publisher_id: signer.as_ref().map(|_| manifest.publisher.id.as_str()),
+        fingerprint: signer.as_deref(),
+        installed_ms: now_ms,
+    })
+    .map_err(|error| error.to_string())
+}
+
+/// A local development build may be unsigned. A signature that is present
+/// must identify this publisher and cover exactly this manifest and artifact.
+fn signer(
+    db: &synra_store::SynraDb,
+    directory: &Path,
+    manifest: &synra_plugin_api::Manifest,
+    text: &str,
+    artifact: &str,
+    digest: &str,
+) -> Result<Option<String>, String> {
+    use synra_plugin_api::publisher::{Digests, PluginTrust, SignatureFile, VerifyOutcome};
+    let signature = match crate::install::read_document(directory.join("signature.json")) {
+        Ok(value) => value,
+        Err(error) if error.kind() == std::io::ErrorKind::NotFound => return Ok(None),
+        Err(error) => return Err(format!("signature.json could not be read: {error}")),
+    };
+    let document = SignatureFile::parse(&signature)
+        .map_err(|error| format!("signature.json is not a signature document: {error}"))?;
+    let VerifyOutcome::Good { fingerprint } = document.verify().map_err(|e| e.to_string())? else {
+        return Err("the signature does not verify".into());
+    };
+    if document.publisher.id != manifest.publisher.id {
+        return Err("the signature names another publisher".into());
+    }
+    let mut digests = Digests::new();
+    digests.insert(artifact, digest);
+    let manifest_digest = synra_plugin_api::manifest_digest(text);
     if let Some(detail) = document.subject.mismatch(&manifest_digest, &digests) {
-        // The same wording the pipeline's own refusal uses, so two reports of one condition read alike.
-        return Some(format!("the signature covers different bytes: {detail}"));
+        return Err(format!("the signature covers different bytes: {detail}"));
     }
-
-    // A revoked key, or a key that changed for a publisher this device has seen, is a refusal a user cannot consent past.
-    // An unknown publisher is not: that is the first install from somebody, and consent is where the user decides.
-    if let synra_plugin_api::publisher::PluginTrust::Untrusted { why } =
-        synra_plugin_api::publisher::PublisherTrustStore::new().classify(&document.publisher.id, &fingerprint)
+    if let PluginTrust::Untrusted { why } =
+        crate::install::trust_store(db)?.classify(&document.publisher.id, &fingerprint)
     {
-        return Some(format!("the publisher is not trusted: {why}"));
+        return Err(format!("the publisher is not trusted: {why}"));
     }
-    None
+    Ok(Some(fingerprint.as_str().to_owned()))
 }
