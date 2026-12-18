@@ -45,26 +45,15 @@ fn a_ui_only_manifest_is_refused_before_a_build_is_planned() {
     dir.package_with_build();
     let error = BuildPlan::resolve(dir.path()).unwrap_err();
     assert!(matches!(error, BuildError::BadManifest { .. }));
-    assert!(error.to_string().contains("headless"), "{error}");
+    assert!(error.to_string().contains("unknown field"), "{error}");
 }
 
 #[test]
-fn a_hybrid_manifest_plans_both_in_order() {
-    // Wasm first, because the interface's build may read the module's metadata — and because a plan whose order
-    // varied would make a failure depend on which half broke first.
+fn adding_web_assets_never_schedules_a_second_build_command() {
     let dir = Cleanup::new("hybrid");
     dir.hybrid("plugin.wasm", "dist");
     dir.package_with_build();
-
-    let plan = BuildPlan::resolve(dir.path()).expect("resolves");
-    assert!(plan.ui_source.is_some());
-    assert_eq!(plan.steps.len(), 2);
-    assert_eq!(plan.steps[0].program, "cargo");
-    assert_eq!(plan.steps[1].program, "npm");
-    assert_eq!(
-        plan.expected,
-        vec![PathBuf::from("plugin.wasm"), PathBuf::from("dist")]
-    );
+    assert!(matches!(BuildPlan::resolve(dir.path()), Err(BuildError::BadManifest { .. })));
 }
 
 #[test]
@@ -103,23 +92,13 @@ fn a_manifest_that_does_not_parse_is_refused() {
 }
 
 #[test]
-fn a_static_hybrid_needs_no_package_manager() {
+fn web_declarations_fail_before_resolving_static_files_or_commands() {
     let dir = Cleanup::new("static-ui");
     dir.hybrid("plugin.wasm", "ui.zip");
-    let plan = BuildPlan::resolve(dir.path()).unwrap();
-    assert_eq!(plan.steps.len(), 1);
-    assert_eq!(plan.ui_source, Some(PathBuf::from("ui")));
-}
-
-#[test]
-fn malformed_explicit_ui_commands_are_refused() {
-    let dir = Cleanup::new("bad-ui-command");
-    dir.hybrid("plugin.wasm", "ui.zip");
-    dir.write("Cargo.toml", "[package.metadata.synra.ui]\ncommand = []\n");
-    assert!(matches!(
-        BuildPlan::resolve(dir.path()),
-        Err(BuildError::UiConfiguration { .. })
-    ));
+    for config in ["", "source = '../outside'", "source = 'dist'", "command = []"] {
+        dir.write("Cargo.toml", &format!("[package.metadata.synra.ui]\n{config}\n"));
+        assert!(matches!(BuildPlan::resolve(dir.path()), Err(BuildError::BadManifest { .. })));
+    }
 }
 
 #[test]

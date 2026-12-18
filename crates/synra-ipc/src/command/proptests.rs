@@ -24,7 +24,7 @@ proptest! {
     }
 
     /// The plugin allow-list never contains a command filed under the host interface, whatever the table
-    /// holds. A leak here is a plugin reaching the host's screens' commands with a stolen token.
+    /// holds. A leak here is a plugin reaching the host's screens' commands through IPC.
     #[test]
     fn the_allow_list_never_leaks_a_host_command(index in 0usize..COMMANDS.len()) {
         let allowed = CommandRegistry::plugin_allow_list();

@@ -47,7 +47,7 @@ fn a_ui_only_plugin_is_refused_because_it_has_no_headless_half() {
     let plugins = root.join("plugins");
     let directory = plugin_dir(&plugins, "@acme/hello");
     std::fs::create_dir_all(&directory).expect("a plugin directory");
-    // The headless half is what a loader can instantiate; a UI bundle is served by the shell instead.
+    // Even manually inserted metadata cannot admit a Web bundle.
     let text = format!(
         r#"{{"id": "@acme/hello", "version": "1.0.0", "title": "Hello", "publisher": {{"id": "@acme"}},
             "sdk": {{"min": "0.1.0"}}, "wit": "{}",
@@ -71,7 +71,7 @@ fn a_ui_only_plugin_is_refused_because_it_has_no_headless_half() {
     );
 
     let reason = summary.refusal_for("@acme/hello").expect("a refusal");
-    assert!(reason.contains("headless"), "{reason}");
+    assert!(reason.contains("unknown field") && reason.contains("ui"), "{reason}");
     let _ = std::fs::remove_dir_all(&root);
 }
 

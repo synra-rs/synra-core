@@ -4,10 +4,7 @@ use std::fs::File;
 use std::io::{Read, Seek, Write};
 use std::path::Path;
 
-use super::{
-    ArchiveLimits, ArtifactError, Entry, EntryKind, Expansion, UiArtifact, UiArtifactIndex,
-    UnpackError, plan,
-};
+use super::{ArchiveLimits, ArtifactError, Entry, EntryKind, Expansion, UnpackError, plan};
 
 mod directory;
 
@@ -125,71 +122,6 @@ fn kind(mode: Option<u32>, directory: bool) -> EntryKind {
         0o120_000 => EntryKind::Symlink,
         _ => EntryKind::Other,
     }
-}
-
-/// Validate a UI ZIP's paths, kinds, sizes, compression, entry document and actual data/CRC.
-/// No files are extracted and no scripts are executed.
-///
-/// # Errors
-/// Returns the same archive or artifact refusal as native expansion.
-pub fn inspect_ui(
-    archive: &Path,
-    entry: &str,
-    limits: ArchiveLimits,
-) -> Result<UiArtifact, UnpackError> {
-    inspect(
-        Archive::open(archive, limits, super::MAX_ARCHIVE_BYTES)?,
-        entry,
-    )
-}
-
-/// Validate an already bounded UI ZIP snapshot without writing temporary files.
-///
-/// # Errors
-/// Reports the same archive and artifact refusals as file inspection and expansion.
-pub fn inspect_ui_bytes(
-    bytes: &[u8],
-    entry: &str,
-    limits: ArchiveLimits,
-) -> Result<UiArtifact, UnpackError> {
-    let size = u64::try_from(bytes.len()).unwrap_or(u64::MAX);
-    inspect(
-        Archive::new(
-            std::io::Cursor::new(bytes),
-            size,
-            limits,
-            super::MAX_ARCHIVE_BYTES,
-        )?,
-        entry,
-    )
-}
-
-fn inspect<R: Read + Seek>(
-    mut archive: Archive<R>,
-    entry: &str,
-) -> Result<UiArtifact, UnpackError> {
-    let files = archive
-        .expansion
-        .files()
-        .into_iter()
-        .map(|file| (file.path.clone(), file.size))
-        .collect();
-    let artifact = UiArtifact::build(UiArtifactIndex {
-        entry: entry.to_owned(),
-        default_page: None,
-        files,
-    })?;
-    for index in 0..archive.expansion.len() {
-        if archive
-            .expansion
-            .entries
-            .get(index)
-            .is_some_and(|entry| entry.kind == EntryKind::File)
-        {
-            archive.copy(index, &mut std::io::sink())?;
-        }
-    }
-    Ok(artifact)
 }
 
 #[cfg(test)]

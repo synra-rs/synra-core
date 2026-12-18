@@ -2682,14 +2682,9 @@ dependencies = [
 name = "synra-plugin-ui"
 version = "0.2.0"
 dependencies = [
- "parking_lot",
  "proptest",
- "rstest",
  "serde",
- "serde_json",
- "synra-capability",
  "synra-plugin-api",
- "synra-protocol",
  "tempfile",
  "thiserror",
  "zip",

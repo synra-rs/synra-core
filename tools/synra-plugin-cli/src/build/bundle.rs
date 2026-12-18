@@ -50,32 +50,7 @@ pub(crate) fn run(plan: &BuildPlan) -> Result<Vec<String>, String> {
     )
     .map_err(|error| error.to_string())?;
     for step in &plan.steps {
-        if let Some(destination) = &step.component {
-            super::component::build(&root, stage.path(), step, destination)?;
-        } else {
-            let working = std::fs::canonicalize(root.join(&step.in_dir))
-                .map_err(|error| error.to_string())?;
-            if !working.starts_with(&root) {
-                return Err("UI command directory escapes the project".to_owned());
-            }
-            let status = std::process::Command::new(&step.program)
-                .args(&step.args)
-                .current_dir(working)
-                .status()
-                .map_err(|error| format!("{} could not run: {error}", step.command_line()))?;
-            if !status.success() {
-                return Err(format!("{} exited with {status}", step.command_line()));
-            }
-        }
-    }
-    if let Some(ui) = manifest.runtime.ui.as_ref() {
-        let source = plan.ui_source.as_ref().ok_or("UI source was not planned")?;
-        let source = root.join(source);
-        let resolved = std::fs::canonicalize(&source).map_err(|error| error.to_string())?;
-        if !resolved.starts_with(&root) || resolved.starts_with(&output) || resolved == root {
-            return Err("UI source escapes the project or overlaps package output".to_owned());
-        }
-        super::ui::pack(&source, &stage.path().join(&ui.artifact), &ui.entry)?;
+        super::component::build(&root, stage.path(), step, &step.component)?;
     }
     if crate::verify::read_manifest(&root)? != plan.manifest_json {
         return Err("manifest changed during build; run build again".to_owned());

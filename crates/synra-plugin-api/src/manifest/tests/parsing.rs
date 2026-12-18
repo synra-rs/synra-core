@@ -9,8 +9,7 @@ fn a_minimal_manifest_parses_and_validates() {
     assert_eq!(manifest.title, "Chat");
     assert_eq!(manifest.validate(&ManifestContext::default()), Ok(()));
     assert!(manifest.is_headless());
-    assert!(!manifest.has_ui());
-    assert!(!manifest.is_hybrid());
+    assert!(manifest.runtime.view.is_none());
 }
 
 #[test]
@@ -98,7 +97,7 @@ fn optional_arrays_are_absent_rather_than_empty() {
     assert!(manifest.actions.is_empty());
     assert!(manifest.events.is_empty());
     assert!(manifest.handles.is_empty());
-    assert!(manifest.pages.is_empty());
+    assert!(serde_json::to_value(&manifest).unwrap().get("pages").is_none());
     assert!(manifest.network.is_none());
 
     // And a round trip does not turn them into empty arrays, so two manifests of the same plugin compare

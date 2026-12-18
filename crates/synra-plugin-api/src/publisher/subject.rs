@@ -147,28 +147,13 @@ impl SigningSubject {
         out.into_bytes()
     }
 
-    /// Whether every artifact the manifest names is covered by the signature.
-    ///
-    /// # Why this is checked at all
-    ///
-    /// Because a signature over a *subset* of a package is a signature over a different package. A plugin whose
-    /// manifest names `plugin.wasm` and `ui.zip`, signed over only `plugin.wasm`, is one where the interface half can
-    /// be replaced by anybody — and the signature would still verify.
+    /// A native view is part of the signed component. Its bindings are covered by the manifest digest.
     #[must_use]
     pub fn covers(&self, manifest: &Manifest) -> Vec<String> {
-        let mut missing = Vec::new();
-        if let Some(headless) = &manifest.runtime.headless
-            && !self.artifacts.contains(&headless.artifact)
-        {
-            missing.push(headless.artifact.clone());
-        }
-        if let Some(ui) = &manifest.runtime.ui
-            && !self.artifacts.contains(&ui.artifact)
-        {
-            missing.push(ui.artifact.clone());
-        }
-        missing.sort();
-        missing
+        manifest.runtime.headless.iter()
+            .filter(|component| !self.artifacts.contains(&component.artifact))
+            .map(|component| component.artifact.clone())
+            .collect()
     }
 
     /// The first difference between what was signed and what a package was found to contain.

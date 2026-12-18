@@ -22,11 +22,6 @@ impl Manifest {
             return Err(ManifestError::MissingHeadless);
         }
         if let Some(view) = &self.runtime.view {
-            if self.runtime.ui.is_some() || !self.pages.is_empty() {
-                return Err(ManifestError::Malformed(
-                    "a native view cannot declare a web bundle or pages".into(),
-                ));
-            }
             crate::manifest::validate_action_name(&view.entry)?;
             if view.bindings.len() > 64 {
                 return Err(ManifestError::TooLong {
@@ -61,17 +56,6 @@ impl Manifest {
             if let Some(headless) = &self.runtime.headless {
                 check("headless", &headless.artifact)?;
             }
-            if let Some(ui) = &self.runtime.ui {
-                check("ui", &ui.artifact)?;
-            }
-        }
-
-        if let Some(ui) = &self.runtime.ui
-            && ui.entry.trim().is_empty()
-        {
-            return Err(ManifestError::Malformed(
-                "the ui runtime declares an empty entry document".to_owned(),
-            ));
         }
         Ok(())
     }

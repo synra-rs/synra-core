@@ -13,8 +13,8 @@ pub struct Step {
     pub in_dir: PathBuf,
     /// What this step is for, in a sentence an author reads.
     pub why: String,
-    /// Component destination relative to the package root, when this is a Cargo build.
-    pub component: Option<PathBuf>,
+    /// Component destination relative to the package root.
+    pub component: PathBuf,
 }
 
 impl Step {

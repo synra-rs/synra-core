@@ -96,18 +96,9 @@ pub fn unpack_published_tarball(
 
 /// Installs a plugin from a `.synra` archive.
 ///
-/// # What the archive is
-///
-/// A zip of the directory [`from_directory`] takes: `manifest.json`, the artifacts the manifest names, and
-/// `signature.json` when the publisher signed it. The container is zip because the UI half is already one and the same
-/// reader covers both — and because the unpacking rules that matter (no `..`, no absolute path, no link, entry and size
-/// limits) are about archives rather than about UI bundles, so there is one implementation of them.
-///
-/// # Why the unpack goes through the UI crate
-///
-/// Because `synra_plugin_ui::artifact::unpack` is the tested implementation of those rules, with a plan-then-write split
-/// and a cleanup of what a refusal already wrote. A second unpacker here would be a second place for a zip-slip check to
-/// be forgotten.
+/// The ZIP carries the manifest, its Wasm component and an optional publisher signature.
+/// Extraction validates paths, links, entry counts and sizes before writing files.
+/// A rejected archive is cleaned up by the same unpacker used for review.
 ///
 /// # Errors
 ///

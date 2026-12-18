@@ -6,7 +6,6 @@ fn a_missing_manifest_is_the_first_finding() {
     let report = verify(&Target {
         manifest_json: Err("there is no manifest.json here".to_owned()),
         wasm: Err("no component".to_owned()),
-        ui_bundle: Err("no UI bundle".to_owned()),
     });
     assert!(!report.is_ok());
     assert_eq!(report.findings[0].name, "manifest");

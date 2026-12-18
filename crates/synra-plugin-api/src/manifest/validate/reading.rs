@@ -87,18 +87,6 @@ impl Manifest {
         self.runtime.headless.is_some()
     }
 
-    /// Whether the plugin has an interface half.
-    #[must_use]
-    pub const fn has_ui(&self) -> bool {
-        self.runtime.ui.is_some()
-    }
-
-    /// Whether the plugin has both halves.
-    #[must_use]
-    pub const fn is_hybrid(&self) -> bool {
-        self.is_headless() && self.has_ui()
-    }
-
     /// The title in the reader's language, falling back to the default.
     ///
     /// A location is a language tag such as `zh-CN`. The fallback chain is exact match, then the primary

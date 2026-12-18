@@ -13,11 +13,7 @@ fn a_native_entry_and_its_local_bindings_are_distinct_from_actions() {
     assert_eq!(view.entry, "main");
     assert_eq!(view.bindings, ["increment"]);
     document["runtime"]["ui"] = json!({"artifact":"ui.zip","entry":"index.html"});
-    assert!(
-        parse(&document.to_string())
-            .validate(&ManifestContext::default())
-            .is_err()
-    );
+    assert!(super::Manifest::from_json(&document.to_string()).is_err());
 }
 
 #[test]

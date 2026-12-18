@@ -48,7 +48,17 @@ fn web_packages_are_refused_even_when_they_have_a_component() {
     value["runtime"]["ui"] = serde_json::json!({"artifact":"ui.zip","entry":"index.html"});
     fs::write(source.join("manifest.json"), value.to_string()).unwrap();
     fs::write(source.join("ui.zip"), b"not accessed").unwrap();
-    package_directory(&source, &archive).unwrap();
+    assert_eq!(package_directory(&source, &archive).unwrap_err().stage, "manifest");
+    assert!(!archive.exists());
+
+    // An old package from another tool must be refused by the reader too.
+    use std::io::Write as _;
+    let mut zip = zip::ZipWriter::new(fs::File::create(&archive).unwrap());
+    for name in ["manifest.json", "plugin.wasm", "ui.zip"] {
+        zip.start_file(name, zip::write::SimpleFileOptions::default()).unwrap();
+        zip.write_all(&fs::read(source.join(name)).unwrap()).unwrap();
+    }
+    drop(zip.finish().unwrap());
     let db = database();
     let refusal = review_package(
         &db,
@@ -59,7 +69,7 @@ fn web_packages_are_refused_even_when_they_have_a_component() {
         HostFacts::desktop(),
     )
     .unwrap_err();
-    assert_eq!(refusal.stage, "runtime");
+    assert!(refusal.reason.contains("unknown field") && refusal.reason.contains("ui"));
     assert!(db.plugins().unwrap().is_empty());
     fs::remove_dir_all(root).unwrap();
 }

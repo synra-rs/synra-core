@@ -57,10 +57,7 @@ pub fn package_native(
     )
     .map_err(|e| e.to_string())?;
     let component = manifest.runtime.headless.ok_or("missing Wasm component")?;
-    if manifest.runtime.ui.is_some()
-        || component.artifact != artifact
-        || !crate::install::is_artifact_path(artifact)
-    {
+    if component.artifact != artifact || !crate::install::is_artifact_path(artifact) {
         return Err("expected a native Wasm package".into());
     }
     let path = directory.join(&component.artifact);

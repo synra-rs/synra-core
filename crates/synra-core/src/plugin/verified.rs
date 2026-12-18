@@ -109,7 +109,6 @@ pub(super) fn verify(
         .ok_or("missing headless Wasm component")?;
     if manifest.id != *id
         || version.version != manifest.version
-        || manifest.runtime.ui.is_some()
         || version.artifact != component.artifact
         || !is_artifact_path(&component.artifact)
     {

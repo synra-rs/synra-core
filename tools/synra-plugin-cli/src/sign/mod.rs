@@ -24,13 +24,13 @@
 //! and hid it would be a tool whose keys the author cannot back up — which is how a publisher loses the ability to
 //! ship an update to a plugin users already trust.
 
-use std::path::{Path, PathBuf};
+use std::path::Path;
 
 use synra_core::transfer::ObjectDigest;
 use synra_plugin_api::manifest::Manifest;
 use synra_plugin_api::publisher::{self, SigningSubject, Untrusted};
 
-use crate::package_artifacts::artifact_names;
+use synra_core::install::artifact_names;
 
 /// Why a signature could not be produced or checked.
 #[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
@@ -156,9 +156,9 @@ impl SignedContent {
 /// digest computed from a parsed-and-printed form would be a digest of something nobody downloaded.
 pub(super) fn read_manifest(root: &Path) -> Result<(Manifest, String), SignError> {
     let path = root.join("manifest.json");
-    let text = std::fs::read_to_string(&path).map_err(|error| SignError::ManifestUnreadable {
+    let text = crate::verify::read_manifest(root).map_err(|error| SignError::ManifestUnreadable {
         path: path.display().to_string(),
-        reason: error.to_string(),
+        reason: error,
     })?;
     let manifest = Manifest::from_json(&text).map_err(|error| SignError::ManifestUnreadable {
         path: path.display().to_string(),
@@ -181,80 +181,13 @@ pub(super) fn collect_artifacts(
                 path: path.display().to_string(),
             });
         }
-        let bytes = read_artifact(&path)?;
+        let bytes = crate::verify::read_component(root, &name)
+            .map_err(|reason| SignError::ArtifactUnreadable {
+                path: path.display().to_string(), reason,
+            })?;
         artifacts.insert(name, ObjectDigest::of(&bytes).as_sri().to_string());
     }
     Ok(artifacts)
-}
-
-/// Reads an artifact, which may be a file or a directory.
-///
-/// A UI bundle is a directory, and its bytes are what a download could differ in — so the digest is over its files in
-/// **sorted** order, because a directory listing's order is not defined and an unsorted walk would produce a digest
-/// that changed between runs on the same content.
-fn read_artifact(path: &Path) -> Result<Vec<u8>, SignError> {
-    if path.is_dir() {
-        let mut entries = Vec::new();
-        collect_files(path, path, &mut entries).map_err(|error| SignError::ArtifactUnreadable {
-            path: path.display().to_string(),
-            reason: error,
-        })?;
-        entries.sort_by(|first, second| first.0.cmp(&second.0));
-
-        let mut out = Vec::new();
-        for (relative, absolute) in entries {
-            let bytes =
-                std::fs::read(&absolute).map_err(|error| SignError::ArtifactUnreadable {
-                    path: absolute.display().to_string(),
-                    reason: error.to_string(),
-                })?;
-            // The *path* is covered as well as the contents: a bundle with the same files under different names is a
-            // different plugin, and a digest over contents alone would let them be rearranged.
-            let name = relative.as_bytes();
-            out.extend_from_slice(&u32::try_from(name.len()).unwrap_or(u32::MAX).to_be_bytes());
-            out.extend_from_slice(name);
-            out.extend_from_slice(&u32::try_from(bytes.len()).unwrap_or(u32::MAX).to_be_bytes());
-            out.extend_from_slice(&bytes);
-        }
-        return Ok(out);
-    }
-
-    std::fs::read(path).map_err(|error| {
-        if error.kind() == std::io::ErrorKind::NotFound {
-            SignError::NoArtifact {
-                path: path.display().to_string(),
-            }
-        } else {
-            SignError::ArtifactUnreadable {
-                path: path.display().to_string(),
-                reason: error.to_string(),
-            }
-        }
-    })
-}
-
-/// Collects a directory's files, as `(relative, absolute)` pairs.
-fn collect_files(
-    root: &Path,
-    directory: &Path,
-    out: &mut Vec<(String, PathBuf)>,
-) -> Result<(), String> {
-    let entries = std::fs::read_dir(directory).map_err(|error| error.to_string())?;
-    for entry in entries {
-        let entry = entry.map_err(|error| error.to_string())?;
-        let path = entry.path();
-        if path.is_dir() {
-            collect_files(root, &path, out)?;
-            continue;
-        }
-        let relative = path
-            .strip_prefix(root)
-            .map_err(|error| error.to_string())?
-            .to_string_lossy()
-            .replace('\\', "/");
-        out.push((relative, path));
-    }
-    Ok(())
 }
 
 mod key;

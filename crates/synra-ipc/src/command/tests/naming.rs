@@ -47,7 +47,7 @@ fn a_name_that_is_not_the_convention_is_refused() {
             "{bad:?} was accepted"
         );
     }
-    for good in ["devices_snapshot", "plugin_ui_rpc", "diag_logs_tail", "a_b"] {
+    for good in ["devices_snapshot", "plugins_install", "diag_logs_tail", "a_b"] {
         assert!(
             is_snake_case_with_one_separator(good),
             "{good:?} was refused"
@@ -57,9 +57,6 @@ fn a_name_that_is_not_the_convention_is_refused() {
 
 #[test]
 fn the_domain_prefixes_are_distinct() {
-    // `plugin_ui_` and `plugins_` are close, and a front end matching on a prefix would group wrongly if one
-    // were a prefix of the other. `plugin_ui_` is not: `plugins_` starts with `plugin` and then `s`, so
-    // neither is a prefix of the other.
     for (index, first) in Domain::ALL.iter().enumerate() {
         for second in &Domain::ALL[index + 1..] {
             assert_ne!(first.prefix(), second.prefix(), "{first:?} and {second:?}");

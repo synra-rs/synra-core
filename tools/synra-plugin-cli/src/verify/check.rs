@@ -4,7 +4,7 @@ use synra_plugin_api::manifest::{Manifest, ManifestContext};
 use synra_plugin_host::host_surface;
 
 use super::{
-    ComponentInfo, Finding, MAX_UI_BYTES, MAX_UI_FILES, MAX_WASM_BYTES, Target, VerifyReport,
+    ComponentInfo, Finding, MAX_WASM_BYTES, Target, VerifyReport,
 };
 
 /// Checks actual artifact metadata against the manifest and the production host surface.
@@ -23,35 +23,6 @@ pub fn verify(target: &Target) -> VerifyReport {
                 "run synra-plugin build and check the manifest artifact path",
             )),
             Ok(component) => component_findings(component, manifest.as_ref(), &mut findings),
-        }
-    }
-    if manifest
-        .as_ref()
-        .is_none_or(|manifest| manifest.runtime.ui.is_some())
-    {
-        match &target.ui_bundle {
-            Err(error) => findings.push(Finding::fail(
-                "ui",
-                error,
-                "build the declared UI bundle and entry file",
-            )),
-            Ok((0, _)) => findings.push(Finding::fail(
-                "ui",
-                "the UI directory is empty",
-                "build the declared entry file",
-            )),
-            Ok((files, bytes)) if *files > MAX_UI_FILES || *bytes > MAX_UI_BYTES => {
-                findings.push(Finding::fail(
-                    "ui",
-                    format!(
-                        "the UI bundle has {files} files and {bytes} bytes and exceeds its limits"
-                    ),
-                    "remove unnecessary files from the bundle",
-                ))
-            }
-            Ok((files, bytes)) => {
-                findings.push(Finding::pass("ui", format!("{files} files, {bytes} bytes")))
-            }
         }
     }
     VerifyReport {

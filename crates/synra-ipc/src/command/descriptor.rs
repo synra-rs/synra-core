@@ -2,15 +2,13 @@ use serde::{Deserialize, Serialize};
 
 /// Which interface a command belongs to.
 ///
-/// Not a permission level: the two are not ordered. The host interface is the application's own screens talking
-/// to its own kernel, and the plugin interface is a stranger's page talking to the same kernel through a token
-/// the host issued it. A command being "more powerful" is not what decides which list it is in.
+/// Guests are classified explicitly so the registry can reject all direct plugin calls.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum Interface {
-    /// The host's own screens, through the Tauri command bridge.
+    /// The host application.
     Host,
-    /// A plugin's page, through `plugin_ui_rpc` and a session token.
+    /// An untrusted guest, denied access to host commands.
     Plugin,
 }
 
@@ -26,9 +24,7 @@ impl Interface {
 
     /// Whether a command belonging to `self` may be called by `caller`.
     ///
-    /// Equality, and that is the whole rule. A "the plugin may call it if it holds a capability" check belongs
-    /// inside a command, not in the routing: a command that is reachable at all from a plugin's page is one an
-    /// attacker can reach with a stolen token, so the list is what has to be short.
+    /// Guest capabilities never grant host IPC privileges.
     #[must_use]
     pub const fn allows(self, caller: Self) -> bool {
         matches!(
@@ -60,11 +56,6 @@ pub enum Domain {
     Config,
     /// Diagnostics.
     Diag,
-    /// The plugin interface's single entry point.
-    ///
-    /// Separate from the others because it is not an aggregate: it is the bridge a plugin's page calls through,
-    /// and its verbs are the plugin's own (`rpc`, `ready`) rather than a domain's.
-    PluginUi,
 }
 
 impl Domain {
@@ -79,7 +70,6 @@ impl Domain {
             Self::Plugins => "plugins_",
             Self::Config => "config_",
             Self::Diag => "diag_",
-            Self::PluginUi => "plugin_ui_",
         }
     }
 
@@ -92,7 +82,6 @@ impl Domain {
         Self::Plugins,
         Self::Config,
         Self::Diag,
-        Self::PluginUi,
     ];
 }
 

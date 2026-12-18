@@ -1,7 +1,7 @@
 use super::*;
 
 #[test]
-fn a_real_hybrid_package_installs_and_failed_ui_rebuild_preserves_the_previous_generation() {
+fn a_real_component_installs_and_a_web_rebuild_preserves_the_previous_generation() {
     let project = tempfile::tempdir().unwrap();
     let root = project.path();
     let scaffold = synra_plugin_cli::template::Scaffold::new(
@@ -16,7 +16,7 @@ fn a_real_hybrid_package_installs_and_failed_ui_rebuild_preserves_the_previous_g
         std::fs::create_dir_all(path.parent().unwrap()).unwrap();
         std::fs::write(path, file.contents).unwrap();
     }
-    // Existing web projects still exercise atomic replacement during migration.
+    // Prepare a rejected variant, then build the native package first.
     let manifest = root.join("manifest.json");
     let mut json: serde_json::Value =
         serde_json::from_slice(&std::fs::read(&manifest).unwrap()).unwrap();
@@ -27,7 +27,7 @@ fn a_real_hybrid_package_installs_and_failed_ui_rebuild_preserves_the_previous_g
             "ui".into(),
             serde_json::json!({"artifact":"ui.zip","entry":"index.html"}),
         );
-    std::fs::write(&manifest, json.to_string()).unwrap();
+    let web_manifest = json.to_string();
     std::fs::create_dir(root.join("ui")).unwrap();
     std::fs::write(root.join("ui/index.html"), "<p>Existing project</p>").unwrap();
     let sdk = isolated_sdk::copy(root);
@@ -40,7 +40,7 @@ fn a_real_hybrid_package_installs_and_failed_ui_rebuild_preserves_the_previous_g
     let output = root.join("dist");
     let manifest = std::fs::read(output.join("manifest.json")).unwrap();
     let component = std::fs::read(output.join("plugin.wasm")).unwrap();
-    let ui = std::fs::read(output.join("ui.zip")).unwrap();
+    assert!(!output.join("ui.zip").exists());
     let (status, log) = run(Command::new(env!("CARGO_BIN_EXE_synra-plugin"))
         .args(["verify", "--dir"])
         .arg(&output));
@@ -80,10 +80,8 @@ fn a_real_hybrid_package_installs_and_failed_ui_rebuild_preserves_the_previous_g
         synra_plugin_host::verify::HostFacts::desktop(),
     )
     .unwrap();
-    assert_eq!(
-        std::fs::read(installed.path.join("ui/index.html")).unwrap(),
-        std::fs::read(root.join("ui/index.html")).unwrap()
-    );
+    assert_eq!(std::fs::read(installed.path.join("plugin.wasm")).unwrap(), component);
+    assert!(!installed.path.join("ui").exists());
     assert_eq!(db.plugins().unwrap().len(), 1);
     let extracted = unpacked.path().to_path_buf();
     unpacked.cleanup();
@@ -94,7 +92,7 @@ fn a_real_hybrid_package_installs_and_failed_ui_rebuild_preserves_the_previous_g
         b"previous generation signature",
     )
     .unwrap();
-    std::fs::rename(root.join("ui/index.html"), root.join("ui/missing.html")).unwrap();
+    std::fs::write(root.join("manifest.json"), web_manifest).unwrap();
     let (status, log) = build();
     assert!(!status.success(), "{log}");
     assert_eq!(
@@ -105,19 +103,15 @@ fn a_real_hybrid_package_installs_and_failed_ui_rebuild_preserves_the_previous_g
         std::fs::read(output.join("plugin.wasm")).unwrap(),
         component
     );
-    assert_eq!(std::fs::read(output.join("ui.zip")).unwrap(), ui);
+    assert!(!output.join("ui.zip").exists());
     assert_eq!(
         std::fs::read(output.join("signature.json")).unwrap(),
         b"previous generation signature"
     );
-    std::fs::rename(root.join("ui/missing.html"), root.join("ui/index.html")).unwrap();
+    std::fs::write(root.join("manifest.json"), &manifest).unwrap();
     let (status, log) = build();
     assert!(status.success(), "{log}");
-    assert_eq!(
-        std::fs::read(output.join("ui.zip")).unwrap(),
-        ui,
-        "unchanged assets must package deterministically"
-    );
+    assert_eq!(std::fs::read(output.join("plugin.wasm")).unwrap(), component);
     assert!(
         !output.join("signature.json").exists(),
         "a new generation must not retain a stale signature"

@@ -95,10 +95,10 @@ fn review_directory(
     let manifest =
         Manifest::from_json(&crate::install::read_document(path).map_err(|e| error(e.to_string()))?)
             .map_err(|e| error(e.to_string()))?;
-    if manifest.runtime.ui.is_some() || manifest.runtime.headless.is_none() {
+    if manifest.runtime.headless.is_none() {
         return Err(InstallRefusal::new(
             "runtime",
-            "a native package requires a Wasm component without a Web UI",
+            "a native package requires a Wasm component",
         ));
     }
     let id = manifest.id.as_str();

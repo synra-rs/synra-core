@@ -1,7 +1,7 @@
 use super::*;
 
 #[test]
-fn ui_archives_entries_limits_and_links_are_checked_by_the_actual_command() {
+fn web_archives_are_refused_and_component_links_still_cannot_escape() {
     use std::io::Write as _;
     let root = tempfile::tempdir().unwrap();
     manifest(root.path(), "plugin.wasm", &[]);
@@ -39,7 +39,8 @@ fn ui_archives_entries_limits_and_links_are_checked_by_the_actual_command() {
         );
     std::fs::write(&manifest_path, source.to_string()).unwrap();
     let (status, report) = verify(root.path());
-    assert!(status.success(), "{report}");
+    assert!(!status.success(), "{report}");
+    assert!(report.to_string().contains("unknown field"), "{report}");
     for entry in ["missing.html", "../plugin.wasm"] {
         *source.pointer_mut("/runtime/ui/entry").unwrap() = serde_json::json!(entry);
         std::fs::write(&manifest_path, source.to_string()).unwrap();
@@ -54,14 +55,17 @@ fn ui_archives_entries_limits_and_links_are_checked_by_the_actual_command() {
         .unwrap();
     let (status, report) = verify(root.path());
     assert!(!status.success(), "{report}");
-    assert!(report.to_string().contains("limit"), "{report}");
+    assert!(report.to_string().contains("unknown field"), "{report}");
     write_zip(&bundle, true);
     let (status, report) = verify(root.path());
     assert!(!status.success(), "{report}");
     let outside = tempfile::tempdir().unwrap();
-    write_zip(&outside.path().join("ui.zip"), false);
+    std::fs::write(outside.path().join("plugin.wasm"), fixture::component()).unwrap();
     directory_link(outside.path(), &root.path().join("escape"));
-    *source.pointer_mut("/runtime/ui/artifact").unwrap() = serde_json::json!("escape/ui.zip");
+    let runtime = source.get_mut("runtime").unwrap().as_object_mut().unwrap();
+    runtime.remove("ui");
+    *source.pointer_mut("/runtime/headless/artifact").unwrap() =
+        serde_json::json!("escape/plugin.wasm");
     std::fs::write(&manifest_path, source.to_string()).unwrap();
     let (status, report) = verify(root.path());
     assert!(!status.success(), "{report}");

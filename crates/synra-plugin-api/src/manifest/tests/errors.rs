@@ -46,9 +46,6 @@ fn every_error_variant_explains_itself() {
         ManifestError::BadHandle {
             event: "x".to_owned(),
         },
-        ManifestError::DuplicatePageKey {
-            key: "x".to_owned(),
-        },
         ManifestError::SdkTooOld {
             min: "9".to_owned(),
             host: "1".to_owned(),

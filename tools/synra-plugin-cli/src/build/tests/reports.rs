@@ -38,17 +38,17 @@ fn a_missing_artifact_says_the_manifest_is_what_decides_where() {
 #[test]
 fn the_lines_name_the_kind_the_commands_and_the_artifacts() {
     let dir = Cleanup::new("lines");
-    dir.hybrid("plugin.wasm", "dist");
+    dir.headless("plugin.wasm");
     dir.package_with_build();
 
     let lines = BuildPlan::resolve(dir.path()).expect("resolves").lines();
-    assert!(lines[0].contains("hybrid"), "{:?}", lines[0]);
+    assert!(lines[0].contains("headless"), "{:?}", lines[0]);
     assert!(
         lines.iter().any(|line| line.contains("cargo build")),
         "{lines:?}"
     );
     assert!(
-        lines.iter().any(|line| line.contains("npm run build")),
+        !lines.iter().any(|line| line.contains("npm run build")),
         "{lines:?}"
     );
     assert!(
@@ -58,7 +58,7 @@ fn the_lines_name_the_kind_the_commands_and_the_artifacts() {
         "{lines:?}"
     );
     assert!(
-        lines.iter().any(|line| line.contains("expects dist")),
+        !lines.iter().any(|line| line.contains("expects dist")),
         "{lines:?}"
     );
 }
@@ -89,7 +89,7 @@ fn a_command_line_with_a_space_is_quoted() {
         ],
         in_dir: PathBuf::new(),
         why: "x".to_owned(),
-        component: None,
+        component: PathBuf::from("plugin.wasm"),
     };
     assert_eq!(step.command_line(), "cargo build --verbose plugin");
 
@@ -100,7 +100,7 @@ fn a_command_line_with_a_space_is_quoted() {
         args: vec!["--config=net.offline=false".to_owned()],
         in_dir: PathBuf::new(),
         why: "x".to_owned(),
-        component: None,
+        component: PathBuf::from("plugin.wasm"),
     };
     assert!(
         with_value.command_line().contains('"'),
@@ -113,7 +113,7 @@ fn a_command_line_with_a_space_is_quoted() {
         args: vec!["--eval".to_owned(), "console.log(1)".to_owned()],
         in_dir: PathBuf::new(),
         why: "x".to_owned(),
-        component: None,
+        component: PathBuf::from("plugin.wasm"),
     };
     assert!(
         quoted.command_line().contains("\"console.log(1)\""),
@@ -130,9 +130,6 @@ fn build_errors_explain_themselves() {
         },
         BuildError::BadManifest {
             reason: "missing field `id`".to_owned(),
-        },
-        BuildError::UiConfiguration {
-            reason: "command must be a nonempty argv array".to_owned(),
         },
     ];
     for error in errors {

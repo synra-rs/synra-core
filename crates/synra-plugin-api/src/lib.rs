@@ -40,7 +40,7 @@ pub use boundary::{DeviceKind, DevicePlatform, DeviceTarget, LogLevel, Outcome};
 pub use manifest::{
     ActionDeclaration, CapabilityDeclaration, ComposeDependency, EventDeclaration,
     HandleDeclaration, HeadlessRuntime, Manifest, ManifestContext, ManifestError, Publisher,
-    ResourceHints, Runtime, SdkRequirement, UiRuntime, manifest_digest, to_project_slug,
+    ResourceHints, Runtime, SdkRequirement, manifest_digest, to_project_slug,
 };
 pub use publisher::{
     ALGORITHM, Digests, Fingerprint, PluginTrust, PublisherTrustStore, SIGNATURE_FILE,

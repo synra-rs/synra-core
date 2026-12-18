@@ -21,8 +21,7 @@ fn a_plugin_snapshot_reports_its_state_rather_than_leaving_it_to_be_derived() {
         enabled: true,
         state: "faulted".to_owned(),
         state_reason: None,
-        hybrid: true,
-        has_ui: true,
+        has_view: true,
         health: None,
         requested: vec!["log:*".to_owned()],
         granted: vec!["log:*".to_owned()],
@@ -33,8 +32,8 @@ fn a_plugin_snapshot_reports_its_state_rather_than_leaving_it_to_be_derived() {
     assert!(plugin.enabled);
     assert_eq!(plugin.state, "faulted");
     assert!(
-        plugin.has_ui,
-        "the card cannot offer a page it was told the plugin lacks"
+        plugin.has_view,
+        "the native view should be available on this card"
     );
     assert_eq!(
         serde_json::to_value(&plugin).expect("serialises")["updateCheckedAtMs"],

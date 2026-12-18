@@ -75,7 +75,7 @@ fn every_guest_builds_one_wasm_artifact_without_web_or_gui_dependencies() {
         );
         assert!(files.keys().all(|path| !path.starts_with("ui/")));
         let manifest = project.validate_manifest().unwrap();
-        assert!(manifest.runtime.ui.is_none());
+        assert_eq!(manifest.runtime.view.is_some(), kind == TemplateKind::Native);
         let guest = manifest.runtime.headless.unwrap();
         assert_eq!(guest.artifact, "plugin.wasm");
         assert_eq!(guest.stateful, kind == TemplateKind::Native);

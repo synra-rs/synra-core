@@ -73,7 +73,7 @@ fn a_build_whose_step_exits_non_zero_stops_and_names_the_command() {
             args: Vec::new(),
             in_dir: std::path::PathBuf::new(),
             why: "x".to_owned(),
-            component: None,
+            component: std::path::PathBuf::from("plugin.wasm"),
         }],
         ..plan
     };

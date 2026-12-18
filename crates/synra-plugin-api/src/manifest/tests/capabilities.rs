@@ -24,22 +24,18 @@ fn a_headless_plugin_may_not_declare_ui_capabilities() {
     match manifest.validate(&ManifestContext::default()) {
         Err(ManifestError::UnusableCapability { cap, kind }) => {
             assert_eq!(cap, "ui:page");
-            assert_eq!(kind, "headless");
+            assert_eq!(kind, "native Wasm");
         }
         other => panic!("expected an unusable capability, got {other:?}"),
     }
 }
 
 #[test]
-fn a_hybrid_plugin_may_declare_ui_capabilities() {
-    let text = MINIMAL
-            .replace(
-                "\"runtime\": { \"headless\": { \"artifact\": \"dist/plugin.wasm\", \"stateful\": false } }",
-                "\"runtime\": { \"headless\": { \"artifact\": \"dist/plugin.wasm\", \"stateful\": false }, \"ui\": { \"artifact\": \"dist/ui.zip\", \"entry\": \"index.html\" } }",
-            )
-            .replace(
-                "[{ \"cap\": \"log:*\" }]",
-                "[{ \"cap\": \"log:*\" }, { \"cap\": \"ui:page\" }]",
-            );
-    assert_eq!(parse(&text).validate(&ManifestContext::default()), Ok(()));
+fn native_views_cannot_request_web_bridge_permissions() {
+    let mut source: serde_json::Value = serde_json::from_str(MINIMAL).unwrap();
+    source["runtime"]["view"] = serde_json::json!({"entry":"main"});
+    source["capabilities"] = serde_json::json!([{"cap":"ui:page"}]);
+    let manifest = parse(&source.to_string());
+    assert!(matches!(manifest.validate(&ManifestContext::default()),
+        Err(ManifestError::UnusableCapability { .. })));
 }

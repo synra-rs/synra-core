@@ -79,10 +79,6 @@ fn every_command_the_design_document_lists_exists() {
         "plugins_audit",
         "plugins_audit_clear",
         "plugins_request_registry_search",
-        // plugin ui
-        "plugin_ui_rpc",
-        "plugin_ui_ready",
-        "plugin_ui_open",
         // config
         "config_get",
         "config_set",
@@ -161,7 +157,7 @@ fn an_interface_can_be_listed() {
     let host = CommandRegistry::for_interface(Interface::Host);
     let plugin = CommandRegistry::for_interface(Interface::Plugin);
     assert_eq!(host.len() + plugin.len(), CommandRegistry::len());
-    assert_eq!(plugin.len(), 2);
+    assert!(plugin.is_empty());
     for command in &host {
         assert_eq!(command.interface, Interface::Host);
     }
@@ -197,7 +193,7 @@ fn registry_errors_explain_themselves() {
         RegistryError::BadName {
             name: "DevicesSnapshot".to_owned(),
         },
-        RegistryError::MutatingInPluginInterface {
+        RegistryError::PluginCommand {
             name: "plugins_uninstall".to_owned(),
         },
     ];

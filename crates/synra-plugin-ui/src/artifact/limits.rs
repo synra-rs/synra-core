@@ -1,19 +1,11 @@
-//! The size ceilings, the error vocabulary, and one file's record.
+//! Size ceilings and package extraction errors.
 
 use serde::{Deserialize, Serialize};
-/// The most files a UI artifact may hold.
-///
-/// Two thousand. A bundle of a real interface is dozens; the bound exists because the *listing* is what an expansion
-/// attack exhausts, and a listing of a million entries is memory the kernel never agreed to hold.
-pub const MAX_ARTIFACT_FILES: usize = 2_000;
 
-/// Maximum encoded size of a UI ZIP, matching the installer's artifact budget.
+/// Maximum encoded size of a plugin component.
 pub const MAX_ARCHIVE_BYTES: u64 = 32 * 1024 * 1024;
 
-/// The most bytes a UI artifact may hold in total.
-///
-/// Sixty-four mebibytes. Well beyond a hand-written interface and well inside what a user expects an application to
-/// download. A bundle that is larger is one whose size the user was not told about.
+/// Maximum expanded package size.
 pub const MAX_ARTIFACT_BYTES: u64 = 64 * 1024 * 1024;
 
 /// The most bytes one file may be.
@@ -30,7 +22,7 @@ pub const MAX_ARTIFACT_FILE_BYTES: u64 = MAX_ARTIFACT_BYTES;
 #[derive(Debug, Clone, PartialEq, thiserror::Error)]
 #[non_exhaustive]
 pub enum ArtifactError {
-    /// A runtime artifact would shadow package metadata or the derived UI directory.
+    /// A runtime artifact would shadow package metadata or a reserved directory.
     #[error("runtime artifact {path:?} shadows a reserved package path")]
     ReservedPackagePath {
         /// The artifact path supplied by the manifest.
@@ -73,17 +65,7 @@ pub enum ArtifactError {
         reason: PathRefusal,
     },
 
-    /// The entry document is not in the bundle.
-    #[error("the entry document {entry:?} is not in the artifact")]
-    MissingEntry {
-        /// The entry that was declared.
-        entry: String,
-    },
-
     /// Nothing was listed.
-    ///
-    /// An artifact with no files has no interface, and a page that loads nothing is a blank window rather than an
-    /// error a user can act on.
     #[error("the artifact holds no files")]
     Empty,
 
@@ -189,36 +171,3 @@ impl PathRefusal {
 /// than that is a path that extracts on one machine and fails on another, and the failure appears as a plugin whose
 /// interface is blank on one platform.
 pub const MAX_ARTIFACT_PATH_LEN: usize = 512;
-
-/// One file in an artifact.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(rename_all = "camelCase")]
-pub struct ArtifactFile {
-    /// Its path, relative to the artifact's root, with `/` as the separator.
-    pub path: String,
-    /// Its size in bytes.
-    pub size: u64,
-    /// The content type an interface should be told, if it can be inferred from the extension.
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub content_type: Option<String>,
-}
-
-impl ArtifactFile {
-    /// Whether it is the entry document or a resource the entry needs.
-    ///
-    /// Derived from the extension rather than stored, because storing it would be a second place the answer lives —
-    /// and the question the interface actually asks is "must this be loaded before the page can run", which the
-    /// content type already answers.
-    #[must_use]
-    pub fn is_script(&self) -> bool {
-        self.content_type
-            .as_deref()
-            .is_some_and(|kind| kind.contains("javascript") || kind.contains("ecmascript"))
-    }
-
-    /// Whether it is a stylesheet.
-    #[must_use]
-    pub fn is_style(&self) -> bool {
-        self.content_type.as_deref().is_some_and(|kind| kind.contains("css"))
-    }
-}

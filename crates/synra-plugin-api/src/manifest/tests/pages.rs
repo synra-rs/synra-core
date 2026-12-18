@@ -1,50 +1,32 @@
-use super::super::error::ManifestError;
-use super::super::types::ManifestContext;
-use super::{MINIMAL, parse};
+//! Old page declarations are rejected at parse time, including empty lists.
+//! Otherwise a package could claim an interface that the host cannot render.
+use super::{Manifest, MINIMAL};
+use serde_json::{Value, json};
 
 #[test]
-fn a_declared_pages_list_on_a_headless_plugin_is_refused() {
-    // There is no interface to put a page in.
-    let text = MINIMAL.replace(
-        "\"capabilities\": [{ \"cap\": \"log:*\" }]",
-        "\"capabilities\": [{ \"cap\": \"log:*\" }], \
-             \"pages\": [{ \"key\": \"home\", \"title\": \"Home\", \"path\": \"/home\" }]",
-    );
-    assert!(parse(&text).validate(&ManifestContext::default()).is_err());
+fn web_artifacts_are_refused_with_or_without_a_component_or_view() {
+    for with_component in [false, true] {
+        for entry in ["index.html", " "] {
+            let mut source: Value = serde_json::from_str(MINIMAL).unwrap();
+            if !with_component {
+                source["runtime"] = json!({});
+            }
+            source["runtime"]["ui"] = json!({
+                "artifact": "ui.zip", "entry": entry, "defaultPage": "undeclared"
+            });
+            let error = Manifest::from_json(&source.to_string()).unwrap_err().to_string();
+            assert!(error.contains("unknown field") && error.contains("ui"), "{error}");
+        }
+    }
 }
 
 #[test]
-fn a_duplicate_page_key_is_refused() {
-    let text = MINIMAL
-            .replace(
-                "\"runtime\": { \"headless\": { \"artifact\": \"dist/plugin.wasm\", \"stateful\": false } }",
-                "\"runtime\": { \"headless\": { \"artifact\": \"dist/plugin.wasm\", \"stateful\": false }, \"ui\": { \"artifact\": \"dist/ui.zip\", \"entry\": \"index.html\" } }",
-            )
-            .replace(
-                "\"capabilities\": [{ \"cap\": \"log:*\" }]",
-                "\"capabilities\": [{ \"cap\": \"log:*\" }], \"pages\": [\
-                 { \"key\": \"home\", \"title\": \"Home\", \"path\": \"/home\" }, \
-                 { \"key\": \"home\", \"title\": \"Again\", \"path\": \"/again\" }]",
-            );
-    let manifest = parse(&text);
-    assert!(matches!(
-        manifest.validate(&ManifestContext::default()),
-        Err(ManifestError::DuplicatePageKey { key }) if key == "home"
-    ));
-}
-
-#[test]
-fn a_default_page_that_is_not_declared_is_refused() {
-    let text = MINIMAL
-            .replace(
-                "\"runtime\": { \"headless\": { \"artifact\": \"dist/plugin.wasm\", \"stateful\": false } }",
-                "\"runtime\": { \"headless\": { \"artifact\": \"dist/plugin.wasm\", \"stateful\": false }, \"ui\": { \"artifact\": \"dist/ui.zip\", \"entry\": \"index.html\", \
-                 \"defaultPage\": \"missing\" } }",
-            )
-            .replace(
-                "\"capabilities\": [{ \"cap\": \"log:*\" }]",
-                "\"capabilities\": [{ \"cap\": \"log:*\" }], \
-                 \"pages\": [{ \"key\": \"home\", \"title\": \"Home\", \"path\": \"/home\" }]",
-            );
-    assert!(parse(&text).validate(&ManifestContext::default()).is_err());
+fn web_pages_are_refused_even_for_an_empty_or_duplicate_list() {
+    let home = json!({"key":"home", "title":"Home", "path":"/home"});
+    for pages in [json!([]), json!([home]), json!([home, home])] {
+        let mut source: Value = serde_json::from_str(MINIMAL).unwrap();
+        source["pages"] = pages;
+        let error = Manifest::from_json(&source.to_string()).unwrap_err().to_string();
+        assert!(error.contains("unknown field") && error.contains("pages"), "{error}");
+    }
 }

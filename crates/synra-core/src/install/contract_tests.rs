@@ -50,7 +50,8 @@ fn invalid_ui_entry_is_refused_before_compilation_or_installation_writes() {
         HostFacts::desktop(),
     )
     .unwrap_err();
-    assert_eq!(error.stage, "ui-artifact", "{}", error.reason);
+    assert_eq!(error.stage, "manifest", "{}", error.reason);
+    assert!(error.reason.contains("unknown field") && error.reason.contains("ui"));
     assert!(db.plugins().unwrap().is_empty());
     assert!(!plugins.exists());
     assert!(!root.path().join(".install-staging").exists());
@@ -59,9 +60,21 @@ fn invalid_ui_entry_is_refused_before_compilation_or_installation_writes() {
 #[rstest::rstest]
 #[case(false)]
 #[case(true)]
-fn complete_hybrid_install_and_database_failure_use_real_archive_bytes(#[case] fail_record: bool) {
+fn native_view_install_and_database_failure_use_real_component_bytes(#[case] fail_record: bool) {
     let root = tempfile::tempdir().unwrap();
-    let source = hybrid_source(root.path(), "assets/index.html");
+    let source = root.path().join("source");
+    std::fs::create_dir_all(source.join("artifacts")).unwrap();
+    let manifest = serde_json::json!({
+        "id":"@acme/native", "version":"1.0.0", "title":"Native",
+        "publisher":{"id":"acme"}, "sdk":{"min":"1.0.0"}, "wit":synra_plugin_host::host_world(),
+        "capabilities":[], "runtime":{
+            "headless":{"artifact":"artifacts/plugin.wasm","stateful":false},
+            "view":{"entry":"main","bindings":["open"]}
+        }
+    });
+    std::fs::write(source.join("manifest.json"), manifest.to_string()).unwrap();
+    let component = synra_testkit::component::inert_component().unwrap();
+    std::fs::write(source.join("artifacts/plugin.wasm"), &component).unwrap();
     let db_path = root.path().join("db.sqlite");
     let mut db = synra_store::SynraDb::open(&db_path).unwrap();
     db.migrate().unwrap();
@@ -84,13 +97,11 @@ fn complete_hybrid_install_and_database_failure_use_real_archive_bytes(#[case] f
     if fail_record {
         assert_eq!(result.unwrap_err().stage, "record");
         assert!(db.plugins().unwrap().is_empty());
-        assert!(!plugins.join("acme+hybrid").exists());
+        assert!(!plugins.join("acme+native").exists());
     } else {
         let installed = result.unwrap();
-        assert_eq!(
-            std::fs::read(installed.path.join("ui/assets/index.html")).unwrap(),
-            b"<h1>Real UI</h1>"
-        );
+        assert_eq!(std::fs::read(installed.path.join("artifacts/plugin.wasm")).unwrap(), component);
+        assert!(!installed.path.join("ui").exists());
         assert!(installed.path.join("artifacts/plugin.wasm").is_file());
         assert_eq!(db.plugins().unwrap().len(), 1);
     }
@@ -237,8 +248,8 @@ fn a_ui_only_package_is_refused_before_native_compilation_or_writes() {
         HostFacts::desktop(),
     )
     .unwrap_err();
-    assert_eq!(error.stage, "manifest-schema");
-    assert!(error.reason.contains("headless"), "{}", error.reason);
+    assert_eq!(error.stage, "manifest");
+    assert!(error.reason.contains("unknown field") && error.reason.contains("ui"));
     assert!(!root.path().join("plugins").exists());
     assert!(db.plugins().unwrap().is_empty());
     drop(db);

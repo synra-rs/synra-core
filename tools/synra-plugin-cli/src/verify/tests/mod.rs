@@ -30,7 +30,6 @@ fn target(manifest: &str) -> Target {
     Target {
         manifest_json: Ok(manifest.to_owned()),
         wasm: Err("the declared component is missing".to_owned()),
-        ui_bundle: Err("the declared UI directory is missing".to_owned()),
     }
 }
 

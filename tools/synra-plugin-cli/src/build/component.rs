@@ -196,7 +196,7 @@ mod tests {
             args: Vec::new(),
             in_dir: PathBuf::new(),
             why: String::new(),
-            component: None,
+            component: PathBuf::from("plugin.wasm"),
         };
         let error = build(
             Path::new("."),

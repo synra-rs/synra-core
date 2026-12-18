@@ -19,7 +19,7 @@
 
 use synra_plugin_api::Manifest;
 
-use crate::package_artifacts::artifact_names;
+use synra_core::install::artifact_names;
 use crate::run::Outcome;
 
 mod archive;
@@ -58,7 +58,7 @@ pub fn pack_plugin(args: &crate::args::PackArgs) -> Result<Outcome, String> {
         });
     }
 
-    let manifest_text = std::fs::read_to_string(dir.join("manifest.json"))
+    let manifest_text = crate::verify::read_manifest(dir)
         .map_err(|error| format!("{}/manifest.json: {error}", dir.display()))?;
     let manifest =
         Manifest::from_json(&manifest_text).map_err(|error| format!("manifest.json: {error}"))?;
@@ -117,15 +117,8 @@ pub fn pack_plugin(args: &crate::args::PackArgs) -> Result<Outcome, String> {
         dist.join(file)
     });
 
-    if archive::local(&target) {
-        if args.index.is_some() || args.registry.is_some() {
-            return Err("registry publishing needs a .tgz archive".into());
-        }
-        if manifest.runtime.ui.is_some() {
-            return Err(
-                "local .synra packages require a native component without web assets".into(),
-            );
-        }
+    if archive::local(&target) && (args.index.is_some() || args.registry.is_some()) {
+        return Err("registry publishing needs a .tgz archive".into());
     }
 
     // ★ A registry is checked for shape, not contacted. Publishing is an account and a policy; what this tool can know is

@@ -49,7 +49,6 @@ pub mod args;
 pub mod build;
 pub mod execute;
 pub mod pack;
-mod package_artifacts;
 pub mod publish;
 pub mod run;
 pub mod sign;
@@ -73,6 +72,6 @@ pub use sign::{SignError, SignedContent, SigningKeyFile};
 pub use template::{Scaffold, ScaffoldError, ScaffoldFile, TemplateKind};
 pub use upload::{UploadStep, upload_plugin};
 pub use verify::{
-    ComponentInfo, Finding, MAX_UI_BYTES, MAX_UI_FILES, MAX_WASM_BYTES, Target, Verdict,
+    ComponentInfo, Finding, MAX_WASM_BYTES, Target, Verdict,
     VerifyReport, verify,
 };

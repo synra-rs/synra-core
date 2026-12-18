@@ -29,12 +29,9 @@ pub enum RegistryError {
         name: String,
     },
 
-    /// A mutating command is in the plugin interface.
-    ///
-    /// Not forbidden in general — a plugin's page may legitimately change its own storage — but it is worth
-    /// stating which ones are, because the list is short and a new entry is a decision.
-    #[error("the mutating command {name:?} is reachable from a plugin page")]
-    MutatingInPluginInterface {
+    /// A command would be accessible outside the host.
+    #[error("the command {name:?} is reachable from a plugin")]
+    PluginCommand {
         /// The command.
         name: String,
     },
@@ -85,6 +82,11 @@ impl CommandRegistry {
         let mut seen: Vec<&str> = Vec::with_capacity(COMMANDS.len());
 
         for command in COMMANDS {
+            if command.interface == Interface::Plugin {
+                return Err(RegistryError::PluginCommand {
+                    name: command.name.to_owned(),
+                });
+            }
             if seen.contains(&command.name) {
                 return Err(RegistryError::Duplicate {
                     name: command.name.to_owned(),
@@ -109,12 +111,7 @@ impl CommandRegistry {
         Ok(())
     }
 
-    /// The commands a plugin's page may reach, which is the same as [`Self::for_interface`] for
-    /// [`Interface::Plugin`].
-    ///
-    /// A method of its own because it is the allow-list rather than a view: a caller checking whether a token may
-    /// call something is asking this question, and naming it after the interface makes the call site read as the
-    /// security decision it is.
+    /// Direct IPC commands exposed to guests. A valid registry returns an empty list.
     #[must_use]
     pub fn plugin_allow_list() -> Vec<&'static str> {
         COMMANDS
@@ -135,7 +132,6 @@ const fn domain_name(domain: Domain) -> &'static str {
         Domain::Plugins => "plugins",
         Domain::Config => "config",
         Domain::Diag => "diag",
-        Domain::PluginUi => "plugin_ui",
     }
 }
 

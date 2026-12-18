@@ -56,22 +56,10 @@ fn a_public_key_beside_the_package_is_read_as_a_fingerprint() {
 }
 
 #[test]
-fn a_ui_bundle_directory_is_covered_by_its_files_in_sorted_order() {
-    // A directory listing's order is not defined, so an unsorted walk would produce a digest that changed between
-    // runs on the same content — and a signature that verified only sometimes.
-    let package = Package::new("ui", "ui");
-    std::fs::create_dir_all(package.path.join("ui")).expect("a directory");
+fn a_directory_cannot_be_signed_as_a_wasm_component() {
+    let package = Package::new("directory", "ui");
     package.write("ui/index.html", b"<html></html>");
-    package.write("ui/app.js", b"console.log(1)");
-
-    let first = SignedContent::read(&package.path).expect("content");
-    let second = SignedContent::read(&package.path).expect("content");
-    assert_eq!(first.subject, second.subject);
-
-    // And changing a file inside the bundle changes the digest.
-    package.write("ui/app.js", b"console.log(2)");
-    let third = SignedContent::read(&package.path).expect("content");
-    assert_ne!(first.subject.artifacts, third.subject.artifacts);
+    assert!(SignedContent::read(&package.path).is_err());
 }
 
 #[test]

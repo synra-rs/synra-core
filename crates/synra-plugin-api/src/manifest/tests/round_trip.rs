@@ -20,7 +20,7 @@ fn a_full_manifest_parses_and_survives_a_round_trip() {
             "wit": "synra:plugin@1.0.0",
             "runtime": {
                 "headless": { "artifact": "dist/plugin.wasm", "stateful": false, "hints": ["cpu-heavy"] },
-                "ui": { "artifact": "dist/ui.zip", "entry": "index.html", "defaultPage": "home" }
+                "view": { "entry": "main", "bindings": ["open", "send"] }
             },
             "capabilities": [
                 { "cap": "log:*" },
@@ -28,7 +28,6 @@ fn a_full_manifest_parses_and_survives_a_round_trip() {
                 { "cap": "device:send:*" },
                 { "cap": "storage:local:read" },
                 { "cap": "event:emit:_plugin.@synra-plugin/chat.*" },
-                { "cap": "ui:page" },
                 { "cap": "network:fetch:api.github.com" }
             ],
             "actions": [
@@ -56,20 +55,16 @@ fn a_full_manifest_parses_and_survives_a_round_trip() {
             ],
             "compose": [{ "id": "@synra-plugin/format", "version": "^1.0.0", "optional": false }],
             "network": { "outbound": [{ "host": "api.github.com" }] },
-            "pages": [
-                { "key": "home", "title": "Chat", "path": "/home", "icon": "chat" },
-                { "key": "settings", "title": "Settings", "path": "/settings" }
-            ],
             "resources": { "preferredMemoryMb": 32, "preferredTimeoutMs": 2000 },
             "locales": { "zh-CN": { "title": "聊天", "description": "跨设备聊天" } }
         }"#;
 
     let manifest = parse(text);
     assert_eq!(manifest.validate(&ManifestContext::default()), Ok(()));
-    assert!(manifest.is_hybrid());
-    assert_eq!(manifest.capabilities.len(), 7);
+    assert_eq!(manifest.runtime.view.as_ref().unwrap().entry, "main");
+    assert_eq!(manifest.capabilities.len(), 6);
     assert_eq!(manifest.events.len(), 2);
-    assert_eq!(manifest.pages.len(), 2);
+    assert_eq!(manifest.runtime.view.as_ref().unwrap().bindings, ["open", "send"]);
     assert_eq!(manifest.localised_title("zh-CN"), "聊天");
 
     let json = serde_json::to_string(&manifest).expect("serialises");
@@ -95,7 +90,7 @@ fn a_full_manifest_with_its_artifacts_validates() {
             "wit": "synra:plugin@1.0.0",
             "runtime": {
                 "headless": { "artifact": "dist/plugin.wasm", "stateful": false },
-                "ui": { "artifact": "dist/ui.zip", "entry": "index.html" }
+                "view": { "entry": "main", "bindings": ["open", "send"] }
             },
             "capabilities": [{ "cap": "log:*" }],
             "actions": [{ "name": "send" }],
@@ -107,7 +102,6 @@ fn a_full_manifest_with_its_artifacts_validates() {
         host_wit: Some("synra:plugin@1.0.0".to_owned()),
         present_artifacts: Some(vec![
             "dist/plugin.wasm".to_owned(),
-            "dist/ui.zip".to_owned(),
         ]),
     };
     assert_eq!(manifest.validate(&context), Ok(()));

@@ -172,21 +172,6 @@ pub(crate) fn prepare(
     let report = verify::verify(&candidate, &trust)
         .map_err(|(stage, error)| InstallRefusal::new(stage.as_str(), error.to_string()))?;
 
-    // Inspect the verified snapshot before compilation or installation writes.
-    if let Some(ui) = manifest.runtime.ui.as_ref() {
-        let bytes = files
-            .iter()
-            .find(|(name, _)| name == &ui.artifact)
-            .map(|(_, bytes)| bytes.as_slice())
-            .ok_or_else(|| InstallRefusal::new("ui-artifact", "declared UI archive is missing"))?;
-        synra_plugin_ui::artifact::inspect_ui_bytes(
-            bytes,
-            &ui.entry,
-            synra_plugin_ui::artifact::ArchiveLimits::artifact(),
-        )
-        .map_err(|error| InstallRefusal::new("ui-artifact", error.to_string()))?;
-    }
-
     // Only packages that passed the complete verification pipeline reach native compilation.
     // This checks the selected engine without instantiating the guest or invoking callbacks.
     if headless.is_some() {

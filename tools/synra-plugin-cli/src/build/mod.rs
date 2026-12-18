@@ -9,7 +9,6 @@ pub(crate) mod bundle;
 pub mod component;
 mod plan;
 mod step;
-mod ui;
 
 pub use plan::{BuildError, BuildPlan};
 pub use step::Step;

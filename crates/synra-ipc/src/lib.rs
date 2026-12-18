@@ -31,7 +31,6 @@
 
 #![forbid(unsafe_code)]
 #![warn(missing_docs)]
-
 // Test code is exempt from the no-panic rules; see `synra-protocol` for the reasoning.
 #![cfg_attr(
     test,
@@ -45,11 +44,10 @@
 )]
 
 pub mod command;
-pub mod ts_export;
 pub mod dto;
 pub mod error;
 pub mod event;
-pub mod plugin_ui;
+pub mod ts_export;
 
 pub use command::{
     CommandDescriptor, CommandRegistry, Domain, Interface, RegistryError, ReturnShape,
@@ -57,6 +55,6 @@ pub use command::{
 pub use dto::*;
 pub use error::{IpcError, MessageKey};
 pub use event::{
-    EventVerdict, KernelEvent, KernelEventEnvelope, MAX_COUNTED_GAP, SequenceReport, SequenceTracker,
+    EventVerdict, KernelEvent, KernelEventEnvelope, MAX_COUNTED_GAP, SequenceReport,
+    SequenceTracker,
 };
-pub use plugin_ui::PluginUiOp;

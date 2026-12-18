@@ -152,9 +152,6 @@ fn register(
     text: &str,
     now_ms: i64,
 ) -> Result<(), String> {
-    if manifest.runtime.ui.is_some() {
-        return Err("expected a native component without a Web UI".into());
-    }
     let artifact = &manifest
         .runtime
         .headless

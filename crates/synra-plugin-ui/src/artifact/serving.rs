@@ -1,4 +1,4 @@
-//! Whether a requested path may be served, and what it is served as.
+//! Validate portable package paths before extraction.
 
 use super::limits::{ArtifactError, MAX_ARTIFACT_PATH_LEN, PathRefusal};
 /// Checks a path is one an artifact may name.
@@ -74,7 +74,7 @@ fn reserved_component(component: &str) -> bool {
         })
 }
 
-/// Check a runtime artifact path without allowing it to shadow package metadata or extracted UI files.
+/// Check a runtime artifact path without allowing it to shadow package metadata or reserved directories.
 ///
 /// # Errors
 /// Reports malformed paths or a case-insensitive collision with a reserved package root name.
@@ -96,60 +96,4 @@ pub fn check_package_artifact_path(path: &str) -> Result<(), ArtifactError> {
         });
     }
     Ok(())
-}
-
-/// The content type for a path, from its extension.
-///
-/// A closed list, and `None` for anything else — which is what an interface is told to serve as an opaque download.
-/// A guessed type is worse than none: a browser that is told a file is `text/html` will render it, and a plugin that
-/// ships a file named `.html` that is not a document would then be able to run script.
-#[must_use]
-pub fn content_type_for(path: &str) -> Option<&'static str> {
-    let extension = path.rsplit_once('.').map(|(_, extension)| extension)?;
-    // Lowercased for the comparison without allocating: an extension is short and ASCII in every case here.
-    let matches = |candidate: &str| extension.eq_ignore_ascii_case(candidate);
-
-    if matches("html") || matches("htm") {
-        return Some("text/html; charset=utf-8");
-    }
-    if matches("js") || matches("mjs") {
-        return Some("text/javascript; charset=utf-8");
-    }
-    if matches("css") {
-        return Some("text/css; charset=utf-8");
-    }
-    if matches("json") {
-        return Some("application/json");
-    }
-    if matches("svg") {
-        return Some("image/svg+xml");
-    }
-    if matches("png") {
-        return Some("image/png");
-    }
-    if matches("jpg") || matches("jpeg") {
-        return Some("image/jpeg");
-    }
-    if matches("webp") {
-        return Some("image/webp");
-    }
-    if matches("gif") {
-        return Some("image/gif");
-    }
-    if matches("woff2") {
-        return Some("font/woff2");
-    }
-    if matches("woff") {
-        return Some("font/woff");
-    }
-    if matches("ttf") {
-        return Some("font/ttf");
-    }
-    if matches("wasm") {
-        return Some("application/wasm");
-    }
-    if matches("map") {
-        return Some("application/json");
-    }
-    None
 }

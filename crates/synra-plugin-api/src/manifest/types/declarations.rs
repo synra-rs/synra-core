@@ -100,18 +100,3 @@ pub struct OutboundHost {
     #[serde(skip_serializing_if = "Vec::is_empty", default)]
     pub methods: Vec<String>,
 }
-
-/// A page the plugin adds.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(rename_all = "camelCase", deny_unknown_fields)]
-pub struct PageDeclaration {
-    /// The page's key.
-    pub key: String,
-    /// Its title.
-    pub title: String,
-    /// Its route.
-    pub path: String,
-    /// An icon name.
-    #[serde(skip_serializing_if = "Option::is_none", default)]
-    pub icon: Option<String>,
-}

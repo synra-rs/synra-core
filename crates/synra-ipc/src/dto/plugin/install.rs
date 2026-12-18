@@ -86,8 +86,8 @@ pub struct InstallPreviewDto {
     pub capabilities: Vec<String>,
     /// Whether it runs without an interface.
     pub headless: bool,
-    /// Whether it adds pages to the interface.
-    pub has_ui: bool,
+    /// Whether it declares a native view.
+    pub has_view: bool,
     /// The published size in bytes, when the packument states one.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub size_bytes: Option<u64>,

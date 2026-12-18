@@ -15,8 +15,6 @@ pub struct Target {
     pub manifest_json: Result<String, String>,
     /// Validated actual component metadata or a named read/validation failure.
     pub wasm: Result<ComponentInfo, String>,
-    /// UI file and byte totals, or a named traversal/entry failure.
-    pub ui_bundle: Result<(usize, u64), String>,
 }
 
 impl Target {
@@ -32,32 +30,11 @@ impl Target {
             .as_ref()
             .and_then(|manifest| manifest.runtime.headless.as_ref())
             .ok_or_else(|| "no headless component is declared in a readable manifest".to_owned())
-            .and_then(|headless| {
-                synra_plugin_ui::artifact::check_package_artifact_path(&headless.artifact)
-                    .map_err(|error| error.to_string())?;
-                read_file(directory, &headless.artifact, MAX_WASM_BYTES)
-            })
+            .and_then(|headless| read_component(directory, &headless.artifact))
             .and_then(|bytes| inspect(&bytes));
-        let ui_bundle = manifest
-            .as_ref()
-            .and_then(|manifest| manifest.runtime.ui.as_ref())
-            .ok_or_else(|| "no UI bundle is declared in a readable manifest".to_owned())
-            .and_then(|ui| {
-                synra_plugin_ui::artifact::check_package_artifact_path(&ui.artifact)
-                    .map_err(|error| error.to_string())?;
-                let bundle = contained(directory, &ui.artifact)?;
-                synra_plugin_ui::artifact::inspect_ui(
-                    &bundle,
-                    &ui.entry,
-                    synra_plugin_ui::artifact::ArchiveLimits::artifact(),
-                )
-                .map(|artifact| (artifact.len(), artifact.total_bytes()))
-                .map_err(|error| error.to_string())
-            });
         Self {
             manifest_json,
             wasm,
-            ui_bundle,
         }
     }
 }
@@ -110,6 +87,12 @@ fn read_file(root: &Path, relative: &str, limit: u64) -> Result<Vec<u8>, String>
         return Err(format!("{relative} grew beyond the {limit}-byte limit"));
     }
     Ok(bytes)
+}
+
+pub(crate) fn read_component(root: &Path, name: &str) -> Result<Vec<u8>, String> {
+    synra_plugin_ui::artifact::check_package_artifact_path(name)
+        .map_err(|error| error.to_string())?;
+    read_file(root, name, MAX_WASM_BYTES)
 }
 
 pub(crate) fn read_manifest(directory: &Path) -> Result<String, String> {

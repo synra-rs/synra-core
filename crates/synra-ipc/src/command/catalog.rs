@@ -101,17 +101,6 @@ commands! {
     "plugins_audit_clear" => Plugins, Host, Unit, true;
     "plugins_request_registry_search" => Plugins, Host, Many, true;
 
-    // ── the plugin interface ──
-    //
-    // Two commands, and the smallness is the design. A plugin's page reaches the kernel through a session token
-    // and *these* verbs; everything else it wants goes through `rpc`, whose allow-list is the plugin's granted
-    // capabilities rather than a command name.
-    "plugin_ui_rpc" => PluginUi, Plugin, One, true;
-    "plugin_ui_ready" => PluginUi, Plugin, Unit, true;
-    // ★ `Host`, and that is the whole point of the row: opening a page is the **host's** act. A plugin page that could ask
-    // for another page would be a plugin that can spawn windows, which is not a capability this model grants.
-    "plugin_ui_open" => PluginUi, Host, Unit, true;
-
     // ── config ──
     "config_get" => Config, Host, One, false;
     "config_set" => Config, Host, Unit, true;

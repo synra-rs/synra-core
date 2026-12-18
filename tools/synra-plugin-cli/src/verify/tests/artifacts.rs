@@ -81,45 +81,26 @@ fn a_large_but_legal_artifact_warns() {
 }
 
 #[test]
-fn a_ui_plugin_with_no_bundle_fails() {
+fn a_web_manifest_is_refused_even_when_the_archive_is_missing() {
     let report = verify(&target(UI));
     assert!(!report.is_ok());
     assert!(
         report
             .findings
             .iter()
-            .any(|f| f.name == "ui" && f.verdict == Verdict::Fail)
+            .any(|f| f.name == "manifest" && f.verdict == Verdict::Fail)
     );
 }
 
 #[test]
-fn an_empty_ui_bundle_fails_rather_than_passing_on_the_directory_existing() {
-    let report = verify(&Target {
-        ui_bundle: Ok((0, 0)),
-        ..target(UI)
-    });
-    assert!(!report.is_ok());
-    let ui = report
-        .findings
-        .iter()
-        .find(|f| f.name == "ui")
-        .expect("a finding");
-    assert!(ui.detail.contains("empty"), "{}", ui.detail);
-}
-
-#[test]
-fn a_ui_bundle_over_the_file_count_fails() {
-    let report = verify(&Target {
-        ui_bundle: Ok((MAX_UI_FILES + 1, 10)),
-        ..target(UI)
-    });
-    assert!(!report.is_ok());
-    let ui = report
-        .findings
-        .iter()
-        .find(|f| f.name == "ui")
-        .expect("a finding");
-    assert!(ui.detail.contains("files"), "{}", ui.detail);
+fn old_bundle_paths_are_rejected_before_reading_any_files() {
+    for path in ["ui", "ui.zip", "../ui.zip", ""] {
+        let mut source: serde_json::Value = serde_json::from_str(HEADLESS).unwrap();
+        source["runtime"]["ui"] = serde_json::json!({"artifact":path,"entry":"index.html"});
+        let report = verify(&target(&source.to_string()));
+        assert!(report.findings.iter().any(|f| f.name == "manifest" && f.verdict == Verdict::Fail));
+        assert!(!report.findings.iter().any(|f| f.name == "ui"));
+    }
 }
 
 #[test]
@@ -137,10 +118,7 @@ fn a_headless_plugin_is_not_asked_for_an_interface() {
 
 #[test]
 fn a_ui_only_plugin_is_refused_by_manifest_validation() {
-    let report = verify(&Target {
-        ui_bundle: Ok((3, 100)),
-        ..target(UI)
-    });
+    let report = verify(&target(UI));
     assert!(!report.is_ok());
     assert!(
         report
@@ -148,7 +126,7 @@ fn a_ui_only_plugin_is_refused_by_manifest_validation() {
             .iter()
             .any(|finding| finding.name == "manifest"
                 && finding.verdict == Verdict::Fail
-                && finding.detail.contains("headless")),
+                && finding.detail.contains("unknown field")),
         "{:?}",
         report.findings
     );

@@ -16,13 +16,5 @@
 /// and the thing it checks for.
 pub const MAX_WASM_BYTES: u64 = synra_plugin_host::engine::MAX_COMPONENT_BYTES as u64;
 
-/// The most bytes a UI bundle may be.
-///
-/// Uses the serving layer\'s uncompressed content budget. Encoded ZIP bytes have a separate shared limit.
-pub const MAX_UI_BYTES: u64 = synra_plugin_ui::MAX_ARTIFACT_BYTES;
-
-/// The most files a UI bundle may hold.
-pub const MAX_UI_FILES: usize = synra_plugin_ui::MAX_ARTIFACT_FILES;
-
 /// The most bytes read from manifest.json before parsing it.
-pub(super) const MAX_MANIFEST_BYTES: u64 = 1024 * 1024;
+pub(super) const MAX_MANIFEST_BYTES: u64 = 256 * 1024;

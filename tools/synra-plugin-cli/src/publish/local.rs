@@ -2,7 +2,7 @@
 
 use std::path::{Path, PathBuf};
 
-use crate::package_artifacts::artifact_names;
+use synra_core::install::artifact_names;
 
 use super::local_tarball;
 

@@ -102,9 +102,6 @@ pub struct Manifest {
     /// The hosts it may reach, for the consent screen.
     #[serde(skip_serializing_if = "Option::is_none", default)]
     pub network: Option<NetworkDeclaration>,
-    /// The pages it adds to the interface.
-    #[serde(skip_serializing_if = "Vec::is_empty", default)]
-    pub pages: Vec<PageDeclaration>,
     /// What it would like to be allowed.
     #[serde(skip_serializing_if = "Option::is_none", default)]
     pub resources: Option<ResourceHints>,
@@ -140,7 +137,7 @@ pub struct SdkRequirement {
 
 /// How a plugin runs.
 ///
-/// A validated plugin has a Wasm component and optionally a native surface or a UI bundle.
+/// A validated plugin has a Wasm component and optionally a native view.
 /// The optional input field lets validation classify missing headless declarations explicitly.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
@@ -151,9 +148,6 @@ pub struct Runtime {
     /// Optional native view entry, executed by the same component.
     #[serde(skip_serializing_if = "Option::is_none", default)]
     pub view: Option<NativeView>,
-    /// The interface bundle.
-    #[serde(skip_serializing_if = "Option::is_none", default)]
-    pub ui: Option<UiRuntime>,
 }
 
 /// One foreground entry and the finite set of events its controls may emit.
@@ -183,24 +177,11 @@ pub struct HeadlessRuntime {
     pub hints: Vec<String>,
 }
 
-/// The interface half of a runtime.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(rename_all = "camelCase", deny_unknown_fields)]
-pub struct UiRuntime {
-    /// The bundle, relative to the package root.
-    pub artifact: String,
-    /// The entry document inside the bundle.
-    pub entry: String,
-    /// The page shown first.
-    #[serde(skip_serializing_if = "Option::is_none", default)]
-    pub default_page: Option<String>,
-}
-
 mod context;
 mod declarations;
 
 pub use context::{ManifestContext, ResourceHints, manifest_digest};
 pub use declarations::{
     ActionDeclaration, ComposeDependency, EventDeclaration, HandleDeclaration, NetworkDeclaration,
-    OutboundHost, PageDeclaration, ShareHandler,
+    OutboundHost, ShareHandler,
 };

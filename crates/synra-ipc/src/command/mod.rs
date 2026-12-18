@@ -15,14 +15,7 @@
 //! command whose prefix disagrees with its group is one that ends up in the wrong file — after which the
 //! interface's "devices" screen holds a pairing call and nobody notices until they need it.
 //!
-//! # Two interfaces, and the separation is the point
-//!
-//! The design document requires the plugin interface and the host interface to be separate: **different tokens,
-//! different command allow-lists**. A plugin's page runs inside the same WebView as the host's own interface, so
-//! without a separated list a plugin could call `plugins_uninstall` — or `identity_set_display_name`.
-//!
-//! [`Interface`] is that separation, expressed as a value: a command belongs to exactly one interface, and the
-//! plugin interface's list is a short, deliberate subset.
+//! Plugin calls go through the Wasm capability boundary. No IPC command is available to guests.
 
 mod catalog;
 mod descriptor;

@@ -28,7 +28,6 @@ impl Manifest {
         self.check_events()?;
         self.check_handles()?;
         self.check_network(&capabilities)?;
-        self.check_pages()?;
         self.check_composition()?;
         self.check_size_limits()?;
         self.check_versions(context)?;

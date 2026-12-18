@@ -1,9 +1,4 @@
-//! Writing a UI bundle's files out, without letting it write anywhere else.
-//!
-//! # Why this is the crate's job
-//!
-//! Design 01 makes the UI half a `ui.zip`, and design 06 lists "解包/校验/目录管理" among this crate's responsibilities. The
-//! three refusals below are the whole reason it is code rather than a `unzip` call:
+//! Write package files only inside a fresh destination.
 //!
 //! * **zip-slip** — an entry named `../../identity.toml` is an archive asking to overwrite the device's private key. Every
 //!   entry name goes through [`check_path`](crate::artifact::check_path), and the joined path is checked again;
@@ -127,15 +122,6 @@ fn write_all(
         file.flush()?;
     }
     Ok(())
-}
-
-/// Where a bundle's files go, given the plugin directory.
-///
-/// One function so the installer and the `synra-plugin://` handler cannot disagree about the directory: `ui_file` is given
-/// this path's value, and the handler is what serves it.
-#[must_use]
-pub fn bundle_dir(plugin_dir: &Path) -> PathBuf {
-    plugin_dir.join("ui")
 }
 
 #[cfg(test)]

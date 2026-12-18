@@ -127,13 +127,6 @@ pub enum ManifestError {
         event: String,
     },
 
-    /// A page key is repeated.
-    #[error("the page key {key:?} is declared more than once")]
-    DuplicatePageKey {
-        /// The repeated key.
-        key: String,
-    },
-
     /// The SDK requirement excludes the host.
     #[error("this plugin needs SDK {min} or newer, and this host is {host}")]
     SdkTooOld {

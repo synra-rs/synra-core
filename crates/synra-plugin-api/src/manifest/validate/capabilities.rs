@@ -18,12 +18,11 @@ impl Manifest {
                 }
             })?;
 
-            // A headless plugin has no interface, so a `ui:*` grant is one the user would approve at install
-            // time and that nothing can ever exercise. The consent screen said something untrue.
-            if !self.has_ui() && capability.domain() == Domain::Ui {
+            // Native views expose only declared bindings, never Web bridge permissions.
+            if capability.domain() == Domain::Ui {
                 return Err(ManifestError::UnusableCapability {
                     cap: declaration.cap.clone(),
-                    kind: "headless",
+                    kind: "native Wasm",
                 });
             }
         }

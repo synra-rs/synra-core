@@ -19,34 +19,6 @@ impl Manifest {
         Ok(())
     }
 
-    /// Page keys.
-    pub(super) fn check_pages(&self) -> Result<(), ManifestError> {
-        let mut keys = HashSet::new();
-        for page in &self.pages {
-            if !keys.insert(page.key.as_str()) {
-                return Err(ManifestError::DuplicatePageKey { key: page.key.clone() });
-            }
-        }
-        if self.pages.is_empty() {
-            return Ok(());
-        }
-        // A headless plugin has no interface to put a page in.
-        if !self.has_ui() {
-            return Err(ManifestError::UnusableCapability {
-                cap: "ui:page".to_owned(),
-                kind: "headless",
-            });
-        }
-        if let Some(default_page) = self.runtime.ui.as_ref().and_then(|ui| ui.default_page.as_deref())
-            && !keys.contains(default_page)
-        {
-            return Err(ManifestError::Malformed(format!(
-                "the default page {default_page:?} is not one of the declared pages"
-            )));
-        }
-        Ok(())
-    }
-
     /// The length limits on strings that reach the interface.
     pub(super) fn check_size_limits(&self) -> Result<(), ManifestError> {
         check_len("title", &self.title, MAX_TITLE_LEN)?;
@@ -55,9 +27,6 @@ impl Manifest {
         }
         for action in &self.actions {
             check_len("action name", &action.name, MAX_NAME_LEN)?;
-        }
-        for page in &self.pages {
-            check_len("page title", &page.title, MAX_TITLE_LEN)?;
         }
         Ok(())
     }

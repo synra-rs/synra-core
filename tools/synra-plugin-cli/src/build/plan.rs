@@ -2,7 +2,7 @@ use std::path::{Path, PathBuf};
 
 use crate::template::TemplateKind;
 
-use super::{Step, WASM_TARGET, ui};
+use super::{Step, WASM_TARGET};
 
 /// Why a build could not be planned.
 #[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
@@ -22,12 +22,6 @@ pub enum BuildError {
         reason: String,
     },
 
-    /// UI build metadata is invalid.
-    #[error("invalid UI build configuration: {reason}")]
-    UiConfiguration {
-        /// The invalid metadata or path.
-        reason: String,
-    },
 }
 
 /// What a build will do.
@@ -35,7 +29,7 @@ pub enum BuildError {
 pub struct BuildPlan {
     /// The plugin's root.
     pub root: PathBuf,
-    /// Shape of the Wasm guest. Separate web assets are tracked by `ui_source`.
+    /// Shape of the Wasm guest.
     pub kind: TemplateKind,
     /// The commands, in order.
     pub steps: Vec<Step>,
@@ -43,23 +37,15 @@ pub struct BuildPlan {
     pub expected: Vec<PathBuf>,
     /// Manifest snapshot copied to the completed package.
     pub manifest_json: String,
-    /// Source assets relative to the project, separate from the package artifact.
-    pub ui_source: Option<PathBuf>,
 }
 
 impl BuildPlan {
     /// Decides the build for a plugin directory.
     ///
-    /// # The kind comes from the manifest
-    ///
-    /// Not from a flag and not from which files happen to be present. A manifest declaring both halves is a hybrid
-    /// plugin whatever else is on disk, and a flag would let a user build half of one — which produces an artifact the
-    /// manifest disagrees with, and the disagreement surfaces at install.
+    /// The manifest determines the single component and whether it exports a native view.
     ///
     /// # Errors
-    ///
-    /// [`BuildError`] when there is no manifest, it does not parse, it declares no runtime, or a UI plugin has no
-    /// build configuration.
+    /// Refuses missing manifests, invalid declarations and unsafe artifact paths.
     pub fn resolve(root: &Path) -> Result<Self, BuildError> {
         let manifest_path = root.join("manifest.json");
         if !manifest_path
@@ -86,7 +72,6 @@ impl BuildPlan {
                 reason: error.to_string(),
             })?;
         let headless = manifest.runtime.headless.as_ref();
-        let ui = manifest.runtime.ui.as_ref();
         let kind = if manifest.runtime.view.is_some() {
             TemplateKind::Native
         } else {
@@ -107,27 +92,14 @@ impl BuildPlan {
                     "--message-format=json-render-diagnostics".to_owned(),
                 ],
                 in_dir: PathBuf::new(),
-                component: Some(PathBuf::from(&headless.artifact)),
-                why: format!(
-                    "compile the Wasm half to {WASM_TARGET}, which is the target the kernel's host functions are \
-                     defined against"
-                ),
+                component: PathBuf::from(&headless.artifact),
+                why: format!("compile the plugin component for {WASM_TARGET}"),
             });
             // The artifact path comes from the manifest rather than from a constant, because the manifest is what the
             // kernel reads: a build that wrote somewhere else would produce a plugin that installs and cannot load.
             expected.push(PathBuf::from(&headless.artifact));
         }
 
-        let mut ui_source = None;
-        if let Some(ui) = ui {
-            let (source, command) =
-                ui::configuration(root).map_err(|reason| BuildError::UiConfiguration { reason })?;
-            ui_source = Some(source);
-            if let Some(command) = command {
-                steps.push(command);
-            }
-            expected.push(PathBuf::from(&ui.artifact));
-        }
         for artifact in &expected {
             let name = artifact.to_str().ok_or_else(|| BuildError::BadManifest {
                 reason: "artifact path must be UTF-8".to_owned(),
@@ -145,7 +117,6 @@ impl BuildPlan {
             steps,
             expected,
             manifest_json: text,
-            ui_source,
         })
     }
 
@@ -154,11 +125,7 @@ impl BuildPlan {
     pub fn lines(&self) -> Vec<String> {
         let mut lines = vec![format!(
             "{} plugin in {}",
-            if self.ui_source.is_some() {
-                "hybrid"
-            } else {
-                self.kind.as_str()
-            },
+            self.kind.as_str(),
             self.root.display()
         )];
         for (index, step) in self.steps.iter().enumerate() {

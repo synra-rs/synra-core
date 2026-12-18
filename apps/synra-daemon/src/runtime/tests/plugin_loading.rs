@@ -197,8 +197,7 @@ fn a_plugin_the_user_never_trusted_is_not_loaded_and_not_refused() {
 
 #[test]
 fn a_ui_only_plugin_is_refused_rather_than_loaded_because_it_has_no_headless_half() {
-    // A UI plugin is a working plugin that does not run here — its interface is served by the shell. Calling that a
-    // failure would be wrong, and calling it loaded would be a lie, so it is named as what it is.
+    // Reject even an obsolete installation record before loading any code.
     let dir = TempDir::new("load-ui-only");
     let runtime = runtime(dir.path());
     let directory = plugin_dir(&runtime.plugins_dir, "@acme/ui-only");
@@ -226,7 +225,7 @@ fn a_ui_only_plugin_is_refused_rather_than_loaded_because_it_has_no_headless_hal
     assert!(summary.is_empty());
     assert_eq!(summary.refused.len(), 1);
     assert!(
-        summary.refused[0].reason.contains("headless"),
+        summary.refused[0].reason.contains("unknown field") && summary.refused[0].reason.contains("ui"),
         "{}",
         summary.refused[0].reason
     );
