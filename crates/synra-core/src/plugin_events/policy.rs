@@ -47,7 +47,7 @@ impl Policy {
 impl super::Pending {
     pub(super) fn authorize_subscription(&self, grants: &CapabilitySet) -> Result<(), SynraError> {
         // A private completion belongs only to its original caller. No other subscriber sees it.
-        if let super::Origin::Clipboard(recipient) = &self.source {
+        if let super::Origin::Approval(recipient) = &self.source {
             return recipient.authorize(grants);
         }
         if let super::Origin::Probe(recipient) = &self.source {

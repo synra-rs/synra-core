@@ -1,4 +1,4 @@
-//! One remote event may ask the host to review one clipboard write.
+//! One remote event may ask the host to review one platform action.
 //! The human decision outlives the Wasm call, never the execution's authority.
 
 use super::{EVENT_TTL, EventService, Origin, Pending, context, policy, refusal};
@@ -16,8 +16,8 @@ use synra_protocol::{
 #[cfg(test)]
 mod tests;
 
-/// Private lifecycle callback for a clipboard approval. Never accepted from the wire.
-pub const CLIPBOARD_COMPLETED: &str = "_synra.clipboard.completed";
+/// Private lifecycle callback for an approved action. Never accepted from the wire.
+pub const ACTION_COMPLETED: &str = "_synra.action.completed";
 
 struct Remote {
     source: Arc<context::Execution>,
@@ -65,8 +65,8 @@ pub(super) fn enter(pending: &Pending, target: &Arc<context::Execution>) -> Scop
 fn stale() -> SynraError {
     refusal(
         ErrorCode::CapabilityDenied,
-        "clipboard request is no longer valid",
-        "staleClipboard",
+        "action request is no longer valid",
+        "staleAction",
     )
 }
 
@@ -82,7 +82,28 @@ fn take_remote(plugin: &PluginId) -> Result<Remote, SynraError> {
         .ok_or_else(stale)
 }
 
+/// Restricted operations that need a separate local decision for every request.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum ReviewAction {
+    /// Replace the local clipboard with the reviewed text.
+    WriteClipboard,
+    /// Dispatch the reviewed web address to the system browser.
+    OpenUrl,
+}
+
+impl ReviewAction {
+    /// Exact receiving grant. One action never implies another.
+    #[must_use]
+    pub const fn capability(self) -> &'static str {
+        match self {
+            Self::WriteClipboard => "platform:write-clipboard",
+            Self::OpenUrl => "platform:open-url",
+        }
+    }
+}
+
 pub(super) struct Recipient {
+    action: ReviewAction,
     pub(super) source: Arc<context::Execution>,
     peer: DeviceId,
     paired_at: i64,
@@ -92,7 +113,7 @@ pub(super) struct Recipient {
 
 impl Recipient {
     pub(super) fn authorize(&self, grants: &CapabilitySet) -> Result<(), SynraError> {
-        policy::require(grants, "platform:write-clipboard")?;
+        policy::require(grants, self.action.capability())?;
         policy::require(grants, &format!("event:subscribe:{}", self.event.as_str()))
     }
 
@@ -107,8 +128,8 @@ impl Recipient {
     }
 }
 
-/// Single-use permission to ask the local operator. Contains no clipboard text.
-pub struct ClipboardApproval {
+/// Single-use permission to ask the local operator. Contains no user content.
+pub struct ActionApproval {
     service: Arc<EventService>,
     recipient: Recipient,
     ticket: RequestId,
@@ -117,12 +138,12 @@ pub struct ClipboardApproval {
     cause: context::Cause,
 }
 
-/// The result reported to the originating plugin. No text or native errors are returned.
+/// The result reported to the originating plugin. No user content or native errors are returned.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Serialize)]
 #[serde(rename_all = "camelCase")]
-pub enum ClipboardOutcome {
-    /// The local clipboard adapter confirmed the write.
-    Written,
+pub enum ActionOutcome {
+    /// The local adapter accepted the action. This cannot attest to remote page loads.
+    Completed,
     /// The user declined.
     Declined,
     /// No decision arrived in time.
@@ -135,10 +156,11 @@ impl EventService {
     /// Capture a direct incoming event's pairing and execution before leaving Wasm.
     /// # Errors
     /// Rejects local calls, cross-plugin relays, repeated attempts and revoked authority.
-    pub fn prepare_clipboard(
+    pub fn prepare_action(
         self: &Arc<Self>,
         plugin: &PluginId,
-    ) -> Result<ClipboardApproval, SynraError> {
+        action: ReviewAction,
+    ) -> Result<ActionApproval, SynraError> {
         let remote = take_remote(plugin)?;
         if self.state.lock().runtime != Some(remote.source.runtime)
             || self.pairing(remote.peer)? != remote.paired_at
@@ -149,6 +171,7 @@ impl EventService {
             .next()
             .ok_or_else(stale)?;
         let recipient = Recipient {
+            action,
             source: remote.source,
             peer: remote.peer,
             paired_at: remote.paired_at,
@@ -157,7 +180,7 @@ impl EventService {
         };
         let (_, grants) = self.policy(&recipient.source)?;
         recipient.authorize(&grants)?;
-        Ok(ClipboardApproval {
+        Ok(ActionApproval {
             service: Arc::clone(self),
             recipient,
             ticket: RequestId::new(),
@@ -168,7 +191,7 @@ impl EventService {
     }
 }
 
-impl ClipboardApproval {
+impl ActionApproval {
     /// Local approval ID, also used for the private result callback.
     #[must_use]
     pub const fn id(&self) -> RequestId {
@@ -193,15 +216,15 @@ impl ClipboardApproval {
         self.deadline.saturating_duration_since(Instant::now())
     }
 
-    /// Called outside the guest worker. A host must supply the exact reviewed text to the writer.
-    /// Completion delivery is best effort. A full callback queue must never cause a second write.
+    /// Called outside the guest worker. A host must supply the exact reviewed value to the corresponding adapter.
+    /// Completion delivery is best effort. A full callback queue must never repeat an action.
     /// # Errors
     /// Refuses a changed runtime, removed pairing or revoked grant before calling the adapter.
     pub fn resolve(
         self,
         approved: bool,
-        write: impl FnOnce() -> bool,
-    ) -> Result<ClipboardOutcome, SynraError> {
+        execute: impl FnOnce(ReviewAction) -> bool,
+    ) -> Result<ActionOutcome, SynraError> {
         let service = &self.service;
         let plugins = {
             let state = service.state.lock();
@@ -214,19 +237,20 @@ impl ClipboardApproval {
         let (_, grants) = service.policy(&self.recipient.source)?;
         self.recipient.authorize(&grants)?;
         let result = if self.remaining().is_zero() {
-            ClipboardOutcome::Expired
+            ActionOutcome::Expired
         } else if !approved {
-            ClipboardOutcome::Declined
-        } else if write() {
-            ClipboardOutcome::Written
+            ActionOutcome::Declined
+        } else if execute(self.recipient.action) {
+            ActionOutcome::Completed
         } else {
-            ClipboardOutcome::Failed
+            ActionOutcome::Failed
         };
-        let payload = serde_json::json!({"status":result});
+        let payload =
+            serde_json::json!({"action": self.recipient.action.capability(),"status":result});
         let _ = service.enqueue(Pending {
-            event: EventName::parse(CLIPBOARD_COMPLETED).map_err(policy::invalid)?,
+            event: EventName::parse(ACTION_COMPLETED).map_err(policy::invalid)?,
             from: self.recipient.peer,
-            source: Origin::Clipboard(self.recipient),
+            source: Origin::Approval(self.recipient),
             request: self.ticket,
             trace: self.trace,
             bytes: payload.to_string().len(),

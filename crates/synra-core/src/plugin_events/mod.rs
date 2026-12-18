@@ -12,7 +12,7 @@ use synra_protocol::{
     DeviceId, ErrorCode, PluginId, RequestId, SynraError, TraceId, event::EventName,
 };
 
-mod clipboard;
+mod approval;
 pub(crate) mod context;
 mod devices;
 mod outbound;
@@ -24,7 +24,7 @@ mod service;
 mod validation;
 mod worker;
 
-pub use clipboard::{CLIPBOARD_COMPLETED, ClipboardApproval, ClipboardOutcome};
+pub use approval::{ACTION_COMPLETED, ActionApproval, ActionOutcome, ReviewAction};
 pub use outbound::DeviceEvent;
 pub use probe::{PluginProbe, STATUS_CHECKED};
 pub(in crate::plugin_events) use service::refusal;
@@ -64,7 +64,7 @@ struct EventContext<'a> {
 enum Origin {
     Devices(RequestId),
     Probe(probe::Recipient),
-    Clipboard(clipboard::Recipient),
+    Approval(approval::Recipient),
     Local(Arc<context::Execution>),
     Remote {
         plugin: PluginId,
@@ -77,7 +77,7 @@ enum Origin {
 impl Origin {
     fn plugin(&self) -> Option<&PluginId> {
         match self {
-            Self::Devices(_) | Self::Probe(_) | Self::Clipboard(_) => None,
+            Self::Devices(_) | Self::Probe(_) | Self::Approval(_) => None,
             Self::Local(execution) => Some(&execution.plugin),
             Self::Remote { plugin, .. } => Some(plugin),
         }
@@ -87,7 +87,7 @@ impl Origin {
         match self {
             Self::Local(execution) => execution.runtime,
             Self::Probe(recipient) => recipient.source.runtime,
-            Self::Clipboard(recipient) => recipient.source.runtime,
+            Self::Approval(recipient) => recipient.source.runtime,
             Self::Remote { runtime, .. } | Self::Devices(runtime) => *runtime,
         }
     }

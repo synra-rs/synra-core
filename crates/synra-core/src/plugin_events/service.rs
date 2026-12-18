@@ -175,7 +175,7 @@ impl EventService {
         state.bytes += pending.bytes;
         let subscribers = match &pending.source {
             Origin::Probe(recipient) => Arc::from([Arc::clone(&recipient.source)]),
-            Origin::Clipboard(recipient) => Arc::from([Arc::clone(&recipient.source)]),
+            Origin::Approval(recipient) => Arc::from([Arc::clone(&recipient.source)]),
             Origin::Devices(_) => Arc::clone(&state.device_subscribers),
             _ => Arc::clone(&state.subscribers),
         };
