@@ -9,6 +9,7 @@ use synra_protocol::PluginId;
 use synra_store::SynraDb;
 
 pub(super) mod initial;
+pub(super) mod removal;
 
 pub(super) fn staging_root(plugins: &Path) -> PathBuf {
     plugins.parent().unwrap_or(plugins).join(".install-staging")
@@ -37,7 +38,7 @@ fn directory(path: &Path) -> io::Result<bool> {
     Ok(true)
 }
 
-/// Reconcile initial installs and upgrades against the database. Errors for individual
+/// Reconcile installs, upgrades and removals against the database. Errors for individual
 /// packages are returned separately so unaffected plugins may start normally.
 /// The caller must hold exclusive access to the profile during this pass.
 ///
@@ -52,12 +53,15 @@ pub fn recover_installations(db: &SynraDb, plugins: &Path) -> io::Result<Vec<(Pl
     }
     let mut pending = false;
     let mut markers = Vec::new();
+    let mut removals = Vec::new();
     for entry in fs::read_dir(&staging)? {
         let entry = entry?;
         let name = entry.file_name();
         let name = name.to_string_lossy();
         if name.starts_with("previous-") {
             pending = true;
+        } else if let Some(id) = removal::owner(&name) {
+            removals.push(id);
         } else if name.starts_with(initial::PREFIX) && name.ends_with(".json") {
             markers.push(entry.path());
         }
@@ -65,6 +69,11 @@ pub fn recover_installations(db: &SynraDb, plugins: &Path) -> io::Result<Vec<(Pl
     // Finish enumerating before renaming or removing anything in this directory.
     // One unreadable marker must not strand other committed copies.
     let mut marker_error = None;
+    for id in removals {
+        if let Err(error) = removal::recover(db, plugins, &staging, &id) {
+            issues.push((id, error.to_string()));
+        }
+    }
     for path in markers {
         if let Err(error) = initial::reconcile(db, plugins, &staging, &path) {
             marker_error.get_or_insert(error);

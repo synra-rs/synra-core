@@ -40,6 +40,7 @@ pub use replacement::{PreparedReplacement, prepare_replacement};
 pub use local::{PackageSource, review_package};
 pub use review::ReviewedPackage;
 pub use recovery::recover_installations;
+pub use recovery::removal::{Uninstalled, uninstall_disabled};
 pub(crate) use recovery::initial::install_pending;
 
 pub(crate) use archive::{discard, discard_unpacked, is_artifact_path};
