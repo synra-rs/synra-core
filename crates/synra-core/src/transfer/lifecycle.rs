@@ -42,6 +42,8 @@ pub enum TransferFailure {
 pub enum TransferOutcome {
     /// The receiver verified the complete object.
     Completed,
+    /// Completion was sent but the recipient's final disposition is unknown.
+    Unconfirmed,
     /// The transfer stopped with a known failure.
     Failed(TransferFailure),
     /// Either side stopped the transfer before confirmation.
@@ -51,6 +53,7 @@ pub enum TransferOutcome {
 impl From<&SessionError> for TransferOutcome {
     fn from(error: &SessionError) -> Self {
         let failure = match error {
+            SessionError::Unconfirmed { .. } => return Self::Unconfirmed,
             SessionError::Cancelled
             | SessionError::Aborted {
                 reason: TransferAbortReason::UserCancelled,

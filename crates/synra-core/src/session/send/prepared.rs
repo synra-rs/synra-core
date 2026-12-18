@@ -54,6 +54,8 @@ impl SendOptions {
 ///
 /// # Errors
 /// Returns a structured cancellation, deadline, peer abort, malformed control message, or IO error.
+/// After sending completion, failures to verify a receipt are reported as
+/// [`SessionError::Unconfirmed`]. A matching explicit abort remains definitive.
 pub fn send_prepared(
     link: &mut PeerLink,
     sender: &mut TransferSender,
@@ -87,7 +89,16 @@ pub fn send_prepared(
     }
     link.set_read_timeout(previous.0);
     link.set_write_timeout(previous.1);
-    outcome
+    match outcome {
+        Err(error)
+            if context.awaiting_receipt && !matches!(error, SessionError::Aborted { .. }) =>
+        {
+            Err(SessionError::Unconfirmed {
+                source: Box::new(error),
+            })
+        }
+        other => other,
+    }
 }
 
 fn run(
@@ -114,6 +125,8 @@ fn run(
         context.options.trace_id,
         context.options.now_ms,
     )?);
+    // Acknowledged blocks alone do not allow publication. The receiver needs Complete.
+    context.awaiting_receipt = true;
     loop {
         match context.read(link)? {
             Some(Control::Complete(confirmation)) => {
@@ -139,6 +152,7 @@ fn run(
             None => {}
         }
     }
+    context.awaiting_receipt = false;
     events.push(SessionEvent::Verified {
         transfer_id: sender.transfer_id(),
         digest: sender.digest().encoded().to_owned(),
@@ -202,6 +216,7 @@ pub(super) struct SendContext<C, P> {
     cancelled: C,
     progress: P,
     last_progress: Instant,
+    awaiting_receipt: bool,
     write_timeout: Option<Duration>,
 }
 
@@ -217,6 +232,7 @@ impl<C: Fn() -> bool, P: FnMut(AcknowledgedProgress)> SendContext<C, P> {
             cancelled,
             progress,
             last_progress: Instant::now(),
+            awaiting_receipt: false,
             write_timeout,
         }
     }

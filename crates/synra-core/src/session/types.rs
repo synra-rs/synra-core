@@ -79,6 +79,14 @@ pub enum SessionError {
     #[error("the transfer deadline expired before confirmation")]
     TimedOut,
 
+    /// The completion frame was sent, but no valid receipt or matching refusal arrived.
+    /// The peer may already have published the object. Check before retrying.
+    #[error("delivery unconfirmed: {source}")]
+    Unconfirmed {
+        /// The failure observed while waiting for the receipt.
+        source: Box<Self>,
+    },
+
     /// The peer explicitly refused this transfer.
     #[error("the peer aborted the transfer: {reason:?}")]
     Aborted {
