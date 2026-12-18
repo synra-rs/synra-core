@@ -1,5 +1,14 @@
 use super::{DbError, PluginGrantRow, RowError, SynraDb, params};
 
+pub(super) fn decode(row: &rusqlite::Row<'_>) -> rusqlite::Result<Result<PluginGrantRow, RowError>> {
+    Ok(PluginGrantRow::from_columns(
+        row.get::<_, Option<String>>(0)?.as_deref(),
+        row.get::<_, Option<i64>>(1)?,
+        row.get::<_, Option<i64>>(2)?,
+        row.get::<_, Option<String>>(3)?.as_deref(),
+    ))
+}
+
 impl SynraDb {
     /// What the user granted and refused, with the manifest the decision was made against.
     ///
@@ -22,14 +31,7 @@ impl SynraDb {
                 why: error.to_string(),
             })?;
         let rows = statement
-            .query_map(params![plugin_id], |row| {
-                Ok(PluginGrantRow::from_columns(
-                    row.get::<_, Option<String>>(0)?.as_deref(),
-                    row.get::<_, Option<i64>>(1)?,
-                    row.get::<_, Option<i64>>(2)?,
-                    row.get::<_, Option<String>>(3)?.as_deref(),
-                ))
-            })
+            .query_map(params![plugin_id], decode)
             .map_err(|error| DbError::Statement {
                 why: error.to_string(),
             })?

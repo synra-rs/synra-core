@@ -2,6 +2,17 @@ use super::{PluginRow, RowError, params};
 
 use super::{DbError, SynraDb};
 
+pub(super) fn decode(row: &rusqlite::Row<'_>) -> rusqlite::Result<Result<PluginRow, RowError>> {
+    Ok(PluginRow::from_columns(
+        row.get::<_, Option<String>>(0)?.as_deref(),
+        row.get::<_, Option<i64>>(1)?,
+        row.get::<_, Option<i64>>(2)?,
+        row.get::<_, Option<String>>(3)?.as_deref(),
+        row.get::<_, Option<i64>>(4)?,
+        row.get::<_, Option<i64>>(5)?,
+    ))
+}
+
 impl SynraDb {
     /// Whether persisted enablement and consent allow attempting execution; this is not runtime liveness.
     ///
@@ -35,16 +46,7 @@ impl SynraDb {
             .prepare(&sql)
             .map_err(|error| DbError::Statement { why: error.to_string() })?;
         let rows = statement
-            .query_map([], |row| {
-                Ok(PluginRow::from_columns(
-                    row.get::<_, Option<String>>(0)?.as_deref(),
-                    row.get::<_, Option<i64>>(1)?,
-                    row.get::<_, Option<i64>>(2)?,
-                    row.get::<_, Option<String>>(3)?.as_deref(),
-                    row.get::<_, Option<i64>>(4)?,
-                    row.get::<_, Option<i64>>(5)?,
-                ))
-            })
+            .query_map([], decode)
             .map_err(|error| DbError::Statement { why: error.to_string() })?
             .collect::<Result<Vec<Result<PluginRow, RowError>>, _>>()
             .map_err(|error| DbError::Statement { why: error.to_string() })?;

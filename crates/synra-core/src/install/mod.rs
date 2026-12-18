@@ -48,7 +48,11 @@ use std::path::{Path, PathBuf};
 /// Manifest and signature documents share a single byte limit.
 pub(crate) const MAX_DOCUMENT_BYTES: u64 = 256 * 1024;
 
-pub(crate) fn read_document(path: impl AsRef<Path>) -> std::io::Result<String> {
+/// Read a bounded UTF-8 plugin document such as a manifest, signature or source record.
+///
+/// # Errors
+/// Refuses links, non-files, oversize inputs, invalid UTF-8 and I/O failures.
+pub fn read_document(path: impl AsRef<Path>) -> std::io::Result<String> {
     let bytes = crate::bounded_file::read(path.as_ref(), MAX_DOCUMENT_BYTES)?;
     String::from_utf8(bytes)
         .map_err(|error| std::io::Error::new(std::io::ErrorKind::InvalidData, error))

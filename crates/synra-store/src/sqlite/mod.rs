@@ -53,6 +53,7 @@ pub use plugin_authority::{PluginActivation, PluginAuthority, PluginUiSnapshot};
 mod plugin_devices;
 pub use plugin_devices::PluginDeviceRow;
 mod plugins;
+pub use plugins::PluginCatalogEntry;
 mod publishers;
 mod restore;
 mod settings;
