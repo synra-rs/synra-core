@@ -19,6 +19,7 @@ mod tests;
 /// Private lifecycle callback for an approved action. Never accepted from the wire.
 pub const ACTION_COMPLETED: &str = "_synra.action.completed";
 
+#[derive(Clone)]
 struct Remote {
     source: Arc<context::Execution>,
     peer: DeviceId,
@@ -71,15 +72,22 @@ fn stale() -> SynraError {
 }
 
 fn take_remote(plugin: &PluginId) -> Result<Remote, SynraError> {
-    let active = context::current().ok_or_else(stale)?;
-    REMOTE
-        .with(|slot| slot.take())
-        .filter(|remote| {
-            remote.deadline > Instant::now()
-                && remote.source.plugin == *plugin
-                && Arc::ptr_eq(&remote.source, &active)
-        })
+    current_remote(true)
+        .filter(|remote| remote.source.plugin == *plugin)
         .ok_or_else(stale)
+}
+
+fn current_remote(consume: bool) -> Option<Remote> {
+    let active = context::current()?;
+    REMOTE
+        .with(|slot| {
+            if consume {
+                slot.take()
+            } else {
+                slot.borrow().clone()
+            }
+        })
+        .filter(|remote| remote.deadline > Instant::now() && Arc::ptr_eq(&remote.source, &active))
 }
 
 /// Restricted operations that need a separate local decision for every request.
@@ -89,6 +97,8 @@ pub enum ReviewAction {
     WriteClipboard,
     /// Dispatch the reviewed web address to the system browser.
     OpenUrl,
+    /// Launch a locally registered application by opaque ID only.
+    OpenApplication,
 }
 
 impl ReviewAction {
@@ -98,6 +108,7 @@ impl ReviewAction {
         match self {
             Self::WriteClipboard => "platform:write-clipboard",
             Self::OpenUrl => "platform:open-url",
+            Self::OpenApplication => "platform:open-path",
         }
     }
 }
@@ -148,11 +159,40 @@ pub enum ActionOutcome {
     Declined,
     /// No decision arrived in time.
     Expired,
-    /// The platform refused the write.
+    /// The platform refused the operation.
     Failed,
 }
 
 impl EventService {
+    /// The ungated platform capability query may expose application names only to
+    /// a directly addressed handler with fresh consent. Reading never spends its ticket.
+    #[must_use]
+    pub fn can_list_applications(&self) -> bool {
+        current_remote(false).is_some_and(|remote| {
+            self.recipient(remote, ReviewAction::OpenApplication)
+                .is_ok()
+        })
+    }
+
+    fn recipient(&self, remote: Remote, action: ReviewAction) -> Result<Recipient, SynraError> {
+        if self.state.lock().runtime != Some(remote.source.runtime)
+            || self.pairing(remote.peer)? != remote.paired_at
+        {
+            return Err(stale());
+        }
+        let recipient = Recipient {
+            action,
+            revision: self.send_revision(&remote.source.plugin)?,
+            source: remote.source,
+            peer: remote.peer,
+            paired_at: remote.paired_at,
+            event: remote.event,
+        };
+        let (_, grants) = self.policy(&recipient.source)?;
+        recipient.authorize(&grants)?;
+        Ok(recipient)
+    }
+
     /// Capture a direct incoming event's pairing and execution before leaving Wasm.
     /// # Errors
     /// Rejects local calls, cross-plugin relays, repeated attempts and revoked authority.
@@ -162,29 +202,16 @@ impl EventService {
         action: ReviewAction,
     ) -> Result<ActionApproval, SynraError> {
         let remote = take_remote(plugin)?;
-        if self.state.lock().runtime != Some(remote.source.runtime)
-            || self.pairing(remote.peer)? != remote.paired_at
-        {
-            return Err(stale());
-        }
         let cause = context::cause(remote.source.runtime)
             .next()
             .ok_or_else(stale)?;
-        let recipient = Recipient {
-            action,
-            source: remote.source,
-            peer: remote.peer,
-            paired_at: remote.paired_at,
-            revision: self.send_revision(plugin)?,
-            event: remote.event,
-        };
-        let (_, grants) = self.policy(&recipient.source)?;
-        recipient.authorize(&grants)?;
+        let trace = remote.trace;
+        let recipient = self.recipient(remote, action)?;
         Ok(ActionApproval {
             service: Arc::clone(self),
             recipient,
             ticket: RequestId::new(),
-            trace: remote.trace,
+            trace,
             deadline: Instant::now() + Duration::from_secs(30),
             cause,
         })

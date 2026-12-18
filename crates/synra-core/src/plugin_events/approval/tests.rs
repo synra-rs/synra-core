@@ -40,7 +40,10 @@ fn direct_event_can_reserve_only_once_and_never_after_return() {
     assert!(take_remote(&target.plugin).is_err());
     {
         let _event = enter(&event, &target);
+        assert_eq!(current_remote(false).unwrap().peer, event.from);
+        assert_eq!(current_remote(false).unwrap().peer, event.from);
         let permission = take_remote(&target.plugin).unwrap();
+        assert!(current_remote(false).is_none());
         assert_eq!(permission.peer, event.from);
         assert_eq!(permission.paired_at, 123);
         assert!(take_remote(&target.plugin).is_err());
@@ -101,7 +104,12 @@ fn approval_needs_both_the_exact_effect_and_the_subscription() {
             .authorize(&CapabilitySet::parse_all(["platform:open-url"]).unwrap())
             .is_err()
     );
+    recipient.action = ReviewAction::OpenApplication;
+    assert!(recipient.authorize(&grants).is_err());
+    let apps = CapabilitySet::parse_all([watch, "platform:open-path"]).unwrap();
+    assert!(recipient.authorize(&apps).is_ok());
     recipient.action = ReviewAction::WriteClipboard;
+    assert!(recipient.authorize(&apps).is_err());
     assert!(recipient.authorize(&grants).is_err());
     let clipboard = CapabilitySet::parse_all([watch, "platform:write-clipboard"]).unwrap();
     assert!(recipient.authorize(&clipboard).is_ok());
