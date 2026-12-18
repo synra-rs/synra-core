@@ -41,3 +41,31 @@ fn an_idle_tick_reports_no_trouble() {
     assert!(ticked.askers.is_empty());
     assert!(ticked.errors.is_empty(), "{:?}", ticked.errors);
 }
+
+#[test]
+fn a_scan_only_fails_when_every_query_in_its_window_fails() {
+    let mut service = service(A, Duration::from_secs(60));
+    let mut kernel = host(A, "Laptop");
+    let start = Instant::now();
+    let later = start + Duration::from_millis(200);
+    let next = later + Duration::from_millis(200);
+    assert!(!service.broadcasts_failed_since(start));
+
+    // Reject every outgoing query before sending any packet.
+    let valid = service.ours.port;
+    service.ours.port = 0;
+    let failed = service.tick(&mut kernel, 1_000, start, 2_000);
+    assert!(failed.broadcast && !failed.errors.is_empty());
+    assert!(service.broadcasts_failed_since(start));
+    assert!(!service.broadcasts_failed_since(later));
+
+    service.ours.port = valid;
+    let retry = service.tick(&mut kernel, 1_200, later, 2_000);
+    assert!(retry.broadcast && retry.errors.is_empty());
+    assert!(!service.broadcasts_failed_since(start));
+
+    service.ours.port = 0;
+    service.tick(&mut kernel, 1_400, next, 2_000);
+    assert!(!service.broadcasts_failed_since(start));
+    assert!(service.broadcasts_failed_since(next));
+}

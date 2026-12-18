@@ -94,6 +94,8 @@ impl DiscoveryService {
             next_query: Instant::now(),
             interval,
             broadcasting: false,
+            last_query: None,
+            last_sent: None,
         })
     }
 
@@ -147,6 +149,14 @@ impl DiscoveryService {
         ticked
     }
 
+    /// True if queries were attempted since `start` and every local send failed.
+    /// Silence after a successful send and isolated loopback sessions are not failures.
+    #[must_use]
+    pub fn broadcasts_failed_since(&self, start: Instant) -> bool {
+        self.last_query.is_some_and(|time| time >= start)
+            && self.last_sent.is_none_or(|time| time < start)
+    }
+
     pub(super) fn query_if_due(
         &mut self,
         now_ms: i64,
@@ -170,9 +180,11 @@ impl DiscoveryService {
             }
             // ★ Each address is reported on its own. "Nothing was found" and "nothing could be asked" are different
             // answers, and one failure among several interfaces is not a failure of the scan.
+            self.last_query = Some(now);
             for (_, result) in self.querier.broadcast_query(&self.ours) {
-                if let Err(error) = result {
-                    ticked.errors.push(error);
+                match result {
+                    Ok(_) => self.last_sent = Some(now),
+                    Err(error) => ticked.errors.push(error),
                 }
             }
             ticked.broadcast = true;
