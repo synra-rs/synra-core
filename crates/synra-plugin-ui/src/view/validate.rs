@@ -1,6 +1,6 @@
 use std::collections::{HashMap, HashSet};
 
-use synra_plugin_api::manifest::{MAX_NAME_LEN, validate_action_name};
+use synra_plugin_api::manifest::{MAX_NAME_LEN, ViewComponents, ViewFeature, validate_action_name};
 
 use super::{
     Component, InvalidView, MAX_CHILDREN, MAX_DEPTH, MAX_LABEL_BYTES, MAX_NODES,
@@ -8,12 +8,33 @@ use super::{
 };
 
 impl Tree {
-    /// Check a complete description against the host's binding list for the current entry.
+    /// Validate a host-owned preview. For installed plugins use [Self::validate_for].
     /// A button names a plugin-local event, never a system command.
     ///
     /// # Errors
     /// Returns the first structural, budget or binding refusal. No partial view escapes.
     pub fn validate(self, bindings: &[&str]) -> Result<View, InvalidView> {
+        self.validate_with(bindings, None)
+    }
+
+    /// Validate every guest frame using the bindings and components negotiated at open.
+    /// This borrows the stored names directly, without a new binding list per frame.
+    ///
+    /// # Errors
+    /// Rejects undeclared controls as well as invalid structures, budgets or bindings.
+    pub fn validate_for(
+        self,
+        bindings: &[String],
+        components: ViewComponents,
+    ) -> Result<View, InvalidView> {
+        self.validate_with(bindings, Some(components))
+    }
+
+    fn validate_with(
+        self,
+        bindings: &[impl AsRef<str>],
+        components: Option<ViewComponents>,
+    ) -> Result<View, InvalidView> {
         let count = self.nodes.len();
         if !(1..=MAX_NODES).contains(&count) {
             return Err(InvalidView::Size);
@@ -23,6 +44,12 @@ impl Tree {
         let mut editors = 0;
         let mut has_surface = false;
         for node in self.nodes {
+            if let Some(allowed) = components
+                && let Some(required) = feature(&node.component)
+                && !allowed.contains(required)
+            {
+                return Err(InvalidView::Undeclared(required));
+            }
             if let Component::GestureSurface { limit, .. } = &node.component {
                 let max = synra_plugin_api::gestures::MAX_CONTACTS;
                 if has_surface || !(1..=max).contains(&usize::from(*limit)) {
@@ -89,7 +116,23 @@ impl View {
     }
 }
 
-fn validate_component(component: &Component, bindings: &[&str]) -> Result<usize, InvalidView> {
+const fn feature(component: &Component) -> Option<ViewFeature> {
+    match component {
+        Component::Column(_)
+        | Component::Button { .. }
+        | Component::Status(_)
+        | Component::Text(_) => None,
+        Component::Grid { .. } => Some(ViewFeature::Grid),
+        Component::EditText { .. } => Some(ViewFeature::EditText),
+        Component::SelectFile { .. } => Some(ViewFeature::SelectFile),
+        Component::GestureSurface { .. } => Some(ViewFeature::GestureSurface),
+    }
+}
+
+fn validate_component(
+    component: &Component,
+    bindings: &[impl AsRef<str>],
+) -> Result<usize, InvalidView> {
     match component {
         Component::Grid { columns, .. }
             if !synra_plugin_api::view::GRID_COLUMNS.contains(columns) =>
@@ -116,10 +159,10 @@ fn validate_component(component: &Component, bindings: &[&str]) -> Result<usize,
     }
 }
 
-fn check_binding(binding: &str, bindings: &[&str]) -> Result<(), InvalidView> {
+fn check_binding(binding: &str, bindings: &[impl AsRef<str>]) -> Result<(), InvalidView> {
     if binding.len() > MAX_NAME_LEN
         || validate_action_name(binding).is_err()
-        || !bindings.contains(&binding)
+        || !bindings.iter().any(|name| name.as_ref() == binding)
     {
         return Err(InvalidView::Binding);
     }

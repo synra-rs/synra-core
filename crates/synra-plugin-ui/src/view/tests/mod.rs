@@ -2,6 +2,7 @@ mod gestures;
 mod grid;
 mod limits;
 mod text_entry;
+mod features;
 
 use super::{Component, InvalidView, Node, Tree};
 

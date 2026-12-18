@@ -150,16 +150,8 @@ pub struct Runtime {
     pub view: Option<NativeView>,
 }
 
-/// One foreground entry and the finite set of events its controls may emit.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(deny_unknown_fields)]
-pub struct NativeView {
-    /// Local entry name supplied to `views.open`.
-    pub entry: String,
-    /// Local bindings, independent of externally callable actions.
-    #[serde(default)]
-    pub bindings: Vec<String>,
-}
+mod native;
+pub use native::{NativeView, ViewComponents, ViewFeature, ViewProtocol, ViewRequirements};
 
 /// The headless half of a runtime.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]

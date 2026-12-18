@@ -25,6 +25,9 @@ pub struct Tree {
 /// Host-side refusal, with no guest text or paths.
 #[derive(Clone, Copy, Debug, thiserror::Error, PartialEq, Eq)]
 pub enum InvalidView {
+    /// The installed package did not request this control for the selected role.
+    #[error("undeclared native view component: {0:?}")]
+    Undeclared(synra_plugin_api::manifest::ViewFeature),
     /// More than one capture area or an unsupported contact limit.
     #[error("invalid gesture surface")]
     GestureSurface,

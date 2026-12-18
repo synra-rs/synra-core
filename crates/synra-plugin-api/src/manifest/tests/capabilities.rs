@@ -33,7 +33,7 @@ fn a_headless_plugin_may_not_declare_ui_capabilities() {
 #[test]
 fn native_views_cannot_request_web_bridge_permissions() {
     let mut source: serde_json::Value = serde_json::from_str(MINIMAL).unwrap();
-    source["runtime"]["view"] = serde_json::json!({"entry":"main"});
+    source["runtime"]["view"] = serde_json::json!({"protocol":1,"entry":"main"});
     source["capabilities"] = serde_json::json!([{"cap":"ui:page"}]);
     let manifest = parse(&source.to_string());
     assert!(matches!(manifest.validate(&ManifestContext::default()),

@@ -101,7 +101,7 @@ fn the_native_entry_matches_the_view_file_and_permission_it_uses() {
     assert_eq!(
         manifest["runtime"]["view"],
         serde_json::json!({
-            "entry": "overview", "bindings": ["increment"]
+            "protocol": 1, "entry": "overview", "bindings": ["increment"]
         })
     );
     assert_eq!(

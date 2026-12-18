@@ -20,7 +20,7 @@ fn a_full_manifest_parses_and_survives_a_round_trip() {
             "wit": "synra:plugin@1.0.0",
             "runtime": {
                 "headless": { "artifact": "dist/plugin.wasm", "stateful": false, "hints": ["cpu-heavy"] },
-                "view": { "entry": "main", "bindings": ["open", "send"] }
+                "view": { "protocol": 1, "entry": "main", "bindings": ["open", "send"] }
             },
             "capabilities": [
                 { "cap": "log:*" },
@@ -90,7 +90,7 @@ fn a_full_manifest_with_its_artifacts_validates() {
             "wit": "synra:plugin@1.0.0",
             "runtime": {
                 "headless": { "artifact": "dist/plugin.wasm", "stateful": false },
-                "view": { "entry": "main", "bindings": ["open", "send"] }
+                "view": { "protocol": 1, "entry": "main", "bindings": ["open", "send"] }
             },
             "capabilities": [{ "cap": "log:*" }],
             "actions": [{ "name": "send" }],

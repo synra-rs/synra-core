@@ -41,6 +41,7 @@ impl TemplateKind {
       "stateful": true
     },
     "view": {
+      "protocol": 1,
       "entry": "overview",
       "bindings": ["increment"]
     }

@@ -69,7 +69,7 @@ fn native_view_install_and_database_failure_use_real_component_bytes(#[case] fai
         "publisher":{"id":"acme"}, "sdk":{"min":"1.0.0"}, "wit":synra_plugin_host::host_world(),
         "capabilities":[], "runtime":{
             "headless":{"artifact":"artifacts/plugin.wasm","stateful":false},
-            "view":{"entry":"main","bindings":["open"]}
+            "view":{"protocol":1,"entry":"main","bindings":["open"]}
         }
     });
     std::fs::write(source.join("manifest.json"), manifest.to_string()).unwrap();
