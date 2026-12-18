@@ -1,4 +1,4 @@
-//! Distinguish callable host imports from the four guest export groups.
+//! Distinguish callable host imports from guest export groups.
 use crate::host_surface::{EXPORTED_INTERFACES, HOST_INTERFACE, PACKAGE, PACKAGE_VERSION};
 
 #[test]
@@ -18,7 +18,7 @@ fn the_host_and_the_plugin_exports_are_different_interfaces() {
             "{exported} is both imported and exported"
         );
     }
-    for expected in ["lifecycle", "share", "actions", "views"] {
+    for expected in ["lifecycle", "share", "actions", "views", "gestures"] {
         assert!(
             EXPORTED_INTERFACES.contains(&expected),
             "{expected} is not exported"

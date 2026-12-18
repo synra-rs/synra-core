@@ -121,7 +121,7 @@ fn the_host_and_its_exports_are_what_the_world_says() {
         .iter()
         .map(|interface| interface.name.as_str())
         .collect();
-    for expected in ["lifecycle", "share", "actions", "views"] {
+    for expected in ["lifecycle", "share", "actions", "views", "gestures"] {
         assert!(
             exports.contains(&expected),
             "{expected} is not exported: {exports:?}"

@@ -1,5 +1,6 @@
 //! Typed guest entry points, with result ownership and post-return cleanup.
 
+mod gestures;
 mod views;
 
 use wasmtime::component::{ComponentNamedList, Func, Lift, Lower};
@@ -33,6 +34,7 @@ impl EngineInstance {
             })?;
         match work {
             Work::View(call) => self.invoke_view(export, call),
+            Work::Gestures(batch) => self.invoke_gestures(export, batch),
             Work::Event { event_json } => {
                 let (answer,) = self.invoke::<_, (Outcome,)>(export, (event_json.as_str(),))?;
                 Ok(outcome(answer))

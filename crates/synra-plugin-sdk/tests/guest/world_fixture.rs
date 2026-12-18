@@ -56,6 +56,7 @@ impl exports::synra::plugin::actions::Guest for Fixture {
     }
 }
 
+mod gestures;
 mod views;
 
-synra_plugin_sdk::export!(Fixture, views);
+synra_plugin_sdk::export!(Fixture, views, gestures);

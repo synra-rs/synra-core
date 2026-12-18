@@ -64,6 +64,15 @@ interface views {
     close: func(id: u64);
 }
 
+/// High-rate input for an active native surface. No view refresh is implied.
+interface gestures {
+    use types.{gesture-batch, view-error};
+
+    /// One to eight ordered samples. Return a single optional hold deadline in
+    /// the same monotonic microsecond clock. Cancellation does not wait for Wasm.
+    sample: func(batch: gesture-batch) -> result<option<u64>, view-error>;
+}
+
 /// The world a plugin component implements.
 ///
 /// One world, versioned by the package: a plugin imports the host and exports the interfaces the kernel calls.
@@ -76,4 +85,5 @@ world plugin {
     export share;
     export actions;
     export views;
+    export gestures;
 }

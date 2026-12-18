@@ -55,6 +55,8 @@ impl CallBudget {
 #[derive(Debug, Clone, PartialEq, Eq)]
 #[non_exhaustive]
 pub enum CallOutcome {
+    /// Optional one-shot deadline on the capture's microsecond clock.
+    HoldUntil(Option<u64>),
     /// A bounded guest description awaiting graph and binding checks.
     View {
         /// Proposed root identifier.
@@ -101,7 +103,10 @@ impl CallOutcome {
     /// Whether the call produced a value the caller can use.
     #[must_use]
     pub const fn is_ok(&self) -> bool {
-        matches!(self, Self::Ok(_) | Self::View { .. } | Self::Effect(_))
+        matches!(
+            self,
+            Self::Ok(_) | Self::View { .. } | Self::Effect(_) | Self::HoldUntil(_)
+        )
     }
 
     /// The payload, when there is one.
@@ -135,7 +140,7 @@ impl CallOutcome {
     #[must_use]
     pub const fn as_str(&self) -> &'static str {
         match self {
-            Self::Ok(_) | Self::View { .. } | Self::Effect(_) => "ok",
+            Self::Ok(_) | Self::View { .. } | Self::Effect(_) | Self::HoldUntil(_) => "ok",
             Self::Failed { .. } => "failed",
             Self::FuelExhausted { .. } => "fuel-exhausted",
             Self::Timeout { .. } => "timeout",

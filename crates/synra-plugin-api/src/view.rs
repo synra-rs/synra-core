@@ -38,6 +38,13 @@ pub enum Component {
     Text(Arc<str>),
     /// Short status with neutral presentation.
     Status(Arc<str>),
+    /// One capture area. The host checks the peer and session independently of the tree.
+    GestureSurface {
+        /// Proposed peer, never a connection credential.
+        target: synra_protocol::DeviceId,
+        /// Maximum number of concurrent contacts.
+        limit: u8,
+    },
     /// Single-line text editor and explicit submit action.
     EditText {
         /// Visible label and accessible name.

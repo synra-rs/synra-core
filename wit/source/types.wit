@@ -63,6 +63,12 @@ interface types {
         children: list<u32>,
     }
 
+    /// A proposed peer and contact limit. Only the host can start or resume capture.
+    record gesture-area {
+        target: list<u8>,
+        limit: u8,
+    }
+
     /// Containers refer to other records in the same flat table.
     variant view-control {
         column(list<u32>),
@@ -72,6 +78,7 @@ interface types {
         select-file(file-button),
         edit-text(text-entry),
         grid(button-grid),
+        gesture-surface(gesture-area),
     }
 
     record view-node {
@@ -168,6 +175,49 @@ interface types {
         event: string,
         target: string,
         payload: string,
+    }
+
+    /// Logical coordinates relative to the captured area, with stable platform IDs.
+    record contact {
+        id: u32,
+        x: f64,
+        y: f64,
+    }
+
+    /// Inline storage avoids allocating a separate list per sample.
+    variant contacts {
+        empty,
+        one(contact),
+        two(tuple<contact, contact>),
+    }
+
+    /// A final position includes the lifting contact. Up contains only survivors.
+    enum sample-kind {
+        down,
+        move,
+        final-position,
+        up,
+        hold,
+    }
+
+    record gesture-sample {
+        first-id: u64,
+        id: u64,
+        time-us: u64,
+        kind: sample-kind,
+        points: contacts,
+    }
+
+    /// A foreground capture bound by the host. Width and height are logical units.
+    /// The generation names a capture, never an authority token or a peer.
+    record gesture-batch {
+        view-id: u64,
+        generation: u64,
+        node: u32,
+        width: f64,
+        height: f64,
+        scale: f64,
+        samples: list<gesture-sample>,
     }
 
     /// Why a call failed.

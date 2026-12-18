@@ -98,6 +98,7 @@ pub(super) fn exercise(instance: &mut dyn PluginInstance, host: &Stub) {
         if target.to_string() == "00000000-0000-4000-8000-000000000001" && &**binding == "send")
     );
     submissions(&mut run);
+    gesture_surface(&mut run);
     grid_and_schedule(&mut run);
     assert!(run(ViewCall::Close(1)).is_ok());
     assert!(
@@ -224,4 +225,17 @@ fn check_counter(outcome: CallOutcome, count: u32) {
             enabled: true,
         }
     );
+}
+
+fn gesture_surface(run: &mut impl FnMut(ViewCall) -> CallOutcome) {
+    let CallOutcome::View { nodes, .. } = run(ViewCall::Read(23)) else {
+        panic!("missing gesture control")
+    };
+    assert!(
+        matches!(&nodes[0].component, Component::GestureSurface { target, limit: 2 }
+        if target.to_string() == "00000000-0000-4000-8000-000000000003")
+    );
+    for id in [24, 25] {
+        assert!(matches!(run(ViewCall::Read(id)), CallOutcome::Trap { .. }));
+    }
 }

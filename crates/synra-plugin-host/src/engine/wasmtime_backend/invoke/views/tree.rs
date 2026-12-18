@@ -37,6 +37,15 @@ pub(super) enum Control {
     EditText(TextEntry),
     #[component(name = "grid")]
     Grid(ButtonGrid),
+    #[component(name = "gesture-surface")]
+    GestureSurface(GestureArea),
+}
+
+#[derive(ComponentType, Lift)]
+#[component(record)]
+pub(super) struct GestureArea {
+    target: WasmList<u8>,
+    limit: u8,
 }
 
 #[derive(ComponentType, Lift)]
@@ -119,16 +128,14 @@ impl GuestTree {
                 Control::Status(bytes) => {
                     Component::Status(label(&bytes, store, MAX_LABEL_BYTES, &mut text_left)?.into())
                 }
-                Control::SelectFile(button) => {
-                    anyhow::ensure!(button.target.len() == 36, "invalid view target size");
-                    let raw = std::str::from_utf8(button.target.as_le_slice(&*store))?;
-                    let target = raw.parse::<synra_protocol::DeviceId>()?;
-                    anyhow::ensure!(target.to_string() == raw, "invalid view target");
-                    Component::SelectFile {
-                        target,
-                        binding: binding(&button.binding, store)?,
-                    }
-                }
+                Control::SelectFile(button) => Component::SelectFile {
+                    target: target(&button.target, store)?,
+                    binding: binding(&button.binding, store)?,
+                },
+                Control::GestureSurface(area) => Component::GestureSurface {
+                    target: target(&area.target, store)?,
+                    limit: area.limit,
+                },
                 Control::EditText(field) => {
                     anyhow::ensure!(
                         (1..=MAX_SUBMISSION_BYTES).contains(&field.max_bytes),
@@ -156,6 +163,17 @@ impl GuestTree {
             nodes,
         })
     }
+}
+
+fn target(
+    bytes: &WasmList<u8>,
+    store: &Store<StoreData>,
+) -> anyhow::Result<synra_protocol::DeviceId> {
+    anyhow::ensure!(bytes.len() == 36, "invalid view target size");
+    let raw = std::str::from_utf8(bytes.as_le_slice(store))?;
+    let target = raw.parse::<synra_protocol::DeviceId>()?;
+    anyhow::ensure!(target.to_string() == raw, "invalid view target");
+    Ok(target)
 }
 
 fn binding(bytes: &WasmList<u8>, store: &Store<StoreData>) -> anyhow::Result<Box<str>> {

@@ -1,7 +1,7 @@
 pub use crate::exports::synra::plugin::views::Guest;
 pub use crate::generated::bindings::synra::plugin::types::{
-    ButtonGrid, FileButton, Interaction, TextEntry, ViewButton, ViewContext, ViewControl,
-    ViewEffect, ViewError, ViewInput, ViewNode, ViewTree,
+    ButtonGrid, FileButton, GestureArea, Interaction, TextEntry, ViewButton, ViewContext,
+    ViewControl, ViewEffect, ViewError, ViewInput, ViewNode, ViewTree,
 };
 
 impl ViewEffect {
@@ -13,6 +13,18 @@ impl ViewEffect {
 }
 
 impl ViewNode {
+    /// Request one native capture area for one or two contacts. The host checks
+    /// the current session and peer before delivering anything to `gestures::Guest`.
+    pub fn gesture_surface(id: u32, target: impl Into<String>, limit: u8) -> Self {
+        Self {
+            id,
+            control: ViewControl::GestureSurface(GestureArea {
+                target: target.into().into_bytes(),
+                limit,
+            }),
+        }
+    }
+
     /// Button IDs in reading order. Request 2–5 columns, including a partial last row.
     pub fn grid(id: u32, columns: u8, children: impl Into<Vec<u32>>) -> Self {
         Self {

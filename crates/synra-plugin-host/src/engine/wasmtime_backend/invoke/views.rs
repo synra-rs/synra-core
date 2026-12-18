@@ -136,7 +136,7 @@ impl GuestEffect {
     }
 }
 
-fn refusal(error: ViewError) -> CallOutcome {
+pub(super) fn refusal(error: ViewError) -> CallOutcome {
     let code = match error {
         ViewError::Unavailable => "notImplemented",
         ViewError::Stale => "staleView",

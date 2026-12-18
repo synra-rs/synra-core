@@ -28,6 +28,7 @@
 )]
 
 pub mod boundary;
+pub mod gestures;
 pub mod manifest;
 pub mod payload;
 pub mod publisher;

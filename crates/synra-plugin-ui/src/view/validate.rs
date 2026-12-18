@@ -21,7 +21,15 @@ impl Tree {
         let mut nodes = HashMap::with_capacity(count);
         let mut remaining = MAX_TEXT_BYTES;
         let mut editors = 0;
+        let mut has_surface = false;
         for node in self.nodes {
+            if let Component::GestureSurface { limit, .. } = &node.component {
+                let max = synra_plugin_api::gestures::MAX_CONTACTS;
+                if has_surface || !(1..=max).contains(&usize::from(*limit)) {
+                    return Err(InvalidView::GestureSurface);
+                }
+                has_surface = true;
+            }
             if let Component::EditText { max_bytes, .. } = &node.component {
                 editors += 1;
                 if editors > super::MAX_EDITORS
@@ -96,6 +104,7 @@ fn validate_component(component: &Component, bindings: &[&str]) -> Result<usize,
         }
         Component::Text(text) => label_size(text, MAX_PARAGRAPH_BYTES),
         Component::Status(text) => label_size(text, MAX_LABEL_BYTES),
+        Component::GestureSurface { .. } => Ok(0),
         Component::SelectFile { binding, .. } => {
             check_binding(binding, bindings)?;
             Ok(0)

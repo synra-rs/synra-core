@@ -202,7 +202,7 @@ impl WasmBackend for WasmtimeBackend {
         exports.sort();
         // This low-level engine check also supports focused ABI and budget probes.
         // Package admission is stricter: component::inspect, called by the verifier and
-        // executing PluginSet loads, requires the full lifecycle, share, actions and views world.
+        // executing PluginSet loads, requires every export of the production world.
         let required = crate::host_surface::EXPORTED_INTERFACES
             .first()
             .copied()

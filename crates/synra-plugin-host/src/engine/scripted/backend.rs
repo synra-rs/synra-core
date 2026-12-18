@@ -12,6 +12,8 @@ use super::super::types::{
 use super::instance::{ScriptedArtifact, ScriptedInstance};
 use super::types::{ScriptError, Scripted};
 
+mod gestures;
+
 /// The backend.
 ///
 /// Cheap to clone — it holds a table and counters behind one `Arc` — because one instance is shared by every plugin in
@@ -82,6 +84,7 @@ pub(super) struct Shared {
 fn key_for(work: &Work) -> String {
     let payload = match work {
         Work::View(call) => return format!("{work}|{call:?}"),
+        Work::Gestures(batch) => return format!("{work}|{}", gestures::key(batch)),
         Work::Event { event_json } => event_json,
         Work::Activate { config_json } => config_json.as_str(),
         Work::Deactivate => "",

@@ -93,8 +93,17 @@ pub use generated::bindings::synra::plugin::types::{
 /// The native surface ABI and helpers for constructing UTF-8 records.
 pub mod views;
 
+/// Inline contacts and batched input for a host-owned capture.
+pub mod gestures {
+    pub use crate::exports::synra::plugin::gestures::Guest;
+    pub use crate::generated::bindings::synra::plugin::types::{
+        Contact, Contacts, GestureBatch, GestureSample, SampleKind, ViewError,
+    };
+}
+
 /// Headless plugins use `export!(Plugin)`. A plugin implementing `views::Guest`
-/// opts into native views with `export!(Plugin, views)`.
+/// opts into native views with `export!(Plugin, views)`. Implement `gestures::Guest`
+/// and use `export!(Plugin, views, gestures)` for native capture.
 ///
 /// Bindings are generated once in this SDK; callers never regenerate a second world or write raw exports.
 #[macro_export]
@@ -115,6 +124,16 @@ macro_rules! export {
         $crate::export!($plugin, views);
     };
     ($plugin:ident, views) => {
+        impl $crate::gestures::Guest for $plugin {
+            fn sample(
+                _: $crate::gestures::GestureBatch,
+            ) -> Result<Option<u64>, $crate::gestures::ViewError> {
+                Err($crate::gestures::ViewError::Unavailable)
+            }
+        }
+        $crate::export!($plugin, views, gestures);
+    };
+    ($plugin:ident, views, gestures) => {
         $crate::generated::bindings::__export_plugin!($plugin with_types_in $crate::generated::bindings);
     };
 }

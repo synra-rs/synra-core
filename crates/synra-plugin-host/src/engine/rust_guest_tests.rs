@@ -8,6 +8,7 @@ use std::sync::Arc;
 use synra_capability::CapabilitySet;
 use synra_protocol::ids::PluginId;
 
+mod gestures;
 mod views;
 
 fn component_bytes() -> Vec<u8> {
@@ -118,4 +119,5 @@ fn rust_guest_round_trips_through_the_sdk_and_generated_host() {
     );
     assert_eq!(instance.host_calls(), 4);
     views::exercise(instance.as_mut(), &host);
+    gestures::exercise(instance.as_mut());
 }

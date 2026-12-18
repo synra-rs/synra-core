@@ -66,6 +66,13 @@ impl Guest for Fixture {
             17 => vec![ViewNode::edit_text(0, "内容", "submit", 0)],
             18 => vec![ViewNode::edit_text(0, "内容", "submit", 4097)],
             19 => vec![ViewNode::edit_text(0, "a".repeat(129), "submit", 80)],
+            23 => vec![ViewNode::gesture_surface(
+                0,
+                "00000000-0000-4000-8000-000000000003",
+                2,
+            )],
+            24 => vec![ViewNode::gesture_surface(0, "x".repeat(4096), 2)],
+            25 => vec![ViewNode::gesture_surface(0, "X".repeat(36), 2)],
             20..=22 => vec![
                 ViewNode::grid(
                     0,

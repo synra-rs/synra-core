@@ -58,7 +58,7 @@ fn lifecycle(imports: &str, activate: &str, deactivate: &str) -> Result<Vec<u8>,
     encode(module)
 }
 
-/// Attach the four mandatory view exports to a headless WAT test module.
+/// Attach the mandatory view and gesture exports to a headless WAT test module.
 /// Fixtures trap on accidental view dispatch so unexpected calls fail the test.
 ///
 /// # Errors
@@ -72,6 +72,7 @@ pub fn headless_module(source: &str) -> Result<Vec<u8>, String> {
       (func (export "synra:plugin/views@1.0.0#open") (param i64 i32 i32 i32 i32 i32) (result i32) unreachable)
       (func (export "synra:plugin/views@1.0.0#read") (param i64) (result i32) unreachable)
       (func (export "synra:plugin/views@1.0.0#interact") (param i64 i32 i32 i32 i64 i32 i32 i32) (result i32) unreachable)
+      (func (export "synra:plugin/gestures@1.0.0#sample") (param i64 i64 i32 f64 f64 f64 i32 i32) (result i32) unreachable)
       (func (export "synra:plugin/views@1.0.0#close") (param i64) unreachable))"#))
         .map_err(|error| error.to_string())
 }

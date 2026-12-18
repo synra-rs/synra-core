@@ -105,6 +105,8 @@ impl fmt::Display for HostKind {
 #[derive(Debug, Clone, PartialEq, Eq)]
 #[non_exhaustive]
 pub enum Work {
+    /// One batch from a live, foreground capture. Shares the page's guest instance.
+    Gestures(synra_plugin_api::gestures::Batch),
     /// A native view operation on the same guest instance as lifecycle and actions.
     View(ViewCall),
     /// `lifecycle.activate`, with the plugin's own settings as JSON.
@@ -165,6 +167,7 @@ impl Work {
             Self::CanHandle { .. } | Self::Execute { .. } => "share",
             Self::InvokeAction { .. } => "actions",
             Self::View(_) => "views",
+            Self::Gestures(_) => "gestures",
         }
     }
 
@@ -184,6 +187,7 @@ impl Work {
             Self::View(ViewCall::Read(_)) => "read",
             Self::View(ViewCall::Interact { .. }) => "interact",
             Self::View(ViewCall::Close(_)) => "close",
+            Self::Gestures(_) => "sample",
         }
     }
 

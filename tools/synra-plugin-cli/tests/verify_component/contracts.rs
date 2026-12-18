@@ -141,6 +141,8 @@ fn actual_import_versions_resources_and_wrong_host_or_guest_signatures_fail() {
         ),
         fixture::CONTRACT.replace("    export actions;", ""),
         fixture::CONTRACT.replace("    export views;", ""),
+        fixture::CONTRACT.replace("    export gestures;", ""),
+        fixture::CONTRACT.replace("time-us: u64", "time-us: u32"),
         fixture::CONTRACT.replace("read: func(id: u64)", "read: func(id: u32)"),
     ] {
         assert_ne!(source, fixture::CONTRACT);
