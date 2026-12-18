@@ -32,7 +32,7 @@ fn manifest_version(version: &str) -> String {
 }
 
 /// A directory an installer would take: a manifest and one artifact.
-fn write_source(directory: &Path) {
+pub(super) fn write_source(directory: &Path) {
     std::fs::create_dir_all(directory).expect("the source directory");
     std::fs::write(directory.join("manifest.json"), manifest()).expect("a manifest");
     std::fs::write(
@@ -42,11 +42,11 @@ fn write_source(directory: &Path) {
     .expect("an artifact");
 }
 
-fn backend() -> Backend {
+pub(super) fn backend() -> Backend {
     Backend::new(Arc::new(synra_plugin_host::ScriptedBackend::new()))
 }
 
-fn database() -> synra_store::SynraDb {
+pub(super) fn database() -> synra_store::SynraDb {
     let mut db = synra_store::SynraDb::open_in_memory().expect("a database");
     db.migrate().expect("migrates");
     db

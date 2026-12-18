@@ -1,17 +1,8 @@
-//! Installing a plugin from a directory on this machine, through the checks the design document orders.
+//! Shared plugin verification and installation for the daemon and native hosts.
 //!
-//! # Why this is in the kernel and not in a host
-//!
-//! Because there are two hosts and one pipeline. The daemon and the Tauri shell each bring their own engine and their
-//! own data directory, and a second implementation of "verify, then write, then record" would be a second place for the
-//! order to drift — and the order *is* the security argument. The one thing a host supplies is what it can do
-//! ([`HostFacts`]), which is what the platform-applicability check reads.
-//!
-//! # Why a directory and not a package format
-//!
-//! Because a directory is what `synra-plugin build` produces and what an author is testing, and the archive format
-//! (`.synra`) does not exist yet. The pipeline is the same one a registry install will run — the source of the bytes
-//! is the only difference — so this is the small end of a seam rather than a second install path.
+//! A local `.synra` archive enters [`review_package`]. A registry `.tgz` must first pass
+//! [`unpack_published_tarball`] and can then enter [`UnpackedTarball::review`].
+//! Both paths prepare an owned [`ReviewedPackage`] for the user's decision.
 //!
 //! # The order is the security argument
 //!
@@ -99,7 +90,7 @@ pub struct SignedPublisher {
 /// Why an install did not happen.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct InstallRefusal {
-    /// Which step refused: a [`verify::Stage`] name, or `source`/`manifest`/`read`/`write`/`record`.
+    /// The failed [`synra_plugin_host::verify::Stage`] or the install step that refused a package.
     pub stage: &'static str,
     /// What was wrong, in a sentence an author can act on.
     pub reason: String,

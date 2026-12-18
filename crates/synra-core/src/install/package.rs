@@ -8,7 +8,8 @@ use super::{InstallRefusal, Installed, discard_unpacked, from_directory, update_
 
 /// A `.tgz` a registry published, opened into a directory this process owns.
 ///
-/// The caller installs from [`Self::path`] and **must** call [`Self::cleanup`]: the directory is outside `plugins/` so a
+/// [`Self::review`] consumes and cleans up the copy. Other callers using [`Self::path`]
+/// **must** call [`Self::cleanup`]: the directory is outside `plugins/` so a
 /// half-unpacked package is never discovered as an installed plugin, and leaving it behind is a copy nothing reads.
 #[derive(Debug)]
 pub struct UnpackedTarball {
@@ -198,6 +199,34 @@ pub fn package_manifest(archive: &Path) -> Result<Manifest, InstallRefusal> {
     // added it — the rule working as intended, on the round that introduced a temp tree nobody had removed before.
     let _ = synra_store::remove_tree(&staging_root, &unpacked);
     outcome
+}
+
+#[test]
+fn registry_review_refuses_unsigned_components_and_reclaims_the_extracted_tree() {
+    let root = tempfile::tempdir().unwrap();
+    let directory = root.path().join("extracted");
+    super::tests::write_source(&directory);
+    let package = UnpackedTarball {
+        files: vec![
+            directory.join("manifest.json"),
+            directory.join("plugin.wasm"),
+        ],
+        directory: directory.clone(),
+    };
+    let db = super::tests::database();
+    let source = synra_registry::RegistrySource::parse("https://example.org").unwrap();
+    let error = package
+        .review(
+            &db,
+            &super::tests::backend(),
+            &source,
+            1,
+            HostFacts::desktop(),
+        )
+        .unwrap_err();
+    assert_eq!(error.stage, "signature");
+    assert!(!directory.exists());
+    assert!(db.plugins().unwrap().is_empty());
 }
 
 #[allow(

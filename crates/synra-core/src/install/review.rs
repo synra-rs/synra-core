@@ -3,6 +3,7 @@ use std::path::Path;
 
 use synra_plugin_api::Manifest;
 use synra_plugin_host::{Backend, verify::HostFacts};
+use synra_registry::RegistrySource;
 use synra_store::SynraDb;
 
 use super::{InstallRefusal, Installed, Prepared, prepare, signed_publisher, writing};
@@ -46,6 +47,50 @@ pub fn review_package(
         synra_plugin_ui::artifact::ArchiveLimits::package(),
     )
     .map_err(|e| error(e.to_string()))?;
+    review_directory(db, backend, scratch, Origin::Local(archive), now_ms, facts)
+}
+
+#[derive(Clone, Copy)]
+enum Origin<'a> {
+    Local(&'a Path),
+    Registry(&'a RegistrySource),
+}
+
+impl super::UnpackedTarball {
+    /// Prepare a signed registry package for explicit review and reclaim the extracted copy.
+    /// Neither a successful review nor a refusal changes the installed plugin.
+    ///
+    /// # Errors
+    /// Rejects unsigned packages and all failures of [`review_package`].
+    pub fn review(
+        self,
+        db: &SynraDb,
+        backend: &Backend,
+        source: &RegistrySource,
+        now_ms: i64,
+        facts: HostFacts,
+    ) -> Result<ReviewedPackage, InstallRefusal> {
+        let reviewed = review_directory(
+            db,
+            backend,
+            self.path(),
+            Origin::Registry(source),
+            now_ms,
+            facts,
+        );
+        self.cleanup();
+        reviewed
+    }
+}
+
+fn review_directory(
+    db: &SynraDb,
+    backend: &Backend,
+    scratch: &Path,
+    origin: Origin<'_>,
+    now_ms: i64,
+    facts: HostFacts,
+) -> Result<ReviewedPackage, InstallRefusal> {
     let path = scratch.join("manifest.json");
     if path.metadata().map_err(|e| error(e.to_string()))?.len() > 256 * 1024 {
         return Err(error("manifest exceeds 256 KiB"));
@@ -100,10 +145,23 @@ pub fn review_package(
         .iter_mut()
         .find(|(name, _)| name == "source.json")
         .ok_or_else(|| error("missing source record"))?;
-    note.1 = serde_json::to_vec(&serde_json::json!({
-        "path": archive.to_string_lossy(), "installedAtMs": now_ms
-    }))
-    .map_err(|e| error(e.to_string()))?;
+    let source = match origin {
+        Origin::Local(archive) => serde_json::json!({
+            "path": archive.to_string_lossy(), "installedAtMs": now_ms
+        }),
+        Origin::Registry(registry) => {
+            if fingerprint.is_none() {
+                return Err(InstallRefusal::new(
+                    "signature",
+                    "registry packages must be signed",
+                ));
+            }
+            serde_json::json!({
+                "registry": registry.url(), "kind": registry.kind(), "installedAtMs": now_ms
+            })
+        }
+    };
+    note.1 = serde_json::to_vec(&source).map_err(|e| error(e.to_string()))?;
     Ok(ReviewedPackage {
         prepared,
         fingerprint,
