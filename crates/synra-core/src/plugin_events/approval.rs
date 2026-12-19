@@ -104,6 +104,8 @@ pub enum ReviewAction {
     SimulateKeys,
     /// Share a locally previewed selection once with the requesting instance.
     ReadSelection,
+    /// Queue the single selected file for the directly requesting peer.
+    SendSelection,
 }
 
 impl ReviewAction {
@@ -116,6 +118,7 @@ impl ReviewAction {
             Self::OpenApplication => "platform:open-path",
             Self::SimulateKeys => "platform:simulate-keys",
             Self::ReadSelection => "platform:read-selection",
+            Self::SendSelection => "file:transfer:selection",
         }
     }
 }
@@ -132,7 +135,11 @@ pub(super) struct Recipient {
 impl Recipient {
     pub(super) fn authorize(&self, grants: &CapabilitySet) -> Result<(), SynraError> {
         policy::require(grants, self.action.capability())?;
-        if self.action == ReviewAction::ReadSelection {
+        if self.action == ReviewAction::SendSelection {
+            policy::require(grants, "file:transfer:send")?;
+            policy::require(grants, "device:list")?;
+        }
+        if matches!(self.action, ReviewAction::ReadSelection | ReviewAction::SendSelection) {
             policy::require(grants, &format!("device:send:{}", self.peer))?;
         }
         policy::require(grants, &format!("event:subscribe:{}", self.event.as_str()))

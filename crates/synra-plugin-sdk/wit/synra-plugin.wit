@@ -394,7 +394,11 @@ interface host {
     /// Consume a one-use selection made by the foreground host for this plugin and one peer.
     /// The guest cannot choose a path, supply contents, or redirect the file after approval.
     /// Returns a transfer ID. Completion requires a separate verified receipt.
+    /// The reserved handle "foreground" requests the current file selection for
+    /// the direct sender only. It returns a request ID for the private action
+    /// completion (transfer queued), never a path or a delivery receipt.
     /// @capability("file:transfer:send")
+    /// @receiver-capability("file:transfer:selection")
     transfer-send: func(file-handle: string) -> outcome;
 
     /// Request cancellation of this plugin's own outgoing transfer.
@@ -443,13 +447,16 @@ interface host {
     /// @capability("platform:read-clipboard")
     platform-read-clipboard: func() -> outcome;
 
-    /// Write the clipboard.
+    /// Write the clipboard. A separate receiver grant opts in to pasting the text.
     /// @capability("platform:write-clipboard")
+    /// @receiver-capability("platform:paste-clipboard")
     platform-write-clipboard: func(text: string) -> outcome;
 
-    /// Request a local selection preview during a direct incoming event. The outcome
-    /// contains an approval ID. Only the private completion may contain approved text.
+    /// Request selected text during a direct incoming event. The outcome contains
+    /// an approval ID. Only the private completion may contain approved text.
+    /// Direct sharing also requires a separate receiver grant. Otherwise preview locally.
     /// @capability("platform:read-selection")
+    /// @receiver-capability("platform:share-selection")
     platform-read-selection: func() -> outcome;
 
     /// Which platform actions this host can perform at all.

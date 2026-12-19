@@ -46,8 +46,10 @@ impl Capability {
             (Domain::Platform, "notify") => "show notifications".to_owned(),
             (Domain::Platform, "simulate-keys") => "type on your behalf".to_owned(),
             (Domain::Platform, "read-clipboard") => "read your clipboard".to_owned(),
-            (Domain::Platform, "read-selection") => "request selected text for your review".to_owned(),
+            (Domain::Platform, "read-selection") => "request selected text".to_owned(),
+            (Domain::Platform, "share-selection") => "share selected text with paired devices without further confirmation".to_owned(),
             (Domain::Platform, "write-clipboard") => "change your clipboard".to_owned(),
+            (Domain::Platform, "paste-clipboard") => "paste received text into the foreground window".to_owned(),
             // Kept for a legacy declaration that reached this far without canonicalisation; the manifest reader and the
             // store migration are what make it rare, and the prompt still has to say something a user can read.
             (Domain::Platform, "clipboard") => match self.qualifier.first() {
@@ -57,6 +59,7 @@ impl Capability {
             },
             (Domain::Storage, _) => "keep its own saved data".to_owned(),
             (Domain::File, "transfer") => match self.qualifier.first() {
+                Some(action) if action.as_str() == "selection" => "send a selected file to the requesting paired device".to_owned(),
                 Some(action) if action.as_str() == "send" => "send files to your devices".to_owned(),
                 Some(action) if action.as_str() == "receive" => "receive files".to_owned(),
                 _ => "transfer files".to_owned(),

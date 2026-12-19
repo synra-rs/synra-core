@@ -209,8 +209,8 @@ pub fn host_requirement(capability: &Capability) -> Option<PlatformAction> {
         "reveal-path" => Some(PlatformAction::RevealPath),
         "simulate-keys" => Some(PlatformAction::SimulateKeys),
         "read-clipboard" => Some(PlatformAction::ReadClipboard),
-        "write-clipboard" => Some(PlatformAction::WriteClipboard),
-        "read-selection" => Some(PlatformAction::ReadSelection),
+        "write-clipboard" | "paste-clipboard" => Some(PlatformAction::WriteClipboard),
+        "read-selection" | "share-selection" => Some(PlatformAction::ReadSelection),
         "notify" => Some(PlatformAction::Notify),
         _ => None,
     }

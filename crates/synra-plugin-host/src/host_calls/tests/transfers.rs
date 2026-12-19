@@ -38,6 +38,17 @@ fn transfers_take_only_canonical_ids_and_never_interpret_paths_or_metadata() {
 }
 
 #[test]
+fn ordinary_send_permission_does_not_allow_a_foreground_selection() {
+    let host = Stub::default();
+    let limits = budget();
+    let mut audit = Vec::new();
+    let send = granted(&["file:transfer:send"]);
+    let mut calls = session(&host, &send, &limits, &mut audit);
+    assert_eq!(calls.call(SEND, "foreground").unwrap_err().code, CallError::CAPABILITY_DENIED);
+    assert!(host.called().is_empty());
+}
+
+#[test]
 fn reading_does_not_grant_control_and_matching_cannot_change_a_transfer() {
     let host = Stub::default();
     let limits = budget();

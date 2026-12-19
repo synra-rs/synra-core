@@ -185,6 +185,16 @@ impl HostCalls<'_> {
             }
 
             // ── Transfers ─────────────────────────────────────────────────────────────────────────────
+            "transfer-send" if argument == "foreground" => {
+                let name = "file:transfer:selection";
+                let selection = synra_capability::Capability::parse(name)
+                    .map_err(|_| CallError::denied(name, self.grants))?;
+                if !self.grants.grants(&selection) {
+                    return Err(CallError::denied(name, self.grants));
+                }
+                host.transfer_selection(plugin, self.budget.quota().max_open_transfers)
+                    .map(|id| id.to_string())
+            }
             "transfer-send" => host
                 .transfer_send(
                     plugin,

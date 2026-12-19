@@ -139,6 +139,19 @@ fn approval_needs_both_the_exact_effect_and_the_subscription() {
     }
     let allowed = CapabilitySet::parse_all([watch, selection, &target]).unwrap();
     assert!(recipient.authorize(&allowed).is_ok());
+    recipient.action = ReviewAction::SendSelection;
+    assert!(recipient.authorize(&allowed).is_err());
+    let file = "file:transfer:selection";
+    let send = "file:transfer:send";
+    for missing in [
+        vec![watch, &target, "device:list", send],
+        vec![watch, &target, "device:list", file],
+        vec![watch, "device:list", file, send],
+    ] {
+        assert!(recipient.authorize(&CapabilitySet::parse_all(missing).unwrap()).is_err());
+    }
+    let files = CapabilitySet::parse_all([watch, &target, "device:list", file, send]).unwrap();
+    assert!(recipient.authorize(&files).is_ok());
     recipient.action = ReviewAction::OpenUrl;
     assert!(recipient.authorize(&keys).is_err());
     assert!(recipient.authorize(&clipboard).is_err());

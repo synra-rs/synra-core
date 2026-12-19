@@ -12,7 +12,10 @@ fn every_platform_capability_maps_to_a_host_action() {
         ("platform:reveal-path", PlatformAction::RevealPath),
         ("platform:simulate-keys", PlatformAction::SimulateKeys),
         ("platform:read-clipboard", PlatformAction::ReadClipboard),
+        ("platform:read-selection", PlatformAction::ReadSelection),
+        ("platform:share-selection", PlatformAction::ReadSelection),
         ("platform:write-clipboard", PlatformAction::WriteClipboard),
+        ("platform:paste-clipboard", PlatformAction::WriteClipboard),
         ("platform:notify", PlatformAction::Notify),
     ];
     for (text, action) in expected {

@@ -122,6 +122,14 @@ pub trait Host: Send + Sync {
             "file selection is unavailable",
         ))
     }
+    /// Request one foreground file for the direct peer. Never accept a guest path or target.
+    fn transfer_selection(
+        &self,
+        _plugin: &PluginId,
+        _max_open: u32,
+    ) -> Result<RequestId, CallError> {
+        Err(CallError::new(CallError::NOT_IMPLEMENTED, "no foreground file provider"))
+    }
     /// Cancel an outgoing transfer owned by the caller.
     fn transfer_cancel(&self, _plugin: &PluginId, _id: TransferId) -> Result<(), CallError> {
         Err(CallError::new(
