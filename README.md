@@ -23,7 +23,7 @@ Synra 的 Rust 内核，为设备协作和插件执行提供通用能力。
 
 | 入口 | 适合谁 |
 | --- | --- |
-| [Synra 应用](https://github.com/synra-rs/synra-app) | 希望连接设备、安装和使用插件的用户 |
+| [Synra 应用](https://github.com/synra-rs/synra) | 希望连接设备、安装和使用插件的用户 |
 | `synra-core` 等 workspace 库 | 集成内核的 Rust 宿主开发者 |
 | `synra` 与 `synra-daemon` | 需要无界面宿主和本机控制通道的使用者 |
 | `synra-plugin` 与 `synra-plugin-sdk` | 编写、构建和校验独立插件的作者 |
@@ -35,9 +35,9 @@ Rust workspace 与应用仍处于未发布开发阶段。源码集成应固定�
 
 ## 相关项目
 
-[应用](https://github.com/synra-rs/synra-app)提供图形界面，
-[JS 库](https://github.com/synra-rs/synra-js)提供页面类型、测试工具与主题，
-[独立插件](https://github.com/synra-rs/synra-plugin-starter)组合这些能力形成具体功能。
+[原生应用](https://github.com/synra-rs/synra)在 Windows 使用 GPUI，在 Android 通过 UniFFI 连接 Kotlin 和 Compose。两个入口共用 `synra-host`。应用和本仓库并排检出，开发插件时按[宿主版本表](https://github.com/synra-rs/synra/blob/main/scripts/native-revisions.ps1)统一 SDK、作者 CLI 和运行时。
+
+[基础插件](https://github.com/synra-rs/synra-plugin-synra)、[热键](https://github.com/synra-rs/synra-plugin-hotkey)、[触控板](https://github.com/synra-rs/synra-plugin-touchpad)和 [Starter](https://github.com/synra-rs/synra-plugin-starter) 各自构建 Wasm 组件。插件可通过 SDK 的 `devices`、`requests` 和 `transfers` 模块管理本地状态。宿主在每次调用时执行能力检查。
 
 开发环境、命令与验证入口见 [CONTRIBUTING.md](./CONTRIBUTING.md)。
 设计取舍见[设计文档](https://github.com/synra-rs/design-docs)，调查记录见 [NOTES](./NOTES)。

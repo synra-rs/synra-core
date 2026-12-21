@@ -40,7 +40,7 @@ cargo run --locked -p doc-claims -- . .
 
 ## 插件契约
 
-WIT 是宿主导入与能力标注的来源。修改时同步生成资源、SDK、作者 CLI、实际宿主与 JS 类型。
+WIT 是宿主导入与能力标注的来源。修改时同步生成资源、SDK、作者 CLI、实际宿主与原生插件。
 独立插件将 SDK 和作者 CLI 固定到同一个已审查提交；使用真实组件和实际安装入口验证。
 
 接口与数据格式的开发期约定见 [STABILITY.md](./STABILITY.md)。
