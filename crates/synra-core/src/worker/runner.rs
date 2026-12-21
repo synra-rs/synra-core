@@ -36,7 +36,7 @@ pub fn run_recording(
     on_demand: &Arc<AtomicI64>,
     cancel: &crate::supervisor::Cancellation,
     now_ms: impl Fn() -> i64 + Send + 'static,
-    heard: impl Fn(&[crate::discovery::Candidate]) + Send + 'static,
+    mut heard: impl FnMut(&[crate::discovery::Candidate]),
 ) {
     let mut present = std::collections::BTreeSet::new();
     // ★ The loop stops now, and its own doc used to say it could not.

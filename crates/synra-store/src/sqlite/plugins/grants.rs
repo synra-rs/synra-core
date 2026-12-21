@@ -26,7 +26,7 @@ impl SynraDb {
         );
         let mut statement = self
             .connection
-            .prepare(&sql)
+            .prepare_cached(&sql)
             .map_err(|error| DbError::Statement {
                 why: error.to_string(),
             })?;
