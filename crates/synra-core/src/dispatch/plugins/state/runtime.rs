@@ -38,8 +38,10 @@ impl PluginSet {
         let mut executions: Vec<_> = self
             .loaded
             .values()
-            .filter(|loaded| matches!(loaded.lifecycle.state(), State::Active { .. }))
-            .map(|loaded| Arc::clone(&loaded.execution))
+            .filter_map(|slot| {
+                let loaded = slot.guest.lock();
+                matches!(loaded.lifecycle.state(), State::Active { .. }).then(|| Arc::clone(&loaded.execution))
+            })
             .collect();
         executions.sort_by(|left, right| left.plugin.cmp(&right.plugin));
         let devices = self.device_subscribers(&executions);
@@ -62,7 +64,7 @@ impl PluginSet {
             .iter()
             .filter(|execution| {
                 self.loaded.get(&execution.plugin).is_some_and(|loaded| {
-                    let grants = &loaded.authority.grants;
+                    let grants = &loaded.guest.lock().authority.grants;
                     grants.contains(&list) && grants.contains(&subscribe)
                 })
             })
@@ -75,35 +77,37 @@ impl PluginSet {
         execution: &Arc<crate::plugin_events::context::Execution>,
     ) -> bool {
         self.loaded.get(&execution.plugin).is_some_and(|loaded| {
+            let loaded = loaded.guest.lock();
             Arc::ptr_eq(&loaded.execution, execution)
                 && matches!(loaded.lifecycle.state(), State::Active { .. })
         })
     }
 
     pub(crate) fn call_event(
-        &mut self,
+        set: parking_lot::MutexGuard<'_, Self>,
         execution: &Arc<crate::plugin_events::context::Execution>,
         grants: CapabilitySet,
         event_json: String,
         budget: CallBudget,
         trace: synra_protocol::TraceId,
     ) -> Result<CallOutcome, PluginSetError> {
-        if !self.event_execution_current(execution) {
+        if !set.event_execution_current(execution) {
             return Err(PluginSetError::NotLoaded {
                 id: execution.plugin.clone(),
             });
         }
-        if let Some(loaded) = self.loaded.get_mut(&execution.plugin)
-            && loaded.authority.grants.iter().ne(grants.iter())
-        {
-            // The linker reads its own grant snapshot. Refresh every pooled instance,
-            // preserving guest state, shared rate budgets and the audit buffer.
-            loaded.authority.grants = grants;
-            for instance in loaded.live.values_mut() {
-                instance.set_session(loaded.authority.session_for(&execution.plugin, &self.host));
+        if let Some(slot) = set.loaded.get(&execution.plugin) {
+            let loaded = &mut *slot.guest.lock();
+            if loaded.authority.grants.iter().ne(grants.iter()) {
+                // Refresh every live session while preserving guest state and shared budgets.
+                loaded.authority.grants = grants;
+                for instance in loaded.live.values_mut() {
+                    instance.set_session(loaded.authority.session_for(&execution.plugin, &set.host));
+                }
             }
         }
-        self.call_traced(
+        Self::call_shared(
+            set,
             &execution.plugin,
             &synra_plugin_host::Work::Event { event_json },
             budget,
@@ -127,7 +131,7 @@ impl PluginSet {
         let id = PluginId::try_from(id.to_owned()).ok()?;
         self.loaded
             .get(&id)
-            .map(|loaded| loaded.authority.budget.health())
+            .map(|slot| slot.guest.lock().authority.budget.health())
     }
 
     /// The quota report of a loaded plugin, for a screen that shows its health.
@@ -138,7 +142,7 @@ impl PluginSet {
         let id = PluginId::try_from(id.to_owned()).ok()?;
         self.loaded
             .get(&id)
-            .map(|loaded| loaded.authority.budget.report())
+            .map(|slot| slot.guest.lock().authority.budget.report())
     }
 
     /// A set with no plugins, over a given engine and reaching a given host.
@@ -157,7 +161,7 @@ impl PluginSet {
             backend,
             loaded: HashMap::new(),
             host,
-            audit: synra_observe::audit::AuditRing::new(),
+            audit: Arc::new(Mutex::new(synra_observe::audit::AuditRing::new())),
             audit_sink: None,
             metrics: None,
             health_sink: None,

@@ -75,18 +75,20 @@ impl PluginSet {
 
         let pool = synra_plugin_host::InstancePool::new(spec.policy, spec.limit);
         pool.start();
+        if let Some(old) = self.loaded.get(&spec.id) {
+            old.wait();
+        }
         self.loaded.insert(
             spec.id.clone(),
-            Loaded {
+            super::shared::Slot::new(spec.version.clone(), Loaded {
                 execution: Arc::new(crate::plugin_events::context::Execution {
                     probe: Mutex::default(),
                     runtime: self.runtime_id,
                     generation: synra_protocol::RequestId::new(),
                     plugin: spec.id.clone(),
-                    version: spec.version.clone(),
+                    version: spec.version,
                     manifest_digest,
                 }),
-                version: spec.version,
                 partially_denied,
                 lifecycle,
                 compiled,
@@ -103,7 +105,7 @@ impl PluginSet {
                         None => authority,
                     }
                 },
-            },
+            }),
         );
         Ok(())
     }
@@ -121,7 +123,7 @@ impl PluginSet {
     /// the gap hard to see — a quota that does something looks like a quota that works.
     #[must_use]
     pub fn quota(&self, id: &PluginId) -> Option<synra_plugin_host::quota::Quota> {
-        self.loaded.get(id).map(Loaded::quota)
+        self.loaded.get(id).map(|slot| slot.guest.lock().quota())
     }
 
     /// The version a plugin is loaded at.
@@ -135,8 +137,8 @@ impl PluginSet {
     /// The state is the machine's, not a rendering of the loader's flags: a plugin that is compiled but has not answered
     /// `activate` is `Granted`, and the caller that shows a state can say which step is missing.
     #[must_use]
-    pub fn lifecycle(&self, id: &PluginId) -> Option<&Lifecycle> {
-        self.loaded.get(id).map(|loaded| &loaded.lifecycle)
+    pub fn lifecycle(&self, id: &PluginId) -> Option<Lifecycle> {
+        self.loaded.get(id).map(|slot| slot.guest.lock().lifecycle.clone())
     }
 
     /// Records that a loaded plugin answered its `activate`.
@@ -149,7 +151,7 @@ impl PluginSet {
         let Some(loaded) = self.loaded.get_mut(id) else {
             return Err(PluginSetError::NotLoaded { id: id.clone() });
         };
-        loaded
+        loaded.guest.lock()
             .lifecycle
             .apply(Transition::Activate)
             .map_err(|error| PluginSetError::Lifecycle(error.to_string()))?;
@@ -171,6 +173,7 @@ impl PluginSet {
         let Some(loaded) = self.loaded.get_mut(id) else {
             return Err(PluginSetError::NotLoaded { id: id.clone() });
         };
+        let loaded = &mut *loaded.guest.lock();
         if !matches!(loaded.lifecycle.state(), State::Faulted { .. }) {
             return Ok(false);
         }
@@ -193,10 +196,9 @@ impl PluginSet {
     /// The reason this is more than a `HashMap::remove`: an instance still holding a `Box<dyn PluginInstance>` is a live
     /// Wasm store, and leaving one behind is a leak the kernel would report on every restart as a slowly rising number.
     pub fn unload(&mut self, id: &PluginId) -> bool {
-        let removed = self.loaded.remove(id).is_some();
-        if removed {
-            self.publish_subscribers();
-        }
-        removed
+        let Some(removed) = self.loaded.remove(id) else { return false; };
+        removed.wait();
+        self.publish_subscribers();
+        true
     }
 }

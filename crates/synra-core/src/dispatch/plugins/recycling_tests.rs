@@ -6,6 +6,7 @@ fn fixture(policy: InstancePolicy) -> (PluginSet, PluginId, Work) {
     let work = Work::CanHandle {
         item_json: "{}".to_owned(),
     };
+    backend.script(&Work::Event { event_json: "{}".into() }, Scripted::Ok("yes".into()));
     backend.script(&work, Scripted::Ok("yes".to_owned()));
     let mut set = PluginSet::new(Backend::new(Arc::new(backend)), super::super::tests::host());
     let id = PluginId::parse("@acme/recycling").expect("id");
@@ -29,8 +30,50 @@ fn invoke(set: &mut PluginSet, id: &PluginId, work: &Work, now: u64) {
     assert!(matches!(outcome, CallOutcome::Ok(ref value) if value == "yes"));
 }
 
+#[test]
+fn shared_execution_releases_the_registry_but_keeps_its_own_instance_serial() {
+    use std::sync::mpsc::sync_channel;
+    use std::time::Duration;
+    let (mut set, first, work) = fixture(InstancePolicy::Stateful);
+    let other = PluginId::parse("@acme/other").unwrap();
+    set.load(PluginSpec {
+        id: other.clone(),
+        version: "1.0.0".into(),
+        wasm: b"\0asm\x01\0\0\0".to_vec(),
+        grants: CapabilitySet::new(),
+        policy: InstancePolicy::Stateful,
+        limit: 1,
+        quota: Quota::default(),
+    }).unwrap();
+    let (entered, ready) = sync_channel(1);
+    let (release, wait) = sync_channel(1);
+    let wait = Mutex::new(wait);
+    let timeout = Duration::from_secs(2);
+    let set = set.with_change_sink(Arc::new(move |_, _| {
+        entered.send(()).unwrap();
+        wait.lock().recv_timeout(timeout).unwrap();
+    }));
+    let shared = set.into_shared().unwrap();
+    std::thread::scope(|scope| {
+        scope.spawn(|| {
+            let guard = PluginSet::ready(&shared, &first);
+            let _ = PluginSet::call_shared(
+                guard, &first, &Work::Event { event_json: "{}".into() },
+                CallBudget::from_quota(&Quota::default()), 1, None,
+            );
+        });
+        ready.recv_timeout(timeout).unwrap();
+        let guard = shared.try_lock().expect("registry must be available");
+        assert!(guard.loaded.get(&first).unwrap().guest.try_lock().is_none());
+        let outcome = PluginSet::call_shared(guard, &other, &work,
+            CallBudget::from_quota(&Quota::default()), 1, None).unwrap();
+        assert!(matches!(outcome, CallOutcome::Ok(_)));
+        release.send(()).unwrap();
+    });
+}
+
 fn instances(set: &PluginSet, id: &PluginId) -> usize {
-    set.loaded.get(id).expect("still loaded").live.len()
+    set.loaded.get(id).expect("still loaded").guest.lock().live.len()
 }
 
 #[test]
@@ -66,7 +109,7 @@ fn an_idle_stateful_session_keeps_its_original_guest() {
     invoke(&mut set, &id, &work, 1);
     assert_eq!(set.evict_idle_stateless(1_000_000), 0);
     invoke(&mut set, &id, &work, 1_000_001);
-    let loaded = set.loaded.get(&id).expect("plugin");
+    let loaded = set.loaded.get(&id).expect("plugin").guest.lock();
     assert_eq!(loaded.live.len(), 1);
     let instance = loaded.live.values().next().expect("guest");
     assert_eq!(

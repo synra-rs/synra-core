@@ -152,7 +152,6 @@ pub struct PluginSpec {
 /// One loaded plugin: its compiled form, its grants, and the pool its instances come from.
 pub(super) struct Loaded {
     pub(super) execution: Arc<crate::plugin_events::context::Execution>,
-    pub(super) version: String,
     /// Whether the user denied part of what this plugin asked for, kept so clearing a fault can re-grant honestly.
     pub(super) partially_denied: bool,
     /// Where this plugin is in its life: installed, validated, granted, active, faulted.

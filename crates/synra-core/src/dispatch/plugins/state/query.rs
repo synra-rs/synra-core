@@ -38,8 +38,8 @@ impl PluginSet {
 
     /// What a plugin has been granted.
     #[must_use]
-    pub fn grants(&self, id: &PluginId) -> Option<&CapabilitySet> {
-        self.loaded.get(id).map(|loaded| &loaded.authority.grants)
+    pub fn grants(&self, id: &PluginId) -> Option<CapabilitySet> {
+        self.loaded.get(id).map(|slot| slot.guest.lock().authority.grants.clone())
     }
 
     /// The host every plugin instance reaches.

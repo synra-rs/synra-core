@@ -32,8 +32,8 @@ impl PluginChange {
 pub type ChangeSink = Arc<dyn Fn(&PluginId, PluginChange) + Send + Sync>;
 
 impl PluginSet {
-    /// Observe completed calls in execution order, before another call can start.
-    /// The sink runs under exclusive access to this set. Only signal a waiter or
+    /// Observe completed calls in order within one plugin generation.
+    /// The sink runs under that generation’s lock. Only signal a waiter or
     /// update an atomic flag here. Never perform I/O or call back into the runtime.
     #[must_use]
     pub fn with_change_sink(mut self, sink: ChangeSink) -> Self {

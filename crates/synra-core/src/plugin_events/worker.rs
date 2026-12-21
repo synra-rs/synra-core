@@ -173,41 +173,43 @@ impl EventService {
         target: &Arc<context::Execution>,
         event_json: &str,
     ) -> Result<(), SynraError> {
-        let mut set = plugins.lock();
-        let stopping = self.state.lock().stopping;
-        if stopping {
-            return Err(stopped());
+        {
+            let set = PluginSet::ready(plugins, &target.plugin);
+            let stopping = self.state.lock().stopping;
+            if stopping {
+                return Err(stopped());
+            }
+            if !set.event_execution_current(target) {
+                return Err(stopped());
+            }
+            // Recheck persisted authority at the execution boundary, then release DB locks before Wasm.
+            self.check_source(pending, &set)?;
+            let (_, grants) = self.policy(target)?;
+            pending.authorize_subscription(&grants)?;
+            let remaining = pending
+                .deadline
+                .checked_duration_since(Instant::now())
+                .ok_or_else(expired)?;
+            let mut quota = set.quota(&target.plugin).ok_or_else(stopped)?;
+            quota.call_timeout_ms = quota
+                .call_timeout_ms
+                .min(u64::try_from(remaining.as_millis()).unwrap_or(u64::MAX));
+            if quota.call_timeout_ms == 0 {
+                return Err(expired());
+            }
+            let _cause = context::enter_cause(pending.cause.clone());
+            let _remote = super::approval::enter(pending, target);
+            PluginSet::call_event(
+                set,
+                target,
+                grants,
+                event_json.to_owned(),
+                CallBudget::from_quota(&quota),
+                pending.trace,
+            )
+            .map_err(|error| SynraError::new(error.code(), error.to_string()))?
+            .into_result()?;
         }
-        if !set.event_execution_current(target) {
-            return Err(stopped());
-        }
-        // Recheck persisted authority at the execution boundary, then release DB locks before Wasm.
-        self.check_source(pending, &set)?;
-        let (_, grants) = self.policy(target)?;
-        pending.authorize_subscription(&grants)?;
-        let remaining = pending
-            .deadline
-            .checked_duration_since(Instant::now())
-            .ok_or_else(expired)?;
-        let mut quota = set.quota(&target.plugin).ok_or_else(stopped)?;
-        quota.call_timeout_ms = quota
-            .call_timeout_ms
-            .min(u64::try_from(remaining.as_millis()).unwrap_or(u64::MAX));
-        if quota.call_timeout_ms == 0 {
-            return Err(expired());
-        }
-        let _cause = context::enter_cause(pending.cause.clone());
-        let _remote = super::approval::enter(pending, target);
-        set.call_event(
-            target,
-            grants,
-            event_json.to_owned(),
-            CallBudget::from_quota(&quota),
-            pending.trace,
-        )
-        .map_err(|error| SynraError::new(error.code(), error.to_string()))?
-        .into_result()?;
-        drop(set);
         if let Origin::Probe(recipient) = &pending.source {
             recipient.delivered()?;
         }

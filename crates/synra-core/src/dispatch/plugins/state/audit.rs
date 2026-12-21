@@ -4,19 +4,19 @@ impl PluginSet {
     /// What plugins have done, oldest first.
     #[must_use]
     pub fn audit(&self) -> Vec<synra_observe::audit::AuditEntry> {
-        self.audit.all()
+        self.audit.lock().all()
     }
 
     /// What one plugin has done, oldest first.
     #[must_use]
     pub fn audit_for(&self, id: &PluginId) -> Vec<synra_observe::audit::AuditEntry> {
-        self.audit.for_plugin(id)
+        self.audit.lock().for_plugin(id)
     }
 
     /// What one plugin had refused, which is what a user reads when asking why something did not work.
     #[must_use]
     pub fn refusals_for(&self, id: &PluginId) -> Vec<synra_observe::audit::AuditEntry> {
-        self.audit.refusals_for_plugin(id)
+        self.audit.lock().refusals_for_plugin(id)
     }
 
     /// Forgets one plugin's records, which is the user's "clear this plugin's history".
@@ -30,7 +30,7 @@ impl PluginSet {
     /// That detail belongs to `AuditRing::clear_plugin` rather than here, so the two readers of the ring cannot disagree
     /// about it.
     pub fn clear_audit(&mut self, id: &PluginId) {
-        self.audit.clear_plugin(id);
+        self.audit.lock().clear_plugin(id);
     }
 
     /// Hands every record to a sink as well as to the ring.
@@ -75,7 +75,7 @@ impl PluginSet {
     /// bounded in practice: it holds one call's worth of entries, not a process's.
     pub(in crate::dispatch::plugins) fn drain_audit(
         loaded: &mut Loaded,
-        ring: &mut synra_observe::audit::AuditRing,
+        ring: &parking_lot::Mutex<synra_observe::audit::AuditRing>,
         sink: Option<&AuditSink>,
         trace: Option<synra_protocol::ids::TraceId>,
     ) {
@@ -99,7 +99,7 @@ impl PluginSet {
             if let Some(sink) = sink {
                 sink(&entry);
             }
-            ring.record(entry);
+            ring.lock().record(entry);
         }
     }
 
@@ -148,6 +148,7 @@ impl PluginSet {
         let Some(loaded) = loaded.get_mut(plugin) else {
             return false;
         };
+        let loaded = &mut *loaded.guest.lock();
         loaded.authority.audit.lock().push(entry);
         Self::drain_audit(loaded, audit, audit_sink.as_ref(), trace);
         true

@@ -14,7 +14,7 @@ pub struct PluginSet {
     pub(super) runtime_id: synra_protocol::RequestId,
     pub(super) events: Option<Arc<crate::plugin_events::EventService>>,
     pub(super) backend: Backend,
-    pub(super) loaded: HashMap<PluginId, Loaded>,
+    pub(super) loaded: HashMap<PluginId, super::shared::Slot>,
     /// Where a plugin's effects reach.
     ///
     /// ★ The piece that was missing, and the reason the capability gate never ran. Every instance used to be created
@@ -26,7 +26,7 @@ pub struct PluginSet {
     ///
     /// The kernel already has a ring for this ([`synra_observe::audit::AuditRing`]); what it did not have was a writer,
     /// because the only path to one was `synra_core::Kernel::record_action`, and no host constructs that type.
-    pub(super) audit: synra_observe::audit::AuditRing,
+    pub(super) audit: Arc<Mutex<synra_observe::audit::AuditRing>>,
     /// Where a record goes besides the ring, when a host has somewhere to put it.
     ///
     /// ★ Why this is a callback rather than a store handle

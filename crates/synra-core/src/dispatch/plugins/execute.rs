@@ -23,16 +23,10 @@ impl PluginSet {
 
     /// The same call, stamped with the trace of the user action it belongs to.
     ///
-    /// # Why the trace is an argument rather than ambient
-    ///
-    /// Because most calls have no action behind them: `can-handle` runs for every plugin the router asks, before the user
-    /// has chosen anything, and a lifecycle tick belongs to the plugin's life rather than to a share. Inventing a trace for
-    /// those would make the audit say every matching pass was part of one user action. The calls that do have one — the
-    /// confirmed action — are exactly the ones that pass a trace here, and the audit entries they produce carry it.
-    ///
     /// # Errors
     ///
     /// As [`Self::call`].
+    /// For a shared registry, prefer [`Self::call_shared`] to release the lock during guest work.
     pub fn call_traced(
         &mut self,
         id: &PluginId,
@@ -41,15 +35,24 @@ impl PluginSet {
         now_ms: u64,
         trace: Option<synra_protocol::ids::TraceId>,
     ) -> Result<CallOutcome, PluginSetError> {
-        // ★ The action is made current for the whole call, including the guest's host functions. That is what lets a
-        // plugin's own `log` line carry the trace without a trace argument in the plugin contract — the thread running the
-        // call is the one that knows it.
+        let slot = self.loaded.get(id).ok_or_else(|| PluginSetError::NotLoaded { id: id.clone() })?;
+        super::shared::Runner::from(&*self).run(
+            &mut slot.guest.lock(), id, work, budget, now_ms, trace,
+        )
+    }
+}
+
+impl super::shared::Runner {
+    pub(super) fn run(
+        &self,
+        loaded: &mut Loaded,
+        id: &PluginId,
+        work: &synra_plugin_host::Work,
+        budget: CallBudget,
+        now_ms: u64,
+        trace: Option<synra_protocol::ids::TraceId>,
+    ) -> Result<CallOutcome, PluginSetError> {
         let _scope = synra_observe::trace_scope::enter(trace);
-        let Some(loaded) = self.loaded.get_mut(id) else {
-            return Err(PluginSetError::NotLoaded { id: id.clone() });
-        };
-        // ★ A faulted plugin is installed and has bytes, but the host has stopped asking. Running it again would make
-        // the lifecycle decorative: the state exists to refuse calls, and this is the refusal.
         if let State::Faulted { reason, .. } = loaded.lifecycle.state() {
             return Err(PluginSetError::Faulted {
                 id: id.clone(),
@@ -158,8 +161,6 @@ impl PluginSet {
                 );
             }
         }
-        // ★ One of the two, per call, from the flag taken before the call. A call that could not start (the pool refused
-        // it) never reaches here, so the pair always sums to the calls the pool actually served.
         if let Some(metrics) = &self.metrics {
             let counter = if had_instance {
                 "plugin_pool_hit_total"
@@ -173,11 +174,11 @@ impl PluginSet {
             loaded.live.remove(&handle);
         }
         if loaded.live.is_empty() {
-            Self::clear_memory_gauge(self.metrics.as_deref(), id);
+            PluginSet::clear_memory_gauge(self.metrics.as_deref(), id);
         }
         // ★ Drained **after** the call, not inside it: the entries are produced while the guest runs, and the ring lives
         // behind the set that the caller is borrowing. Collecting here is also what keeps the buffer one call deep.
-        Self::drain_audit(loaded, &mut self.audit, self.audit_sink.as_ref(), trace);
+        PluginSet::drain_audit(loaded, &self.audit, self.audit_sink.as_ref(), trace);
         if let (Some(sink), Ok(result)) = (&self.change_sink, &outcome)
             && let Some(change) = super::PluginChange::after(work, result)
         {

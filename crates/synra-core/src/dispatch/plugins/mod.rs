@@ -41,6 +41,7 @@ use synra_protocol::ids::PluginId;
 
 /// Guest execution and outcome handling.
 mod execute;
+mod shared;
 mod recycling;
 /// Load, lifecycle and fault transitions.
 mod lifecycle;

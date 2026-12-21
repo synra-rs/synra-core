@@ -6,7 +6,9 @@ impl PluginSet {
     /// A stateful guest may be awaiting a response even after a long silence.
     pub fn evict_idle_stateless(&mut self, now_ms: u64) -> usize {
         let mut dropped = 0;
-        for (id, loaded) in &mut self.loaded {
+        for (id, slot) in &self.loaded {
+            let Some(mut guest) = slot.guest.try_lock() else { continue; };
+            let loaded = &mut *guest;
             if loaded.pool.policy() != InstancePolicy::Stateless || loaded.live.is_empty() {
                 continue;
             }
