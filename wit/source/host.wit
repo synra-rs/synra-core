@@ -150,12 +150,14 @@ interface host {
     /// Consume a one-use selection made by the foreground host for this plugin and one peer.
     /// The guest cannot choose a path, supply contents, or redirect the file after approval.
     /// Returns a transfer ID. Completion requires a separate verified receipt.
-    /// The reserved handle "foreground" requests the current file selection for
-    /// the direct sender only. It returns a request ID for the private action
-    /// completion (transfer queued), never a path or a delivery receipt.
+    /// @capability("file:transfer:send")
+    transfer-send: func(file-handle: string) -> outcome;
+
+    /// Request the current selection for the direct sender only. Returns a request
+    /// ID for the private action completion, never a transfer ID or a path.
     /// @capability("file:transfer:send")
     /// @receiver-capability("file:transfer:selection")
-    transfer-send: func(file-handle: string) -> outcome;
+    transfer-selection: func() -> outcome;
 
     /// Request cancellation of this plugin's own outgoing transfer.
     /// @capability("file:transfer:send")

@@ -62,6 +62,8 @@ pub const NETWORK_FETCH_IMPORT: &str = "synra:plugin/host#network-fetch";
 pub const NETWORK_WEBSOCKET_IMPORT: &str = "synra:plugin/host#network-websocket";
 /// The import name for `transfer-send`.
 pub const TRANSFER_SEND_IMPORT: &str = "synra:plugin/host#transfer-send";
+/// The import name for `transfer-selection`.
+pub const TRANSFER_SELECTION_IMPORT: &str = "synra:plugin/host#transfer-selection";
 /// The import name for `transfer-cancel`.
 pub const TRANSFER_CANCEL_IMPORT: &str = "synra:plugin/host#transfer-cancel";
 /// The import name for `transfer-status`.

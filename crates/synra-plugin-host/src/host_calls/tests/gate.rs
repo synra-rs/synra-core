@@ -58,6 +58,7 @@ fn a_gated_call_without_the_capability_is_refused_and_does_not_reach_the_host() 
         ("synra:plugin/host#platform-open-url", "https://example"),
         ("synra:plugin/host#secret-get", "token"),
         ("synra:plugin/host#transfer-send", "invalid"),
+        ("synra:plugin/host#transfer-selection", ""),
         ("synra:plugin/host#transfer-cancel", "invalid"),
         ("synra:plugin/host#transfer-status", "invalid"),
         (

@@ -55,6 +55,7 @@ pub const HOST_FUNCTIONS: &[(&str, Option<&str>)] = &[
     ("synra:plugin/host#storage-quota", Some("storage:local:read")),
     ("synra:plugin/host#storage-set", Some("storage:local:write")),
     ("synra:plugin/host#transfer-cancel", Some("file:transfer:send")),
+    ("synra:plugin/host#transfer-selection", Some("file:transfer:send")),
     ("synra:plugin/host#transfer-send", Some("file:transfer:send")),
     ("synra:plugin/host#transfer-status", Some("file:transfer:read")),
 ];

@@ -60,6 +60,8 @@ pub trait Host {
     fn network_websocket(url: String) -> Outcome;
     /// `transfer-send`. Requires `file:transfer:send`. The contract documents it.
     fn transfer_send(file_handle: String) -> Outcome;
+    /// `transfer-selection`. Requires `file:transfer:send`. The contract documents it.
+    fn transfer_selection() -> Outcome;
     /// `transfer-cancel`. Requires `file:transfer:send`. The contract documents it.
     fn transfer_cancel(transfer_id: String) -> Outcome;
     /// `transfer-status`. Requires `file:transfer:read`. The contract documents it.

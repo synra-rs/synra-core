@@ -185,7 +185,7 @@ impl HostCalls<'_> {
             }
 
             // ── Transfers ─────────────────────────────────────────────────────────────────────────────
-            "transfer-send" if argument == "foreground" => {
+            "transfer-selection" => {
                 let name = "file:transfer:selection";
                 let selection = synra_capability::Capability::parse(name)
                     .map_err(|_| CallError::denied(name, self.grants))?;

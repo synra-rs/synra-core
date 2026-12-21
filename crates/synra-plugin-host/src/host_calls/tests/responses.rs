@@ -189,7 +189,7 @@ fn every_platform_action_names_its_own_capability() {
         // And the name round-trips, so the glue layer and this agree about which action is which.
         assert_eq!(PlatformAction::parse(action.as_str()), Some(*action));
     }
-    assert_eq!(capabilities.len(), 7);
+    assert_eq!(capabilities.len(), 8);
     assert_eq!(PlatformAction::parse("teleport"), None);
 }
 

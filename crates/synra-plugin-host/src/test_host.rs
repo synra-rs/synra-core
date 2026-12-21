@@ -198,6 +198,14 @@ impl Host for Stub {
         self.record("transfer-send", &handle.to_string());
         Ok(synra_protocol::TransferId::new())
     }
+    fn transfer_selection(
+        &self,
+        _plugin: &PluginId,
+        _max_open: u32,
+    ) -> Result<synra_protocol::RequestId, CallError> {
+        self.record("transfer-selection", "");
+        Ok(synra_protocol::RequestId::new())
+    }
     fn transfer_cancel(
         &self,
         _plugin: &PluginId,

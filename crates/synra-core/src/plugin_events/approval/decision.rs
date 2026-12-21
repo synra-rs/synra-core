@@ -38,7 +38,26 @@ impl ActionApproval {
         approved: bool,
         execute: impl FnOnce(ReviewAction) -> bool,
     ) -> Result<ActionOutcome, SynraError> {
-        self.finish(approved, execute, None)
+        self.finish(approved, |action| {
+            if execute(action) { ActionOutcome::Completed } else { ActionOutcome::Failed }
+        }, None)
+    }
+
+    /// Run the two-stage clipboard adapter under the same ticket checks.
+    /// A successful write remains observable even if the paste step fails.
+    /// # Errors
+    /// Rejects other actions, changed authority or a stale instance.
+    pub fn resolve_paste(
+        self,
+        execute: impl FnOnce() -> ActionOutcome,
+    ) -> Result<ActionOutcome, SynraError> {
+        if self.recipient.action != ReviewAction::WriteClipboard {
+            return Err(stale());
+        }
+        self.finish(true, |_| match execute() {
+            outcome @ (ActionOutcome::PasteSent | ActionOutcome::ClipboardOnly) => outcome,
+            _ => ActionOutcome::Failed,
+        }, None)
     }
 
     /// Deliver only the exact, locally approved text to the requesting instance.
@@ -51,7 +70,7 @@ impl ActionApproval {
         {
             return Err(stale());
         }
-        self.finish(true, |_| true, Some(text))
+        self.finish(true, |_| ActionOutcome::Completed, Some(text))
     }
 
     /// Recheck authority before consulting the local selection provider.
@@ -81,7 +100,7 @@ impl ActionApproval {
     fn finish(
         self,
         approved: bool,
-        execute: impl FnOnce(ReviewAction) -> bool,
+        execute: impl FnOnce(ReviewAction) -> ActionOutcome,
         selection: Option<&str>,
     ) -> Result<ActionOutcome, SynraError> {
         self.check()?;
@@ -92,10 +111,8 @@ impl ActionApproval {
             ActionOutcome::Declined
         } else if self.recipient.action == ReviewAction::ReadSelection && selection.is_none() {
             ActionOutcome::Failed
-        } else if execute(self.recipient.action) {
-            ActionOutcome::Completed
         } else {
-            ActionOutcome::Failed
+            execute(self.recipient.action)
         };
         let action = self.recipient.action.capability();
         let payload = if let (ActionOutcome::Completed, Some(text)) = (result, selection) {

@@ -149,6 +149,10 @@ impl host::Host for StoreData {
         )?)?)
     }
 
+    fn transfer_selection(&mut self) -> wasmtime::Result<Outcome> {
+        Ok(outcome(self, "transfer-selection", ""))
+    }
+
     fn platform_read_selection(&mut self) -> wasmtime::Result<Outcome> {
         Ok(outcome(self, "platform-read-selection", ""))
     }

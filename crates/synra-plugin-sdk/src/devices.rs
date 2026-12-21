@@ -1,6 +1,43 @@
 //! Page-local selection for native plugins targeting paired computers.
 //! The caller supplies the authorized roster and owns all action and request state.
-use crate::{DeviceKind, DeviceTarget, views::ViewError};
+use crate::{DeviceKind, DeviceTarget, Error, views::ViewError};
+
+/// Why an authorized roster could not be read.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum RosterError {
+    /// Discard the old selection and any pending operation.
+    Denied,
+    /// Suspend targeting until the next successful read.
+    Unavailable,
+}
+
+impl From<Error> for RosterError {
+    fn from(error: Error) -> Self {
+        match error.code.as_str() {
+            "capabilityDenied" | "capability_denied" => Self::Denied,
+            _ => Self::Unavailable,
+        }
+    }
+}
+
+/// A refresh can retire a selection only on positive evidence.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Refresh {
+    /// A current list is available.
+    Current,
+    /// The selected desktop was removed or went offline.
+    Lost,
+    /// The host could not supply a list.
+    Failed(RosterError),
+}
+
+impl Refresh {
+    /// Whether callers must clear their peer-specific state.
+    #[must_use]
+    pub const fn retired(self) -> bool {
+        matches!(self, Self::Lost | Self::Failed(RosterError::Denied))
+    }
+}
 
 const PAGE_SIZE: usize = 6;
 
@@ -10,12 +47,33 @@ pub struct DesktopPicker {
     peers: Vec<DeviceTarget>,
     start: usize,
     selected: Option<usize>,
+    error: Option<RosterError>,
 }
 
 impl DesktopPicker {
+    /// Keep a suspended identity private. It cannot be used for new actions.
+    pub fn refresh(&mut self, roster: Result<Vec<DeviceTarget>, RosterError>) -> Refresh {
+        match roster {
+            Ok(peers) => {
+                self.error = None;
+                if self.update(peers) {
+                    Refresh::Lost
+                } else {
+                    Refresh::Current
+                }
+            }
+            Err(error) => {
+                if error == RosterError::Denied {
+                    *self = Self::default();
+                }
+                self.error = Some(error);
+                Refresh::Failed(error)
+            }
+        }
+    }
+
     /// Replace the list, preserving a live selection by identity across reordering.
-    /// Pass an empty list on permission loss. Returns true if a selection was lost.
-    pub fn update(&mut self, mut peers: Vec<DeviceTarget>) -> bool {
+    fn update(&mut self, mut peers: Vec<DeviceTarget>) -> bool {
         peers.retain(|peer| matches!(peer.kind, DeviceKind::Desktop));
         let previous = self.online();
         let selected = previous.and_then(|old| {
@@ -32,8 +90,17 @@ impl DesktopPicker {
         lost
     }
 
+    /// The last read failure, cleared on a successful refresh.
+    #[must_use]
+    pub const fn error(&self) -> Option<RosterError> {
+        self.error
+    }
+
     /// The selected online computer in the latest roster.
     pub fn online(&self) -> Option<&DeviceTarget> {
+        if self.error.is_some() {
+            return None;
+        }
         self.peers.get(self.selected?)
     }
 
@@ -59,11 +126,14 @@ impl DesktopPicker {
 
     /// Whether there are no paired computers, including offline computers.
     pub const fn is_empty(&self) -> bool {
-        self.peers.is_empty()
+        self.error.is_some() || self.peers.is_empty()
     }
 
     /// Only these rows can be selected, in host order.
     pub fn visible(&self) -> &[DeviceTarget] {
+        if self.error.is_some() {
+            return &[];
+        }
         self.peers
             .get(self.start..self.peers.len().min(self.start + PAGE_SIZE))
             .unwrap_or_default()
@@ -71,6 +141,9 @@ impl DesktopPicker {
 
     /// Whether the next (true) or previous (false) page exists.
     pub const fn can_turn(&self, next: bool) -> bool {
+        if self.error.is_some() {
+            return false;
+        }
         if next {
             self.start + PAGE_SIZE < self.peers.len()
         } else {
@@ -105,6 +178,22 @@ mod tests {
             platform: DevicePlatform::Desktop,
             online,
         }
+    }
+
+    #[test]
+    fn suspended_identity_requires_revalidation_and_denial_retires_it() {
+        let mut picker = DesktopPicker::default();
+        picker.refresh(Ok(vec![peer(1, true)]));
+        picker.select(0).unwrap();
+        assert!(!picker.refresh(Err(RosterError::Unavailable)).retired());
+        assert!(picker.online().is_none());
+        assert!(picker.visible().is_empty());
+        assert!(picker.select(0).is_err());
+        picker.refresh(Ok(vec![peer(2, true), peer(1, true)]));
+        assert_eq!(picker.online().unwrap().id, "1");
+        assert!(picker.refresh(Err(RosterError::Denied)).retired());
+        picker.refresh(Ok(vec![peer(1, true)]));
+        assert!(picker.online().is_none());
     }
 
     #[test]

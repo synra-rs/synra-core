@@ -94,6 +94,8 @@ pub use generated::bindings::synra::plugin::types::{
 pub mod views;
 
 pub mod devices;
+pub mod requests;
+pub mod transfers;
 
 #[cfg(feature = "peer-check")]
 pub mod peer_check;

@@ -172,6 +172,10 @@ pub struct ActionApproval {
 pub enum ActionOutcome {
     /// The local adapter accepted the action. This cannot attest to remote page loads.
     Completed,
+    /// The clipboard was written and the paste keystroke was dispatched.
+    PasteSent,
+    /// The clipboard was written, but paste could not be confirmed.
+    ClipboardOnly,
     /// The user declined.
     Declined,
     /// No decision arrived in time.

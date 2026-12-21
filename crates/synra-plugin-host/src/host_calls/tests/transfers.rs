@@ -2,6 +2,7 @@ use super::super::CallError;
 use super::{Stub, budget, granted, session};
 
 const SEND: &str = "synra:plugin/host#transfer-send";
+const SELECTION: &str = "synra:plugin/host#transfer-selection";
 const CANCEL: &str = "synra:plugin/host#transfer-cancel";
 const STATUS: &str = "synra:plugin/host#transfer-status";
 
@@ -44,8 +45,30 @@ fn ordinary_send_permission_does_not_allow_a_foreground_selection() {
     let mut audit = Vec::new();
     let send = granted(&["file:transfer:send"]);
     let mut calls = session(&host, &send, &limits, &mut audit);
-    assert_eq!(calls.call(SEND, "foreground").unwrap_err().code, CallError::CAPABILITY_DENIED);
+    assert_eq!(
+        calls.call(SEND, "foreground").unwrap_err().code,
+        CallError::BAD_ARGUMENT
+    );
+    assert_eq!(
+        calls.call(SELECTION, "").unwrap_err().code,
+        CallError::CAPABILITY_DENIED
+    );
+    let selection = granted(&["file:transfer:selection"]);
+    let mut limited = session(&host, &selection, &limits, &mut audit);
+    assert_eq!(
+        limited.call(SELECTION, "").unwrap_err().code,
+        CallError::CAPABILITY_DENIED
+    );
     assert!(host.called().is_empty());
+    let both = granted(&["file:transfer:selection", "file:transfer:send"]);
+    let mut full = session(&host, &both, &limits, &mut audit);
+    assert!(
+        full.call(SELECTION, "")
+            .unwrap()
+            .parse::<synra_protocol::RequestId>()
+            .is_ok()
+    );
+    assert_eq!(host.called(), ["transfer-selection"]);
 }
 
 #[test]
@@ -56,7 +79,7 @@ fn reading_does_not_grant_control_and_matching_cannot_change_a_transfer() {
     let read = granted(&["file:transfer:read"]);
     let send = granted(&["file:transfer:send"]);
     let id = synra_protocol::TransferId::new().to_string();
-    for import in [SEND, CANCEL] {
+    for import in [SEND, CANCEL, SELECTION] {
         let mut limited = session(&host, &read, &limits, &mut audit);
         assert_eq!(
             limited.call(import, &id).unwrap_err().code,
