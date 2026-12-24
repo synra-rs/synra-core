@@ -5,6 +5,8 @@
 //! Because a limit is part of what a field *is*. A title is at most `MAX_TITLE_LEN` characters; a reader of these types
 //! should not have to find the validator to learn that, and a change to one should be visible beside the other.
 
+mod contributions;
+pub use contributions::{ActionCommand, ActionIcon, ActionPlatform, Contributions, SlotAction};
 pub use declarations::CapabilityDeclaration;
 
 use serde::{Deserialize, Serialize};
@@ -89,6 +91,9 @@ pub struct Manifest {
     /// Share kinds this plugin wants to be offered.
     #[serde(skip_serializing_if = "Vec::is_empty", default)]
     pub share_handlers: Vec<ShareHandler>,
+    /// Optional navigation slots. These do not grant capabilities.
+    #[serde(default, skip_serializing_if = "Contributions::is_empty")]
+    pub contributes: Contributions,
     /// Events this plugin defines and emits.
     #[serde(skip_serializing_if = "Vec::is_empty", default)]
     pub events: Vec<EventDeclaration>,

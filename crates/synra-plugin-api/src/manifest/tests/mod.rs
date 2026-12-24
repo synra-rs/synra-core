@@ -11,6 +11,7 @@ use super::types::Manifest;
 mod capabilities;
 mod compatibility;
 mod composition;
+mod contributions;
 mod digest;
 mod errors;
 mod events;

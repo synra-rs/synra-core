@@ -1,7 +1,7 @@
 use synra_capability::Capability;
 
 use crate::manifest::error::ManifestError;
-use crate::manifest::types::{Manifest, MANIFEST_SCHEMA};
+use crate::manifest::types::{MANIFEST_SCHEMA, Manifest};
 use crate::manifest::version::to_project_slug;
 
 impl Manifest {
@@ -15,8 +15,8 @@ impl Manifest {
     ///
     /// [`ManifestError::Malformed`] if the text does not match the shape.
     pub fn from_json(text: &str) -> Result<Self, ManifestError> {
-        let mut manifest: Self =
-            serde_json::from_str(text).map_err(|error| ManifestError::Malformed(error.to_string()))?;
+        let mut manifest: Self = serde_json::from_str(text)
+            .map_err(|error| ManifestError::Malformed(error.to_string()))?;
 
         // The schema field is checked here rather than in `validate`, because it is about the *file* rather
         // than the plugin: a manifest that names a schema this build does not know may have fields whose
@@ -70,11 +70,12 @@ impl Manifest {
     pub fn capability_set(&self) -> Result<synra_capability::CapabilitySet, ManifestError> {
         let mut set = synra_capability::CapabilitySet::new();
         for declaration in &self.capabilities {
-            let parsed =
-                Capability::parse(&declaration.cap).map_err(|source| ManifestError::BadCapability {
+            let parsed = Capability::parse(&declaration.cap).map_err(|source| {
+                ManifestError::BadCapability {
                     cap: declaration.cap.clone(),
                     source,
-                })?;
+                }
+            })?;
             set.insert(parsed)
                 .map_err(|error| ManifestError::Malformed(error.to_string()))?;
         }
@@ -108,7 +109,7 @@ impl Manifest {
     /// The fallback chain is exact match, then the primary subtag, then nothing — and "nothing" is important:
     /// returning an empty string for a locale the manifest does not name would make a description disappear
     /// rather than fall back to the default.
-    fn localised(&self, key: &str, locale: &str) -> Option<&str> {
+    pub(in crate::manifest) fn localised(&self, key: &str, locale: &str) -> Option<&str> {
         let locales = self.locales.as_ref()?;
 
         // The exact tag first, then the primary subtag so a manifest declaring `zh-CN` answers for
