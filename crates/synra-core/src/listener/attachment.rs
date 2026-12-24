@@ -187,6 +187,9 @@ impl IncomingTransfer {
     }
 
     /// Verify in private staging, close the file, then call `publish` exactly once.
+    /// During interactive review, poll the supplied callback to check whether
+    /// the sender is still awaiting a receipt. Return `ErrorKind::Interrupted`
+    /// to decline publication without disclosing local details.
     /// A sender can only receive success after publication. A lost reply cannot
     /// roll back local storage. The caller owns cleanup on earlier failures.
     ///
@@ -197,10 +200,11 @@ impl IncomingTransfer {
         destination: &Path,
         clock: fn() -> i64,
         progress: impl FnMut(u64),
-        publish: impl FnOnce() -> std::io::Result<T>,
+        publish: impl FnOnce(&mut dyn FnMut() -> bool) -> std::io::Result<T>,
     ) -> Result<T, SessionError> {
         let result = self.stage(destination, clock, progress).and_then(|()| {
-            publish().map_err(|error| TransferError::write(destination, &error).into())
+            publish(&mut || self.sender_waiting())
+                .map_err(|error| TransferError::write(destination, &error).into())
         });
         let trace = self.envelope.trace_id;
         let id = self.request.transfer_id;
@@ -209,7 +213,14 @@ impl IncomingTransfer {
                 let _ = confirm(&mut self.link, id, &self.request.digest, trace, clock());
             }
             Err(SessionError::Transfer(error)) => {
-                let _ = crate::abort(&mut self.link, id, failure_reason(error), trace, clock());
+                let reason = match error {
+                    TransferError::Write {
+                        kind: std::io::ErrorKind::Interrupted,
+                        ..
+                    } => TransferAbortReason::UserCancelled,
+                    _ => failure_reason(error),
+                };
+                let _ = crate::abort(&mut self.link, id, reason, trace, clock());
             }
             Err(_) => {}
         }

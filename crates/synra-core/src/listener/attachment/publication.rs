@@ -59,7 +59,7 @@ fn failed_publication_reports_io_without_leaking_the_local_error() {
             &target,
             || 0,
             |_| {},
-            || {
+            |_| {
                 assert!(target.is_file());
                 Err::<(), _>(std::io::Error::new(kind, "private details"))
             },
@@ -89,7 +89,7 @@ fn windows_refuses_a_read_only_destination_before_any_block_is_acknowledged() {
     let mut protected = original.clone();
     protected.set_readonly(true);
     std::fs::set_permissions(&target, protected).expect("mark read-only");
-    let result = incoming.receive(&target, || 0, |_| {}, || Ok(()));
+    let result = incoming.receive(&target, || 0, |_| {}, |_| Ok(()));
     std::fs::set_permissions(&target, original).expect("restore fixture permissions");
 
     let Err(SessionError::Transfer(TransferError::Write { kind, .. })) = result else {
@@ -114,7 +114,7 @@ fn success_is_not_visible_to_the_sender_inside_publication() {
             &target,
             || 0,
             |_| {},
-            || {
+            |_| {
                 read_progress(&mut sender);
                 assert!(matches!(sender.receive(), Err(LinkError::TimedOut)));
                 std::fs::rename(&target, root.path().join("saved"))
@@ -138,7 +138,7 @@ fn lost_confirmation_does_not_undo_publication() {
             &target,
             || 0,
             |_| {},
-            || {
+            |_| {
                 std::fs::rename(&target, &saved)?;
                 drop(sender);
                 Ok(())
@@ -146,4 +146,45 @@ fn lost_confirmation_does_not_undo_publication() {
         )
         .expect("local publication survives a disconnected sender");
     assert!(saved.is_file());
+}
+
+#[test]
+fn interactive_publication_reports_decline_before_any_success_receipt() {
+    let root = temp_dir("decline");
+    let (mut sender, mut incoming) = proposal(root.path());
+    incoming.request.wait_for_approval = true;
+    let result = incoming.receive(
+        &root.path().join("staging"),
+        || 0,
+        |_| {},
+        |waiting| {
+            assert!(waiting());
+            Err::<(), _>(ErrorKind::Interrupted.into())
+        },
+    );
+    assert!(result.is_err());
+    read_progress(&mut sender);
+    read_progress(&mut sender);
+    let reply = sender.receive().expect("abort");
+    let raw = reply.payload.as_ref().expect("reason").get();
+    let abort: TransferAbort = serde_json::from_str(raw).expect("abort");
+    assert_eq!(abort.reason, TransferAbortReason::UserCancelled);
+}
+
+#[test]
+fn a_disconnected_sender_is_visible_during_review() {
+    let root = temp_dir("withdraw");
+    let (sender, mut incoming) = proposal(root.path());
+    incoming.request.wait_for_approval = true;
+    let result = incoming.receive(
+        &root.path().join("staging"),
+        || 0,
+        |_| {},
+        |waiting| {
+            drop(sender);
+            assert!(!waiting());
+            Err::<(), _>(ErrorKind::Interrupted.into())
+        },
+    );
+    assert!(result.is_err());
 }
