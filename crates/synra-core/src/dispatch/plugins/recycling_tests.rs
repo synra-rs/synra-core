@@ -63,10 +63,12 @@ fn shared_execution_releases_the_registry_but_keeps_its_own_instance_serial() {
             );
         });
         ready.recv_timeout(timeout).unwrap();
-        let guard = shared.try_lock().expect("registry must be available");
-        assert!(guard.loaded.get(&first).unwrap().guest.try_lock().is_none());
-        let outcome = PluginSet::call_shared(guard, &other, &work,
-            CallBudget::from_quota(&Quota::default()), 1, None).unwrap();
+        let outcome = {
+            let guard = shared.try_lock().expect("registry must be available");
+            assert!(guard.loaded.get(&first).unwrap().guest.try_lock().is_none());
+            PluginSet::call_shared(guard, &other, &work,
+                CallBudget::from_quota(&Quota::default()), 1, None).unwrap()
+        };
         assert!(matches!(outcome, CallOutcome::Ok(_)));
         release.send(()).unwrap();
     });
@@ -111,9 +113,10 @@ fn an_idle_stateful_session_keeps_its_original_guest() {
     invoke(&mut set, &id, &work, 1_000_001);
     let loaded = set.loaded.get(&id).expect("plugin").guest.lock();
     assert_eq!(loaded.live.len(), 1);
-    let instance = loaded.live.values().next().expect("guest");
+    let memory = loaded.live.values().next().expect("guest").memory_bytes();
+    drop(loaded);
     assert_eq!(
-        instance.memory_bytes(),
+        memory,
         8192,
         "both calls used the same guest"
     );
