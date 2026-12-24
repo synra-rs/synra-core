@@ -38,6 +38,12 @@ pub(super) struct Receipt {
     expires: Instant,
 }
 
+#[derive(Clone)]
+pub(crate) struct FileReply {
+    pub(crate) version: String,
+    pub(crate) link: Arc<parking_lot::Mutex<Option<crate::PeerLink>>>,
+}
+
 impl EventService {
     /// Admit an event from a paired, unblocked peer claiming the same device ID as the envelope.
     ///
@@ -51,6 +57,15 @@ impl EventService {
         self: &Arc<Self>,
         request: &Envelope,
         peer: &DeviceId,
+    ) -> Result<(), SynraError> {
+        self.admit_event(request, peer, None)
+    }
+
+    pub(crate) fn admit_event(
+        self: &Arc<Self>,
+        request: &Envelope,
+        peer: &DeviceId,
+        reply: Option<FileReply>,
     ) -> Result<(), SynraError> {
         belongs_to(request, peer)?;
         let paired_at = self.pairing(*peer)?;
@@ -153,6 +168,7 @@ impl EventService {
                 event: request.event.clone(),
                 from: request.from,
                 source: Origin::Remote {
+                    reply,
                     plugin,
                     peer: *peer,
                     paired_at,

@@ -44,13 +44,24 @@ impl SynraDb {
     /// # Errors
     /// Returns the database error if the relationship cannot be written.
     pub fn insert_new_pair(&self, paired: &Paired) -> Result<bool, DbError> {
+        self.insert_channel_pair(paired, None)
+    }
+
+    /// Write the local private and remote public keys atomically with a new relationship.
+    /// # Errors
+    /// Returns a storage error if the relationship cannot be committed.
+    pub fn insert_channel_pair(
+        &self,
+        paired: &Paired,
+        keys: Option<&[u8; 64]>,
+    ) -> Result<bool, DbError> {
         timed_write!(self, "pairing", {
             self.connection
                 .execute(
                     "INSERT INTO paired_devices
                          (device_id, display_name, platform, features, last_address,
-                          paired_at_ms, last_seen_ms, blocked)
-                     VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?6, 0)
+                          paired_at_ms, last_seen_ms, blocked, channel_keys)
+                     VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?6, 0, ?7)
                      ON CONFLICT(device_id) DO NOTHING",
                     params![
                         paired.device_id,
@@ -59,6 +70,7 @@ impl SynraDb {
                         paired.features,
                         paired.address,
                         paired.paired_at_ms,
+                        keys.map(<[u8; 64]>::as_slice),
                     ],
                 )
                 .map(|rows| rows == 1)
@@ -66,6 +78,18 @@ impl SynraDb {
                     why: error.to_string(),
                 })
         })
+    }
+
+    /// Return channel keys only for the live, unblocked pairing. Never include
+    /// key material in device lists, settings or diagnostics.
+    /// # Errors
+    /// Fails when storage or the credential length is invalid.
+    pub fn channel_keys(&self, peer: &str) -> Result<Option<[u8; 64]>, DbError> {
+        use rusqlite::OptionalExtension;
+        self.connection.query_row(
+            "SELECT channel_keys FROM paired_devices WHERE device_id=?1 AND blocked=0 AND channel_keys IS NOT NULL",
+            [peer], |row| row.get(0),
+        ).optional().map_err(|error| DbError::Statement { why: error.to_string() })
     }
 
     /// Records a pairing, or replaces the one that already exists.
@@ -106,6 +130,7 @@ impl SynraDb {
                          last_address = excluded.last_address, \
                          paired_at_ms = excluded.paired_at_ms, \
                          last_seen_ms = excluded.last_seen_ms, \
+                         channel_keys = NULL, \
                          blocked      = excluded.blocked",
                     params![
                         paired.device_id,

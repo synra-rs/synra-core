@@ -17,6 +17,7 @@ fn request(target: &Arc<context::Execution>) -> Pending {
     Pending {
         event: EventName::parse("_plugin.@test/notes.copy").unwrap(),
         source: Origin::Remote {
+            reply: None,
             runtime: target.runtime,
             peer,
             paired_at: 123,
@@ -148,7 +149,11 @@ fn approval_needs_both_the_exact_effect_and_the_subscription() {
         vec![watch, &target, "device:list", file],
         vec![watch, "device:list", file, send],
     ] {
-        assert!(recipient.authorize(&CapabilitySet::parse_all(missing).unwrap()).is_err());
+        assert!(
+            recipient
+                .authorize(&CapabilitySet::parse_all(missing).unwrap())
+                .is_err()
+        );
     }
     let files = CapabilitySet::parse_all([watch, &target, "device:list", file, send]).unwrap();
     assert!(recipient.authorize(&files).is_ok());

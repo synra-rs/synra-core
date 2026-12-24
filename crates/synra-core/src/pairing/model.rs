@@ -87,6 +87,7 @@ pub enum Refused {
 #[derive(Debug)]
 pub struct Desk {
     pub(super) state: State,
+    pub(super) verified: Option<synra_protocol::RequestId>,
     pub(super) current: Option<synra_protocol::RequestId>,
 }
 

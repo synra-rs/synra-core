@@ -81,7 +81,8 @@ pub fn dial(
     let now_ms = synra_store::sqlite::now_ms();
     let now = crate::reading_millis(now_ms);
     // The handshake and all error notifications run outside the kernel lock.
-    let exchange = || {
+    let mut channel = None;
+    let mut exchange = || {
         let dialled = crate::host::dial_peer(&parts, flags, address, peer, now)
             .map_err(|error| DialError::Dial(error.to_string()))?;
         // Pairing is a short exchange and must not displace a live session.
@@ -94,6 +95,13 @@ pub fn dial(
                 .map_err(|error| DialError::Send(error.to_string()))?;
         link.send(&envelope)
             .map_err(|error| DialError::Send(error.to_string()))?;
+        let (code, keys) = link
+            .enroll(true, envelope.payload_str().unwrap_or_default().as_bytes())
+            .ok_or(DialError::InvalidResponse)?;
+        if !desk.confirm_code(offer.id, code) {
+            return Ok(Finished::Cancelled);
+        }
+        channel = Some(keys);
         let finished = wait_for_answer(&desk, offer.id, &mut link)?;
         if finished == Finished::Cancelled
             && let Ok(cancel) = crate::messaging::pair_cancel(
@@ -111,13 +119,15 @@ pub fn dial(
         let _ = desk.cancel_offer(offer.id);
     })?;
     if finished == Finished::Paired {
-        if !crate::pairing_record::record_paired(
+        let keys = channel.ok_or(DialError::InvalidResponse)?;
+        if !crate::pairing_record::persist(
             data_dir,
             peer,
             &offer.peer_name,
             offer.peer_platform,
             Some(address.to_string()),
             synra_store::sqlite::now_ms(),
+            Some(&keys),
         ) {
             return Err(DialError::Store);
         }
@@ -173,5 +183,8 @@ const fn settled(decision: Decision) -> Finished {
 ///
 /// 桌上没有本机发起的请求。
 pub fn code_of(desk: &Service) -> Option<synra_protocol::pairing::PairCode> {
-    desk.offer().map(|offer| offer.code)
+    match desk.pending()? {
+        crate::pairing::Pending::Outgoing(offer) => Some(offer.code),
+        crate::pairing::Pending::Incoming(_) => None,
+    }
 }

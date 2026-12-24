@@ -22,6 +22,8 @@ fn exchange(edit: fn(&mut Envelope)) -> Result<Finished, DialError> {
         let request = link.receive().expect("one question");
         assert_eq!(request.event.as_str(), PAIR_REQUEST);
         assert!(request.reply_to.is_none());
+        link.enroll(false, request.payload_str().expect("payload").as_bytes())
+            .expect("paired channel");
         let mut response = crate::messaging::pair_response(
             link.local(),
             link.peer(),

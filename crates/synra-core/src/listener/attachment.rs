@@ -75,13 +75,22 @@ pub fn receive_request(
         crate::input::serve_if_requested(host, &mut link, &envelope);
         return Ok(IncomingRequest::Input);
     }
-    if envelope.event.plugin_scope().is_some()
+    if envelope.event.as_str() == super::pull::OPEN
+        || envelope.event.plugin_scope().is_some()
         || envelope.event.as_str() == synra_protocol::event::events::PLUGIN_STATUS_REQUEST
     {
         return Ok(IncomingRequest::Plugin(Box::new(
             super::IncomingPluginEvent { link, envelope },
         )));
     }
+    proposal(link, address, envelope).map(|file| IncomingRequest::Transfer(Box::new(file)))
+}
+
+pub(super) fn proposal(
+    link: PeerLink,
+    address: SocketAddr,
+    envelope: Envelope,
+) -> Result<IncomingTransfer, String> {
     if crate::classify(&envelope) != Some(Message::Request) {
         return Err("unsupported request".into());
     }
@@ -98,12 +107,12 @@ pub fn receive_request(
     {
         return Err("invalid transfer proposal".into());
     }
-    Ok(IncomingRequest::Transfer(Box::new(IncomingTransfer {
+    Ok(IncomingTransfer {
         link,
         address,
         envelope,
         request,
-    })))
+    })
 }
 
 const fn valid_plan(bytes: u64, chunk: u32) -> bool {

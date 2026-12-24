@@ -28,6 +28,26 @@ pub fn record_paired(
     address: Option<String>,
     now_ms: i64,
 ) -> bool {
+    persist(
+        data_dir,
+        device_id,
+        display_name,
+        platform,
+        address,
+        now_ms,
+        None,
+    )
+}
+
+pub(crate) fn persist(
+    data_dir: &Path,
+    device_id: DeviceId,
+    display_name: &str,
+    platform: PlatformKind,
+    address: Option<String>,
+    now_ms: i64,
+    keys: Option<&[u8; 64]>,
+) -> bool {
     let Ok(db) = synra_store::SynraDb::open(&data_dir.join(synra_store::DB_FILE_NAME)) else {
         return false;
     };
@@ -44,5 +64,5 @@ pub fn record_paired(
         address,
         paired_at_ms: now_ms,
     };
-    db.insert_new_pair(&record).unwrap_or(false)
+    db.insert_channel_pair(&record, keys).unwrap_or(false)
 }

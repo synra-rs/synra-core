@@ -18,6 +18,7 @@ impl Desk {
     pub const fn new() -> Self {
         Self {
             state: State::Idle,
+            verified: None,
             current: None,
         }
     }

@@ -231,6 +231,7 @@ pub struct PeerLink {
     /// signature that mentions a link — the session registry, the listener, the daemon's transport — and none of them cares.
     stream: Box<dyn LinkStream>,
     decoder: FrameDecoder,
+    channel: Option<Box<channel::Records>>,
     /// This device, so an envelope's target can be checked.
     local: DeviceId,
     /// The peer, so an envelope's `from` can be checked.
@@ -259,6 +260,7 @@ pub struct PeerLink {
     metrics: Option<Arc<synra_observe::metrics::RingRecorder>>,
 }
 
+mod channel;
 mod peer;
 mod receive;
 mod send;

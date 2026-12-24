@@ -40,6 +40,7 @@ pub const MIGRATIONS: &[Migration] = &[
     V16,
     V17,
     V18,
+    V19,
 ];
 
 /// The schema version this build expects.

@@ -7,6 +7,7 @@ use synra_protocol::ids::TraceId;
 use super::{DeviceId, Envelope, Flags, LinkStream, PeerLink, TcpStream};
 
 mod blocks;
+mod channel;
 mod connection;
 mod deadlines;
 mod envelopes;

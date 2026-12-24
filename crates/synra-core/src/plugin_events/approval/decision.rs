@@ -5,6 +5,12 @@ use super::{
 };
 
 impl ActionApproval {
+    /// Take the single authenticated response channel of a file request.
+    /// Plain device events and other platform actions carry no such channel.
+    pub const fn take_file_reply(&mut self) -> Option<crate::PeerLink> {
+        self.reply.take()
+    }
+
     /// Local approval ID, also used for the private result callback.
     #[must_use]
     pub const fn id(&self) -> RequestId {
@@ -38,9 +44,17 @@ impl ActionApproval {
         approved: bool,
         execute: impl FnOnce(ReviewAction) -> bool,
     ) -> Result<ActionOutcome, SynraError> {
-        self.finish(approved, |action| {
-            if execute(action) { ActionOutcome::Completed } else { ActionOutcome::Failed }
-        }, None)
+        self.finish(
+            approved,
+            |action| {
+                if execute(action) {
+                    ActionOutcome::Completed
+                } else {
+                    ActionOutcome::Failed
+                }
+            },
+            None,
+        )
     }
 
     /// Run the two-stage clipboard adapter under the same ticket checks.
@@ -54,10 +68,14 @@ impl ActionApproval {
         if self.recipient.action != ReviewAction::WriteClipboard {
             return Err(stale());
         }
-        self.finish(true, |_| match execute() {
-            outcome @ (ActionOutcome::PasteSent | ActionOutcome::ClipboardOnly) => outcome,
-            _ => ActionOutcome::Failed,
-        }, None)
+        self.finish(
+            true,
+            |_| match execute() {
+                outcome @ (ActionOutcome::PasteSent | ActionOutcome::ClipboardOnly) => outcome,
+                _ => ActionOutcome::Failed,
+            },
+            None,
+        )
     }
 
     /// Deliver only the exact, locally approved text to the requesting instance.

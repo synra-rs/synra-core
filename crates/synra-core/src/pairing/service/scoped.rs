@@ -25,14 +25,37 @@ impl Pending {
 }
 
 impl Service {
+    // The initial offer is reserved while dialing. Display only the code
+    // computed by both sides from the completed Noise transcript.
+    pub(crate) fn confirm_code(
+        &self,
+        id: RequestId,
+        code: synra_protocol::pairing::PairCode,
+    ) -> bool {
+        let mut desk = self.desk();
+        let super::super::model::State::Waiting { offer, .. } = &mut desk.state else {
+            return false;
+        };
+        if offer.id != id {
+            return false;
+        }
+        offer.code = code;
+        desk.verified = Some(id);
+        drop(desk);
+        self.bump();
+        true
+    }
+
     /// Read both directions under the same lock.
     #[must_use]
     pub fn pending(&self) -> Option<Pending> {
         let desk = self.desk();
-        desk.ask()
-            .cloned()
-            .map(Pending::Incoming)
-            .or_else(|| desk.offer().cloned().map(Pending::Outgoing))
+        desk.ask().cloned().map(Pending::Incoming).or_else(|| {
+            desk.offer()
+                .filter(|o| desk.verified == Some(o.id))
+                .cloned()
+                .map(Pending::Outgoing)
+        })
     }
 
     /// Apply an answer to the exact prompt the user saw.
@@ -168,6 +191,9 @@ mod tests {
         let next = begin();
         assert!(service.finish_offer(first.id, true).is_err());
         assert!(service.cancel_offer(first.id).is_err());
+        assert!(service.pending().is_none());
+        assert!(!service.confirm_code(first.id, next.code));
+        assert!(service.confirm_code(next.id, next.code));
         assert_eq!(service.pending(), Some(Pending::Outgoing(next)));
     }
 }

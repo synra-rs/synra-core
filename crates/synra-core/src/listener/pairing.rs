@@ -44,7 +44,7 @@ pub(super) fn answer_pairing(
         send_pair_answer(link, peer, false);
         return PairingResult::NotPaired;
     }
-    let Ok(code) = request.code() else {
+    if request.code().is_err() {
         send_pair_answer(link, peer, false);
         return PairingResult::NotPaired;
     };
@@ -56,6 +56,11 @@ pub(super) fn answer_pairing(
     };
     let Ok(name) = crate::identity::check_display_name(&request.display_name) else {
         send_pair_answer(link, peer, false);
+        return PairingResult::NotPaired;
+    };
+    let Some((code, keys)) =
+        link.enroll(false, envelope.payload_str().unwrap_or_default().as_bytes())
+    else {
         return PairingResult::NotPaired;
     };
     let Ok(ask) = desk.receive(code, request.from, name, request.platform, false) else {
@@ -95,13 +100,14 @@ pub(super) fn answer_pairing(
     if !sent {
         return PairingResult::ReplyFailed;
     }
-    if !crate::pairing_record::record_paired(
+    if !crate::pairing_record::persist(
         data_dir,
         request.from,
         &ask.peer_name,
         request.platform,
         None,
         synra_store::sqlite::now_ms(),
+        Some(&keys),
     ) {
         return PairingResult::StoreFailed;
     }

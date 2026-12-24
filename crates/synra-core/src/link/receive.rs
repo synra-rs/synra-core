@@ -253,9 +253,14 @@ impl PeerLink {
             // Whether anything of the current frame has arrived. Checked before the read, because the read is what
             // advances it.
             let partial = self.decoder.buffered() > 0;
-            let read = match self.stream.read(&mut buffer) {
+            let result = match &mut self.channel {
+                Some(channel) => channel.read(&mut *self.stream, &mut buffer),
+                None => self.stream.read(&mut buffer),
+            };
+            let read = match result {
                 Ok(0) => return Err(LinkError::Closed),
                 Ok(read) => read,
+                Err(error) if error.kind() == std::io::ErrorKind::Interrupted => continue,
                 Err(error) if crate::peer::peer_went_away(&error) => return Err(LinkError::Closed),
                 // A timeout with a frame partly buffered is retried, because the peer is mid-frame rather than silent.
                 Err(error) if partial && is_a_timeout(&error) => continue,

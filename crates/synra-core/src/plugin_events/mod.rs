@@ -18,7 +18,7 @@ mod devices;
 mod outbound;
 mod policy;
 mod probe;
-mod remote;
+pub(crate) mod remote;
 mod report;
 mod service;
 mod validation;
@@ -67,6 +67,7 @@ enum Origin {
     Approval(approval::Recipient),
     Local(Arc<context::Execution>),
     Remote {
+        reply: Option<remote::FileReply>,
         plugin: PluginId,
         peer: DeviceId,
         paired_at: i64,

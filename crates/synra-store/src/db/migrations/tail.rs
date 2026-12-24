@@ -69,6 +69,14 @@ pub(crate) const V18: Migration = Migration {
     ],
 };
 
+pub(crate) const V19: Migration = Migration {
+    version: 19,
+    name: "pin-pair-channel-keys",
+    statements: &[
+        "ALTER TABLE paired_devices ADD COLUMN channel_keys BLOB CHECK (length(channel_keys) = 64)",
+    ],
+};
+
 
 
 

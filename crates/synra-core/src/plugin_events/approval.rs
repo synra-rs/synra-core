@@ -22,6 +22,7 @@ pub const ACTION_COMPLETED: &str = "_synra.action.completed";
 
 #[derive(Clone)]
 struct Remote {
+    reply: Option<super::remote::FileReply>,
     source: Arc<context::Execution>,
     peer: DeviceId,
     paired_at: i64,
@@ -45,12 +46,14 @@ impl Drop for Scope {
 pub(super) fn enter(pending: &Pending, target: &Arc<context::Execution>) -> Scope {
     let remote = match &pending.source {
         Origin::Remote {
+            reply,
             plugin,
             peer,
             paired_at,
             runtime,
         } if target.plugin == *plugin && target.runtime == *runtime && pending.from == *peer => {
             Some(Remote {
+                reply: reply.clone(),
                 source: Arc::clone(target),
                 peer: *peer,
                 paired_at: *paired_at,
@@ -139,7 +142,10 @@ impl Recipient {
             policy::require(grants, "file:transfer:send")?;
             policy::require(grants, "device:list")?;
         }
-        if matches!(self.action, ReviewAction::ReadSelection | ReviewAction::SendSelection) {
+        if matches!(
+            self.action,
+            ReviewAction::ReadSelection | ReviewAction::SendSelection
+        ) {
             policy::require(grants, &format!("device:send:{}", self.peer))?;
         }
         policy::require(grants, &format!("event:subscribe:{}", self.event.as_str()))
@@ -158,6 +164,7 @@ impl Recipient {
 
 /// Single-use permission to ask the local operator. Contains no user content.
 pub struct ActionApproval {
+    reply: Option<crate::PeerLink>,
     service: Arc<EventService>,
     recipient: Recipient,
     ticket: RequestId,
@@ -226,9 +233,23 @@ impl EventService {
         let cause = context::cause(remote.source.runtime)
             .next()
             .ok_or_else(stale)?;
+        let reply = if action == ReviewAction::SendSelection {
+            let socket = remote
+                .reply
+                .as_ref()
+                .filter(|r| r.version == remote.source.version)
+                .ok_or_else(stale)?;
+            Some(socket.link.lock().take().ok_or_else(stale)?)
+        } else {
+            if remote.reply.is_some() {
+                return Err(stale());
+            }
+            None
+        };
         let trace = remote.trace;
         let recipient = self.recipient(remote, action)?;
         Ok(ActionApproval {
+            reply,
             service: Arc::clone(self),
             recipient,
             ticket: RequestId::new(),

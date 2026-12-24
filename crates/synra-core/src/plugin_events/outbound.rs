@@ -63,6 +63,14 @@ impl EventService {
         })
     }
 
+    pub(crate) fn channel_keys(&self, peer: DeviceId) -> Option<[u8; 64]> {
+        self.db
+            .lock()
+            .channel_keys(&peer.to_string())
+            .ok()
+            .flatten()
+    }
+
     pub(super) fn send_revision(&self, plugin: &PluginId) -> Result<i64, SynraError> {
         let authority = self
             .db
@@ -77,6 +85,20 @@ impl EventService {
 }
 
 impl DeviceEvent {
+    pub(crate) fn pull_version(&self) -> &str {
+        &self.source.version
+    }
+
+    pub(crate) fn pull_request(&mut self) -> Result<&Envelope, SynraError> {
+        self.envelope.ttl_ms =
+            Some(u32::try_from(self.time_left()?.as_millis()).unwrap_or(u32::MAX));
+        Ok(&self.envelope)
+    }
+
+    pub(crate) fn channel_keys(&self) -> Option<[u8; 64]> {
+        self.service.channel_keys(self.target())
+    }
+
     /// The host-generated transport request ID.
     #[must_use]
     pub const fn request_id(&self) -> synra_protocol::RequestId {

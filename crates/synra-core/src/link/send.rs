@@ -38,11 +38,11 @@ impl PeerLink {
             self.stream.set_write_deadline(timeout)?;
         }
         self.stream.authorize(self.local, self.peer)?;
-        match self
-            .stream
-            .write_all(encoded)
-            .and_then(|()| self.stream.flush())
-        {
+        let written = match &mut self.channel {
+            Some(channel) => channel.send(&mut *self.stream, encoded),
+            None => self.stream.write_all(encoded),
+        };
+        match written.and_then(|()| self.stream.flush()) {
             Ok(()) => Ok(()),
             // ★ A write that ran out of time is the same fact `TimedOut` already names for reads, from the other
             // end: the peer is **alive and not taking bytes**. Reporting it as `Transport` is the flattening that variant's own

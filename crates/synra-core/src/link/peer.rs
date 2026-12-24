@@ -18,6 +18,7 @@ impl PeerLink {
         Self {
             stream: Box::new(stream),
             decoder: FrameDecoder::new(),
+            channel: None,
             local,
             peer,
             agreed,

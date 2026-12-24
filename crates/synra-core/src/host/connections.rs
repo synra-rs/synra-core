@@ -19,7 +19,7 @@ use crate::peer::{Flags, LocalPeer, Negotiated};
 /// this side — who we say we are — so the struct keeps that and loses the way of being uninitialised.
 #[derive(Clone)]
 pub struct DialConfig {
-    ours: LocalPeer,
+    pub(crate) ours: LocalPeer,
 }
 
 impl DialConfig {
