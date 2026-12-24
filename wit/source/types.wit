@@ -38,6 +38,12 @@ interface types {
 
     /// Visible guest text and local binding names use UTF-8 byte lists. The host
     /// can inspect byte counts before allocating or decoding even with UTF-16 adapters.
+    record file-request {
+        label: list<u8>,
+        target: list<u8>,
+        binding: list<u8>,
+    }
+
     record view-button {
         label: list<u8>,
         enabled: bool,
@@ -79,6 +85,7 @@ interface types {
         edit-text(text-entry),
         grid(button-grid),
         gesture-surface(gesture-area),
+        request-file(file-request),
     }
 
     record view-node {

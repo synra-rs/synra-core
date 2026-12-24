@@ -124,6 +124,7 @@ const fn feature(component: &Component) -> Option<ViewFeature> {
         | Component::Text(_) => None,
         Component::Grid { .. } => Some(ViewFeature::Grid),
         Component::EditText { .. } => Some(ViewFeature::EditText),
+        Component::RequestFile { .. } => Some(ViewFeature::RequestFile),
         Component::SelectFile { .. } => Some(ViewFeature::SelectFile),
         Component::GestureSurface { .. } => Some(ViewFeature::GestureSurface),
     }
@@ -152,7 +153,9 @@ fn validate_component(
             check_binding(binding, bindings)?;
             Ok(0)
         }
-        Component::Button { label, binding, .. } | Component::EditText { label, binding, .. } => {
+        Component::RequestFile { label, binding, .. }
+        | Component::Button { label, binding, .. }
+        | Component::EditText { label, binding, .. } => {
             check_binding(binding, bindings)?;
             label_size(label, MAX_LABEL_BYTES)
         }

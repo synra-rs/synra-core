@@ -27,6 +27,14 @@ fn every_extended_control_requires_its_own_declaration() {
             },
         ),
         (
+            ViewFeature::RequestFile,
+            Component::RequestFile {
+                target,
+                binding: binding(),
+                label: "Get selected file".into(),
+            },
+        ),
+        (
             ViewFeature::SelectFile,
             Component::SelectFile {
                 target,

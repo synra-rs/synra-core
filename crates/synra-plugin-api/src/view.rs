@@ -61,6 +61,15 @@ pub enum Component {
         /// Event invoked once with the resulting handle.
         binding: Box<str>,
     },
+    /// Request one file on the foreground user's behalf.
+    RequestFile {
+        /// Proposed device. The host binds the response to this peer.
+        target: synra_protocol::DeviceId,
+        /// Localized action description.
+        label: Arc<str>,
+        /// The user-activated request handler.
+        binding: Box<str>,
+    },
     /// Local activation. A binding grants no host capabilities.
     Button {
         /// Visible text and accessible name.

@@ -39,6 +39,8 @@ pub(super) enum Control {
     Grid(ButtonGrid),
     #[component(name = "gesture-surface")]
     GestureSurface(GestureArea),
+    #[component(name = "request-file")]
+    RequestFile(FileRequest),
 }
 
 #[derive(ComponentType, Lift)]
@@ -55,6 +57,14 @@ pub(super) struct TextEntry {
     binding: WasmList<u8>,
     #[component(name = "max-bytes")]
     max_bytes: u32,
+}
+
+#[derive(ComponentType, Lift)]
+#[component(record)]
+pub(super) struct FileRequest {
+    label: WasmList<u8>,
+    target: WasmList<u8>,
+    binding: WasmList<u8>,
 }
 
 #[derive(ComponentType, Lift)]
@@ -128,6 +138,11 @@ impl GuestTree {
                 Control::Status(bytes) => {
                     Component::Status(label(&bytes, store, MAX_LABEL_BYTES, &mut text_left)?.into())
                 }
+                Control::RequestFile(button) => Component::RequestFile {
+                    target: target(&button.target, store)?,
+                    label: label(&button.label, store, MAX_LABEL_BYTES, &mut text_left)?.into(),
+                    binding: binding(&button.binding, store)?,
+                },
                 Control::SelectFile(button) => Component::SelectFile {
                     target: target(&button.target, store)?,
                     binding: binding(&button.binding, store)?,

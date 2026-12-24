@@ -99,6 +99,7 @@ impl View {
                 binding,
                 ..
             }
+            | Component::RequestFile { binding, .. }
             | Component::SelectFile { binding, .. }
             | Component::EditText { binding, .. } => Some(binding),
             _ => None,

@@ -75,6 +75,8 @@ pub enum ViewFeature {
     SelectFile,
     /// A multi-touch capture area.
     GestureSurface,
+    /// A foreground request for one ordinary file from an explicit peer.
+    RequestFile,
 }
 
 /// Canonical, duplicate-free set. A page keeps this value for all of its frames.
@@ -83,11 +85,12 @@ pub enum ViewFeature {
 pub struct ViewComponents(u8);
 
 impl ViewComponents {
-    const FEATURES: [ViewFeature; 4] = [
+    const FEATURES: [ViewFeature; 5] = [
         ViewFeature::Grid,
         ViewFeature::EditText,
         ViewFeature::SelectFile,
         ViewFeature::GestureSurface,
+        ViewFeature::RequestFile,
     ];
 
     /// Whether the plugin declared this feature for the current role.

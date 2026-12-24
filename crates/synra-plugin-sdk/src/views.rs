@@ -1,7 +1,7 @@
 pub use crate::exports::synra::plugin::views::Guest;
 pub use crate::generated::bindings::synra::plugin::types::{
-    ButtonGrid, FileButton, GestureArea, Interaction, TextEntry, ViewButton, ViewContext,
-    ViewControl, ViewEffect, ViewError, ViewInput, ViewNode, ViewTree,
+    ButtonGrid, FileButton, FileRequest, GestureArea, Interaction, TextEntry, ViewButton,
+    ViewContext, ViewControl, ViewEffect, ViewError, ViewInput, ViewNode, ViewTree,
 };
 
 impl ViewEffect {
@@ -49,6 +49,24 @@ impl ViewNode {
                 label: label.into().into_bytes(),
                 binding: binding.into().into_bytes(),
                 max_bytes,
+            }),
+        }
+    }
+
+    /// Request one ordinary file from the displayed peer. An activation provides
+    /// an opaque job ID. Send one declared device event to this target in the callback.
+    pub fn request_file(
+        id: u32,
+        label: impl Into<String>,
+        target: impl Into<String>,
+        binding: impl Into<String>,
+    ) -> Self {
+        Self {
+            id,
+            control: ViewControl::RequestFile(FileRequest {
+                label: label.into().into_bytes(),
+                target: target.into().into_bytes(),
+                binding: binding.into().into_bytes(),
             }),
         }
     }
