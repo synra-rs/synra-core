@@ -18,6 +18,51 @@ use synra_store::sqlite::now_ms;
 
 pub(super) const OPEN: &str = "_synra.file.pull";
 
+const REFUSED: &str = "_synra.file.refused";
+
+/// A foreground request authorizes one ordinary file up to this size.
+pub const MAX_REQUESTED_FILE: u64 = 256 * 1024 * 1024;
+
+/// Only fixed outcomes may cross the channel. Never include paths or OS errors.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub enum FileIssue {
+    /// No foreground file could be selected.
+    NoSelection,
+    /// The selection contained multiple items.
+    Multiple,
+    /// A folder or another unsupported item.
+    NotFile,
+    /// The selected file exceeds the automatic receive limit.
+    TooLarge,
+    /// The selection could not be opened.
+    Unreadable,
+    /// The request could not be delivered or authenticated.
+    Unavailable,
+}
+
+impl PeerLink {
+    /// Consume the response channel without sending a transfer proposal.
+    /// Delivery is best effort if the requester has already cancelled.
+    pub fn decline_file(mut self, issue: FileIssue) {
+        let Ok(event) = EventName::parse(REFUSED) else {
+            return;
+        };
+        let spec = OutboundSpec {
+            event,
+            from: self.local(),
+            target: self.peer(),
+            trace_id: synra_protocol::TraceId::new(),
+            sent_at_ms: now_ms(),
+            ttl_ms: None,
+        };
+        if let Ok(message) = Envelope::outbound(spec, Some(&issue)) {
+            self.set_write_timeout(Some(Duration::from_millis(500)));
+            let _ = self.send(&message);
+        }
+    }
+}
+
 impl IncomingPluginEvent {
     pub(super) fn answer_pull(mut self, service: &Arc<EventService>) -> Result<(), String> {
         let peer = self.link.peer();
@@ -65,8 +110,47 @@ impl DeviceEvent {
         host: &SharedHost,
         address: SocketAddr,
         stop: &Cancellation,
-    ) -> Result<IncomingTransfer, String> {
-        let keys = self.channel_keys().ok_or("unverified pairing")?;
+    ) -> Result<IncomingTransfer, FileIssue> {
+        use FileIssue::Unavailable;
+        let keys = self.channel_keys().ok_or(Unavailable)?;
+        let mut link = self
+            .open_file(host, address, stop, &keys)
+            .map_err(|_| Unavailable)?;
+        link.set_read_timeout(Some(Duration::from_secs(30)));
+        let response = link.receive().map_err(|_| Unavailable)?;
+        if self.channel_keys() != Some(keys) || response.target != link.local() {
+            return Err(Unavailable);
+        }
+        if response.event.as_str() == REFUSED {
+            let reason = response
+                .payload_str()
+                .and_then(|s| serde_json::from_str(s).ok());
+            return Err(reason.unwrap_or(Unavailable));
+        }
+        let file = proposal(link, address, response).map_err(|_| Unavailable)?;
+        if !matches!(
+            file.request().meta,
+            TransferMeta::Attachment {
+                context_id: None,
+                ..
+            }
+        ) || !file.request().wait_for_approval
+        {
+            return Err(Unavailable);
+        }
+        if file.request().byte_length > MAX_REQUESTED_FILE {
+            return Err(FileIssue::TooLarge);
+        }
+        Ok(file)
+    }
+
+    fn open_file(
+        &mut self,
+        host: &SharedHost,
+        address: SocketAddr,
+        stop: &Cancellation,
+        keys: &[u8; 64],
+    ) -> Result<PeerLink, String> {
         let mut link = self.connect_file(host, address, stop)?;
         let request = self.pull_request().map_err(|e| e.to_string())?;
         let mut open = Envelope::outbound::<()>(
@@ -83,7 +167,7 @@ impl DeviceEvent {
         .map_err(|e| e.to_string())?;
         open.request_id = request.request_id;
         link.send(&open).map_err(|e| e.to_string())?;
-        link.authenticate(true, &keys)
+        link.authenticate(true, keys)
             .ok_or("authentication failed")?;
         let version = self.pull_version().to_owned();
         let event = self.pull_request().map_err(|e| e.to_string())?;
@@ -101,21 +185,7 @@ impl DeviceEvent {
         .map_err(|e| e.to_string())?;
         payload.request_id = open.request_id;
         link.send(&payload).map_err(|e| e.to_string())?;
-        link.set_read_timeout(Some(Duration::from_secs(30)));
-        let response = link.receive().map_err(|e| e.to_string())?;
-        let file = proposal(link, address, response)?;
-        if !matches!(
-            file.request().meta,
-            TransferMeta::Attachment {
-                context_id: None,
-                ..
-            }
-        ) || !file.request().wait_for_approval
-            || self.channel_keys() != Some(keys)
-        {
-            return Err("invalid file response".into());
-        }
-        Ok(file)
+        Ok(link)
     }
 
     fn connect_file(

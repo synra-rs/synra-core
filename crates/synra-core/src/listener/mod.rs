@@ -37,6 +37,7 @@ mod late;
 mod messages;
 mod pairing;
 mod pull;
+pub use pull::{FileIssue, MAX_REQUESTED_FILE};
 mod traffic;
 mod types;
 
