@@ -12,7 +12,6 @@ use std::{net::SocketAddr, sync::Arc, time::Duration};
 use synra_protocol::{
     envelope::{Envelope, OutboundSpec},
     event::EventName,
-    session::TransferMeta,
 };
 use synra_store::sqlite::now_ms;
 
@@ -127,17 +126,13 @@ impl DeviceEvent {
                 .and_then(|s| serde_json::from_str(s).ok());
             return Err(reason.unwrap_or(Unavailable));
         }
-        let file = proposal(link, address, response).map_err(|_| Unavailable)?;
-        if !matches!(
-            file.request().meta,
-            TransferMeta::Attachment {
-                context_id: None,
-                ..
-            }
-        ) || !file.request().wait_for_approval
-        {
-            return Err(Unavailable);
-        }
+        let file = proposal(
+            link,
+            address,
+            response,
+            super::push::Route::Pull(self.plugin()),
+        )
+        .map_err(|_| Unavailable)?;
         if file.request().byte_length > MAX_REQUESTED_FILE {
             return Err(FileIssue::TooLarge);
         }

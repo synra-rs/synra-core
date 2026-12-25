@@ -3,9 +3,10 @@ use std::net::{SocketAddr, TcpStream};
 use std::path::Path;
 use std::time::{Duration, Instant};
 
+use super::push::{FilePush, Route};
 use synra_protocol::envelope::Envelope;
 use synra_protocol::ids::DeviceId;
-use synra_protocol::session::{TransferAbortReason, TransferKind, TransferMeta, TransferRequest};
+use synra_protocol::session::{TransferAbortReason, TransferRequest};
 
 use super::{PairingResult, connection::accept_hello, pairing::answer_pairing};
 use crate::supervisor::Cancellation;
@@ -24,6 +25,8 @@ pub enum IncomingRequest {
     Input,
     /// No file or block plan has been created yet.
     Transfer(Box<IncomingTransfer>),
+    /// A file sender that must authenticate before revealing its proposal.
+    Push(Box<FilePush>),
     /// A scoped event or a single-package setup question awaiting pairing checks.
     Plugin(Box<super::IncomingPluginEvent>),
 }
@@ -83,13 +86,18 @@ pub fn receive_request(
             super::IncomingPluginEvent { link, envelope },
         )));
     }
-    proposal(link, address, envelope).map(|file| IncomingRequest::Transfer(Box::new(file)))
+    if envelope.event.as_str() == super::push::OPEN {
+        return FilePush::new(link, address, &envelope).map(|p| IncomingRequest::Push(Box::new(p)));
+    }
+    proposal(link, address, envelope, Route::Package)
+        .map(|file| IncomingRequest::Transfer(Box::new(file)))
 }
 
 pub(super) fn proposal(
     link: PeerLink,
     address: SocketAddr,
     envelope: Envelope,
+    route: Route<'_>,
 ) -> Result<IncomingTransfer, String> {
     if crate::classify(&envelope) != Some(Message::Request) {
         return Err("unsupported request".into());
@@ -102,7 +110,8 @@ pub(super) fn proposal(
         serde_json::from_str(payload.get()).map_err(|e| e.to_string())?;
     if envelope.target != link.local()
         || envelope.reply_to.is_some()
-        || !valid_kind(&request)
+        || envelope.from != link.peer()
+        || !route.accepts(&request)
         || !valid_plan(request.byte_length, request.chunk_size)
     {
         return Err("invalid transfer proposal".into());
@@ -119,19 +128,6 @@ const fn valid_plan(bytes: u64, chunk: u32) -> bool {
     chunk > 0
         && chunk as usize <= crate::transfer::MAX_CHUNK_SIZE
         && bytes.div_ceil(chunk as u64) <= MAX_BLOCKS
-}
-
-fn valid_kind(request: &TransferRequest) -> bool {
-    match (&request.kind, &request.meta, request.sync_session_id) {
-        (TransferKind::Attachment, TransferMeta::Attachment { .. }, None) => true,
-        (TransferKind::PluginBundle, TransferMeta::PluginBundle { version, .. }, Some(_)) => {
-            request.wait_for_approval
-                && (1..=crate::install::MAX_PACKAGE_BYTES).contains(&request.byte_length)
-                && version.len() <= 64
-                && synra_plugin_api::manifest::compare_versions(version, version).is_ok()
-        }
-        _ => false,
-    }
 }
 
 impl IncomingTransfer {
@@ -184,7 +180,11 @@ impl IncomingTransfer {
         self.reject(TransferAbortReason::IoError, now_ms)
     }
 
-    fn reject(mut self, reason: TransferAbortReason, now_ms: i64) -> Result<(), SessionError> {
+    /// Reject an offer before receipt with a typed reason, without disclosing host data.
+    ///
+    /// # Errors
+    /// Returns an error if the peer is already gone.
+    pub fn reject(mut self, reason: TransferAbortReason, now_ms: i64) -> Result<(), SessionError> {
         crate::abort(
             &mut self.link,
             self.request.transfer_id,

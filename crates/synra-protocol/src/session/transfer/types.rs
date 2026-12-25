@@ -146,7 +146,15 @@ pub enum TransferMeta {
         /// Which version.
         version: String,
     },
-    /// A file, with optional presentation details.
+    /// A user file routed exclusively to the same plugin on the paired peer.
+    /// The sending host supplies this identity. A proposal is never authorization.
+    PluginFile {
+        /// The activated plugin that initiated the operation.
+        plugin_id: PluginId,
+        /// Display name only. Storage must be selected using local identifiers.
+        file_name: String,
+    },
+    /// A file, with optional presentation details, for the standalone transfer service.
     #[serde(rename = "attachment")]
     Attachment {
         /// Suggested file name. Sanitised by the receiver before it is used on disk.

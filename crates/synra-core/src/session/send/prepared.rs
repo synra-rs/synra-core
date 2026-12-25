@@ -106,6 +106,7 @@ fn run(
     sender: &mut TransferSender,
     context: &mut SendContext<impl Fn() -> bool, impl FnMut(AcknowledgedProgress)>,
 ) -> Result<Vec<SessionEvent>, SessionError> {
+    context.options.interactive_review |= sender.requires_approval();
     context.prepare_write(link)?;
     let mut events = vec![propose_with_approval(
         link,

@@ -106,13 +106,21 @@ impl PeerLink {
     }
 
     pub(crate) fn authenticate(&mut self, caller: bool, keys: &[u8; 64]) -> Option<()> {
+        self.authenticate_file(caller, keys, b"synra.file.pull")
+    }
+
+    pub(crate) fn authenticate_push(&mut self, caller: bool, keys: &[u8; 64]) -> Option<()> {
+        self.authenticate_file(caller, keys, b"synra.file.push")
+    }
+
+    fn authenticate_file(&mut self, caller: bool, keys: &[u8; 64], purpose: &[u8]) -> Option<()> {
         let (private, public) = keys.split_at(32);
         let builder = Builder::new("Noise_KK_25519_ChaChaPoly_SHA256".parse().ok()?)
             .local_private_key(private)
             .ok()?
             .remote_public_key(public)
             .ok()?;
-        let noise = self.exchange(builder, caller, b"synra.file.pull")?;
+        let noise = self.exchange(builder, caller, purpose)?;
         self.protect(noise)
     }
 

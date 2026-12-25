@@ -2,7 +2,6 @@ use serde::{Deserialize, Serialize};
 
 use crate::ids::TransferId;
 use crate::limits;
-use super::types::SriDigest;
 
 /// Which blocks the receiver has, as a bitmap.
 ///
@@ -26,7 +25,10 @@ impl ProgressBitmap {
     #[must_use]
     pub fn empty(total_blocks: u32) -> Self {
         let byte_len = total_blocks.div_ceil(8) as usize;
-        Self { bytes: vec![0; byte_len], total_blocks }
+        Self {
+            bytes: vec![0; byte_len],
+            total_blocks,
+        }
     }
 
     /// A bitmap with every block marked received.
@@ -65,7 +67,9 @@ impl ProgressBitmap {
         }
         let index = (block / 8) as usize;
         let bit = (block % 8) as u8;
-        self.bytes.get(index).is_some_and(|byte| byte & (1 << bit) != 0)
+        self.bytes
+            .get(index)
+            .is_some_and(|byte| byte & (1 << bit) != 0)
     }
 
     /// How many blocks have been received.
@@ -118,7 +122,9 @@ impl ProgressBitmap {
     /// 5 MB transfer logged 54 duplicate blocks that way.
     #[must_use]
     pub fn highest(&self) -> Option<u32> {
-        (0..self.total_blocks).rev().find(|block| self.contains(*block))
+        (0..self.total_blocks)
+            .rev()
+            .find(|block| self.contains(*block))
     }
 
     /// The raw bytes, for the wire.
@@ -138,7 +144,10 @@ impl ProgressBitmap {
         if bytes.len() != expected {
             return Err("progress bitmap length does not match the block count");
         }
-        Ok(Self { bytes, total_blocks })
+        Ok(Self {
+            bytes,
+            total_blocks,
+        })
     }
 }
 
@@ -156,73 +165,6 @@ pub struct TransferProgress {
     pub bytes_received: u64,
 }
 
-/// The sender's assertion that a transfer is complete.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(rename_all = "camelCase", deny_unknown_fields)]
-pub struct TransferComplete {
-    /// Which transfer.
-    pub transfer_id: TransferId,
-    /// The digest, repeated. The receiver compares it with the one in the request rather than
-    /// trusting the later message alone.
-    pub digest: SriDigest,
-}
-
-/// Why a transfer ended badly.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(rename_all = "snake_case")]
-#[non_exhaustive]
-pub enum TransferAbortReason {
-    /// The user stopped it.
-    UserCancelled,
-    /// The bytes did not match the declared digest.
-    DigestMismatch,
-    /// The object is larger than the receiver accepts.
-    TooLarge,
-    /// A read or write failed.
-    IoError,
-    /// No progress for longer than the idle timeout.
-    IdleTimeout,
-    /// The transfer ran longer than the total timeout.
-    TotalTimeout,
-    /// The receiver declined.
-    PeerRejected,
-}
-
-impl TransferAbortReason {
-    /// Whether restarting could help.
-    ///
-    /// The distinction drives whether the interface offers a retry button: offering one for a digest
-    /// mismatch would invite the user to repeat a failure that will happen again.
-    #[must_use]
-    pub const fn is_retryable(self) -> bool {
-        matches!(self, Self::IoError | Self::IdleTimeout | Self::TotalTimeout)
-    }
-
-    /// The wire name.
-    #[must_use]
-    pub const fn as_str(self) -> &'static str {
-        match self {
-            Self::UserCancelled => "user_cancelled",
-            Self::DigestMismatch => "digest_mismatch",
-            Self::TooLarge => "too_large",
-            Self::IoError => "io_error",
-            Self::IdleTimeout => "idle_timeout",
-            Self::TotalTimeout => "total_timeout",
-            Self::PeerRejected => "peer_rejected",
-        }
-    }
-}
-
-/// A transfer being given up on.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(rename_all = "camelCase", deny_unknown_fields)]
-pub struct TransferAbort {
-    /// Which transfer.
-    pub transfer_id: TransferId,
-    /// Why.
-    pub reason: TransferAbortReason,
-}
-
 /// The sliding window a transfer keeps in flight.
 ///
 /// A window rather than a block-at-a-time loop because the loop's throughput is bounded by the
@@ -238,7 +180,10 @@ pub struct TransferWindow {
 
 impl Default for TransferWindow {
     fn default() -> Self {
-        Self { in_flight: 32, chunk_size: limits::MAX_CHUNK_LEN as u32 }
+        Self {
+            in_flight: 32,
+            chunk_size: limits::MAX_CHUNK_LEN as u32,
+        }
     }
 }
 

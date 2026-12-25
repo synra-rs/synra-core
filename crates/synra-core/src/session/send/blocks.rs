@@ -35,7 +35,7 @@ pub(super) fn propose_with_approval(
     wait_for_approval: bool,
 ) -> Result<SessionEvent, SessionError> {
     let mut request = sender.request();
-    request.wait_for_approval = wait_for_approval;
+    request.wait_for_approval |= wait_for_approval;
     let envelope = envelope_for(
         Message::Request,
         link.local(),

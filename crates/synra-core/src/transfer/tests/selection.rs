@@ -2,6 +2,10 @@ use crate::transfer::{DEFAULT_CHUNK_SIZE, TransferSender};
 use std::fs::{self, File};
 use synra_protocol::session::TransferMeta;
 
+fn owner() -> synra_protocol::PluginId {
+    synra_protocol::PluginId::parse("@test/receiver").unwrap()
+}
+
 #[test]
 fn path_replacement_cannot_redirect_a_selected_file_or_its_repairs() {
     let dir = tempfile::tempdir().unwrap();
@@ -10,11 +14,11 @@ fn path_replacement_cannot_redirect_a_selected_file_or_its_repairs() {
     let file = File::open(&path).unwrap();
     fs::rename(&path, dir.path().join("moved")).unwrap();
     fs::write(&path, b"other").unwrap();
-    let sender = TransferSender::from_selection(file, "chosen.txt", 5, || false).unwrap();
+    let sender = TransferSender::from_selection(file, "chosen.txt", 5, owner(), || false).unwrap();
     assert_eq!(sender.read_block(0).unwrap(), b"hello");
     assert_eq!(sender.read_block(0).unwrap(), b"hello");
     assert!(matches!(sender.request().meta,
-        TransferMeta::Attachment { file_name, .. } if file_name == "chosen.txt"));
+        TransferMeta::PluginFile { file_name, plugin_id } if file_name == "chosen.txt" && plugin_id == owner()));
 }
 
 #[test]
@@ -27,6 +31,7 @@ fn refuse_an_in_place_edit_before_giving_that_block_to_the_socket() {
         File::open(&path).unwrap(),
         "data.bin",
         bytes.len() as u64,
+        owner(),
         || false,
     )
     .unwrap();
@@ -48,8 +53,14 @@ fn reject_changed_size_paths_and_cancelled_scans_before_proposing() {
         ("data", 4, true),
     ] {
         assert!(
-            TransferSender::from_selection(File::open(&path).unwrap(), label, size, || cancel)
-                .is_err()
+            TransferSender::from_selection(
+                File::open(&path).unwrap(),
+                label,
+                size,
+                owner(),
+                || cancel
+            )
+            .is_err()
         );
     }
 }

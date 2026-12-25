@@ -63,7 +63,7 @@ impl TransferSender {
     /// [`TransferError::Read`] when the file cannot be read, and [`TransferError::ChunkSize`] for an unusable size.
     pub fn open(path: &Path, chunk_size: u32) -> Result<Self, TransferError> {
         let source = Source::open(path)?;
-        Self::prepare(source, chunk_size, None)
+        Self::prepare(source, chunk_size, None, None)
     }
 
     /// Prepare the actual file selected by a user, without reopening a path or copying the file.
@@ -76,16 +76,23 @@ impl TransferSender {
         file: std::fs::File,
         name: &str,
         expected_size: u64,
+        plugin: synra_protocol::PluginId,
         cancelled: impl Fn() -> bool,
     ) -> Result<Self, TransferError> {
         let source = Source::selected(file, name, expected_size)?;
-        Self::prepare(source, super::DEFAULT_CHUNK_SIZE, Some(&cancelled))
+        Self::prepare(
+            source,
+            super::DEFAULT_CHUNK_SIZE,
+            Some(&cancelled),
+            Some(plugin),
+        )
     }
 
     fn prepare(
         mut source: Source,
         chunk_size: u32,
         cancelled: Option<&dyn Fn() -> bool>,
+        plugin: Option<synra_protocol::PluginId>,
     ) -> Result<Self, TransferError> {
         let byte_length = source.len;
         let blocks = plan_blocks(byte_length, chunk_size)?;
@@ -101,10 +108,16 @@ impl TransferSender {
             blocks,
             sent: ProgressBitmap::empty(total),
             kind: TransferKind::Attachment,
-            meta: TransferMeta::Attachment {
-                file_name,
-                mime_type: None,
-                context_id: None,
+            meta: match plugin {
+                Some(plugin_id) => TransferMeta::PluginFile {
+                    plugin_id,
+                    file_name,
+                },
+                None => TransferMeta::Attachment {
+                    file_name,
+                    mime_type: None,
+                    context_id: None,
+                },
             },
             sync_session_id: None,
         })
@@ -136,6 +149,10 @@ impl TransferSender {
         Ok(sender)
     }
 
+    pub(crate) const fn requires_approval(&self) -> bool {
+        matches!(self.meta, TransferMeta::PluginFile { .. })
+    }
+
     /// The request that announces this transfer to the other side.
     ///
     /// What it carries — the kind and the metadata — is what the receiver acts on: where the bytes go, what the file
@@ -143,7 +160,7 @@ impl TransferSender {
     #[must_use]
     pub fn request(&self) -> TransferRequest {
         TransferRequest {
-            wait_for_approval: false,
+            wait_for_approval: self.requires_approval(),
             transfer_id: self.transfer_id,
             kind: self.kind,
             byte_length: self.byte_length,

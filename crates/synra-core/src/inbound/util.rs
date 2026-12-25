@@ -55,10 +55,21 @@ pub(super) fn request_of(
             message: "request",
             why: "the envelope carries no payload".to_owned(),
         })?;
-    serde_json::from_str(raw.get()).map_err(|error| crate::SessionError::Payload {
-        message: "request",
-        why: error.to_string(),
-    })
+    let request: TransferRequest =
+        serde_json::from_str(raw.get()).map_err(|error| crate::SessionError::Payload {
+            message: "request",
+            why: error.to_string(),
+        })?;
+    if matches!(
+        request.meta,
+        synra_protocol::session::TransferMeta::PluginFile { .. }
+    ) {
+        return Err(crate::SessionError::Payload {
+            message: "request",
+            why: "plugin files require a paired plugin channel".to_owned(),
+        });
+    }
+    Ok(request)
 }
 
 /// The name an incoming transfer takes in the inbox.
