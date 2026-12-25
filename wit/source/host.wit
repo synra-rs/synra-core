@@ -151,6 +151,7 @@ interface host {
     /// The guest cannot choose a path, supply contents, or redirect the file after approval.
     /// Returns a transfer ID. Completion requires a separate verified receipt.
     /// @capability("file:transfer:send")
+    /// @receiver-capability("file:transfer:receive")
     transfer-send: func(file-handle: string) -> outcome;
 
     /// Request the current selection for the direct sender only. Returns a request

@@ -181,6 +181,7 @@ fn the_dangerous_capabilities_are_each_their_own() {
         "platform:share-selection",
         "platform:paste-clipboard",
         "file:transfer:selection",
+        "file:transfer:receive",
         "storage:local:read",
         "storage:local:write",
         "storage:secure:read",

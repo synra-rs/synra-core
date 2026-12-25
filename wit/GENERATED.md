@@ -6,7 +6,7 @@ export share (2 function(s))
 export actions (1 function(s))
 export views (4 function(s))
 export gestures (1 function(s))
-32 gated function(s), 9 ungated, 29 distinct capabilit(ies)
+32 gated function(s), 9 ungated, 30 distinct capabilit(ies)
 
 ungated:
   env-sdk-version: reads a fact about the environment
@@ -63,6 +63,7 @@ capabilities:
   device:send:*
   event:emit:*
   file:transfer:read
+  file:transfer:receive
   file:transfer:selection
   file:transfer:send
   log:*

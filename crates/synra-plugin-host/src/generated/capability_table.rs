@@ -71,6 +71,7 @@ pub const CAPABILITIES: &[&str] = &[
     "device:send:*",
     "event:emit:*",
     "file:transfer:read",
+    "file:transfer:receive",
     "file:transfer:selection",
     "file:transfer:send",
     "log:*",
