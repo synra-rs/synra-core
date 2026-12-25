@@ -5,33 +5,11 @@ use super::{
 };
 use synra_plugin_api::view::GroupRole;
 
-#[derive(ComponentType, Lift, Clone, Copy)]
-#[component(enum)]
-#[repr(u8)]
-enum Role {
-    #[component(name = "section")]
-    Section,
-    #[component(name = "item-list")]
-    ItemList,
-    #[component(name = "menu")]
-    Menu,
-    #[component(name = "action-row")]
-    ActionRow,
-    #[component(name = "device")]
-    Device,
-    #[component(name = "copy")]
-    Copy,
-    #[component(name = "paste")]
-    Paste,
-    #[component(name = "upload")]
-    Upload,
-    #[component(name = "download")]
-    Download,
-}
+use crate::engine::wasmtime_backend::bindings::synra::plugin::types::GroupRole as Role;
 
 #[derive(ComponentType, Lift)]
 #[component(record)]
-pub(super) struct Group {
+pub(in crate::engine::wasmtime_backend::invoke::views) struct Group {
     role: Role,
     children: WasmList<u32>,
 }
