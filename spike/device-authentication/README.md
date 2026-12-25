@@ -1,10 +1,10 @@
 # Device authentication spike — 2026-10-26
 
 > Historical experiment. Current device communication uses plain TCP; the production authentication module
-> described below was removed from the MVP. See the [current implementation](https://github.com/synra-rs/design-docs/blob/main/CURRENT-STATE.md).
+> described below was removed from the MVP. See the [current implementation](https://github.com/synra-rs/design-docs/blob/main/2026-10-14-architecture-and-contracts/CURRENT-STATE.md).
 
 This detached crate tests the transport choice required by
-[ADR-017](../../../design-docs/20-adr.md) and [roadmap D1](../../../design-docs/19-roadmap.md).
+[ADR-017](https://github.com/synra-rs/design-docs/blob/main/2026-10-14-architecture-and-contracts/20-adr.md) and [roadmap D1](https://github.com/synra-rs/design-docs/blob/main/2026-10-14-architecture-and-contracts/19-roadmap.md).
 It is not linked into either host and does not make the existing TCP transport authenticated.
 
 ## Hypothesis and scope
@@ -71,7 +71,7 @@ The lockfile fixes the spike's dependency graph independently of the production 
 **Historical production follow-up (2026-10-26):** the workspace then contained
 `synra-net::authentication`, with device-named credentials,
 exact certificate pins, a bounded approved-peer list and a total handshake deadline. Its Windows tests and Android
-compile/link evidence are recorded [separately](../../../design-docs/history/2026-10-26-device-authentication.md).
+compile/link evidence are recorded [separately](https://github.com/synra-rs/design-docs/blob/main/2026-10-25-history/2026-10-26-device-authentication.md).
 The limitations below describe this isolated experiment and the product state at that date;
 they are not the current implementation roadmap.
 
