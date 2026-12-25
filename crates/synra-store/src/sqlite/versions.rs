@@ -91,6 +91,7 @@ impl PluginVersionRecord<'_> {
         if let Some(signer) = self.signer {
             super::publishers::remember(transaction, signer, self.installed_ms)?;
         }
+        super::files::bind(transaction, self)?;
         Ok(())
     }
 }

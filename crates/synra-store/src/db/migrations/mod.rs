@@ -10,6 +10,7 @@ pub struct Migration {
     pub statements: &'static [&'static str],
 }
 
+mod files;
 mod initial;
 mod plugin;
 mod tail;
@@ -41,6 +42,7 @@ pub const MIGRATIONS: &[Migration] = &[
     V17,
     V18,
     V19,
+    files::V20,
 ];
 
 /// The schema version this build expects.

@@ -34,6 +34,7 @@ use crate::records::RowError;
 mod audit;
 mod connection;
 mod devices;
+pub mod files;
 mod identities;
 mod intents;
 mod migrations;
