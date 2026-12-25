@@ -1,12 +1,12 @@
 synra:plugin@1.0.0
 world plugin
-import host (41 function(s))
+import host (48 function(s))
 export lifecycle (5 function(s))
 export share (2 function(s))
 export actions (1 function(s))
 export views (4 function(s))
 export gestures (1 function(s))
-32 gated function(s), 9 ungated, 30 distinct capabilit(ies)
+39 gated function(s), 9 ungated, 36 distinct capabilit(ies)
 
 ungated:
   env-sdk-version: reads a fact about the environment
@@ -28,6 +28,12 @@ gated:
   device-plugin-status: device:send:*
   device-send: device:send:*
   event-emit: event:emit:*
+  file-export: file:private:export
+  file-import: file:private:import
+  file-info: file:private:list
+  file-list: file:private:list
+  file-remove: file:private:remove
+  file-reveal: file:private:reveal
   input-session: device:input
   log: log:*
   network-fetch: network:fetch:*
@@ -48,7 +54,8 @@ gated:
   storage-keys: storage:local:read
   storage-quota: storage:local:read
   storage-set: storage:local:write
-  transfer-cancel: file:transfer:send
+  transfer-cancel: file:transfer:cancel
+  transfer-list: file:transfer:read
   transfer-selection: file:transfer:send
   transfer-send: file:transfer:send
   transfer-status: file:transfer:read
@@ -62,6 +69,12 @@ capabilities:
   device:list
   device:send:*
   event:emit:*
+  file:private:export
+  file:private:import
+  file:private:list
+  file:private:remove
+  file:private:reveal
+  file:transfer:cancel
   file:transfer:read
   file:transfer:receive
   file:transfer:selection

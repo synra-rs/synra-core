@@ -2,7 +2,7 @@ use super::arguments::{
     DeclareArguments, EventArguments, InvokeArguments, KeyValue, LogArguments, SendArguments,
 };
 use super::helpers::json_array;
-use super::{CallError, CallResult, HostCalls, PlatformAction};
+use super::{CallError, CallResult, FileCall, HostCalls, PlatformAction};
 
 fn opaque_id<T: std::str::FromStr + std::fmt::Display>(argument: &str) -> Result<T, CallError> {
     argument
@@ -206,6 +206,18 @@ impl HostCalls<'_> {
                 .transfer_cancel(plugin, opaque_id(argument)?)
                 .map(|()| String::new()),
             "transfer-status" => host.transfer_status(plugin, opaque_id(argument)?),
+            "transfer-list" => host.transfer_list(plugin),
+            "file-list" => {
+                let cursor = (!argument.is_empty())
+                    .then(|| opaque_id(argument))
+                    .transpose()?;
+                host.private_file(plugin, FileCall::List(cursor))
+            }
+            "file-info" => host.private_file(plugin, FileCall::Info(opaque_id(argument)?)),
+            "file-import" => host.private_file(plugin, FileCall::Import(opaque_id(argument)?)),
+            "file-export" => host.private_file(plugin, FileCall::Export(opaque_id(argument)?)),
+            "file-reveal" => host.private_file(plugin, FileCall::Reveal(opaque_id(argument)?)),
+            "file-remove" => host.private_file(plugin, FileCall::Remove(opaque_id(argument)?)),
 
             // ── Platform ──────────────────────────────────────────────────────────────────────────────
             "platform-open-url" => self.platform(PlatformAction::OpenUrl, argument),

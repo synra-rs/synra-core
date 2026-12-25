@@ -2,6 +2,37 @@ use synra_protocol::ids::{PluginId, RequestId, TransferId};
 
 use super::{CallError, PlatformAction};
 
+/// A host-issued identifier never determines which installation is calling.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum FileCall {
+    /// List a bounded page of private files. The first cursor is empty.
+    List(Option<RequestId>),
+    /// Look up one published file belonging to this installation.
+    Info(RequestId),
+    /// Consume an approved local selection without sending it.
+    Import(RequestId),
+    /// Request a user-chosen destination for a private copy.
+    Export(RequestId),
+    /// Ask the foreground platform to locate the private copy.
+    Reveal(RequestId),
+    /// Remove one private copy without touching user exports.
+    Remove(RequestId),
+}
+
+impl FileCall {
+    /// Permission to revalidate against live grants when using a retained handle.
+    #[must_use]
+    pub const fn permission(self) -> &'static str {
+        match self {
+            Self::List(_) | Self::Info(_) => "file:private:list",
+            Self::Import(_) => "file:private:import",
+            Self::Export(_) => "file:private:export",
+            Self::Reveal(_) => "file:private:reveal",
+            Self::Remove(_) => "file:private:remove",
+        }
+    }
+}
+
 /// What a host can do for a plugin.
 ///
 /// # Why every function here is semantic rather than mechanical
@@ -128,7 +159,10 @@ pub trait Host: Send + Sync {
         _plugin: &PluginId,
         _max_open: u32,
     ) -> Result<RequestId, CallError> {
-        Err(CallError::new(CallError::NOT_IMPLEMENTED, "no foreground file provider"))
+        Err(CallError::new(
+            CallError::NOT_IMPLEMENTED,
+            "no foreground file provider",
+        ))
     }
     /// Cancel an outgoing transfer owned by the caller.
     fn transfer_cancel(&self, _plugin: &PluginId, _id: TransferId) -> Result<(), CallError> {
@@ -137,7 +171,21 @@ pub trait Host: Send + Sync {
             "transfer cancellation is unavailable",
         ))
     }
-    /// How an outgoing transfer owned by the caller is going.
+    /// Execute a private file operation under the calling installation.
+    fn private_file(&self, _plugin: &PluginId, _call: FileCall) -> Result<String, CallError> {
+        Err(CallError::new(
+            CallError::NOT_IMPLEMENTED,
+            "private files unavailable",
+        ))
+    }
+    /// List the installation's current and recent transfer tasks.
+    fn transfer_list(&self, _plugin: &PluginId) -> Result<String, CallError> {
+        Err(CallError::new(
+            CallError::NOT_IMPLEMENTED,
+            "task list unavailable",
+        ))
+    }
+    /// How a transfer owned by the caller is going.
     fn transfer_status(&self, _plugin: &PluginId, _id: TransferId) -> Result<String, CallError> {
         Err(CallError::new(
             CallError::NOT_IMPLEMENTED,

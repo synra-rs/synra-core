@@ -411,13 +411,41 @@ interface host {
     /// @receiver-capability("file:transfer:selection")
     transfer-selection: func() -> outcome;
 
-    /// Request cancellation of this plugin's own outgoing transfer.
-    /// @capability("file:transfer:send")
+    /// Cancel this plugin's own pending or running task.
+    /// @capability("file:transfer:cancel")
     transfer-cancel: func(transfer-id: string) -> outcome;
 
     /// Read this plugin's transfer state and byte counts, without paths or addresses.
     /// @capability("file:transfer:read")
     transfer-status: func(transfer-id: string) -> outcome;
+
+    /// List this installation's live and recent tasks.
+    /// @capability("file:transfer:read")
+    transfer-list: func() -> outcome;
+
+    /// List a bounded page of private files. The first cursor is empty.
+    /// @capability("file:private:list")
+    file-list: func(before: string) -> outcome;
+
+    /// Look up one published file belonging to this installation.
+    /// @capability("file:private:list")
+    file-info: func(file-id: string) -> outcome;
+
+    /// Consume an approved local selection without sending it.
+    /// @capability("file:private:import")
+    file-import: func(handle: string) -> outcome;
+
+    /// Request a user-chosen destination for a private copy.
+    /// @capability("file:private:export")
+    file-export: func(file-id: string) -> outcome;
+
+    /// Ask the foreground platform to locate the private copy.
+    /// @capability("file:private:reveal")
+    file-reveal: func(file-id: string) -> outcome;
+
+    /// Remove one private copy without touching user exports.
+    /// @capability("file:private:remove")
+    file-remove: func(file-id: string) -> outcome;
 
     // ── platform:* ──────────────────────────────────────────────────────────────────────────────────
     //

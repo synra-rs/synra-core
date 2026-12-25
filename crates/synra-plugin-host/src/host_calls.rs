@@ -48,7 +48,7 @@ mod session;
 pub use errors::{CallError, CallResult};
 #[cfg(test)]
 pub(crate) use helpers::{json_array, json_string};
-pub use host::Host;
+pub use host::{FileCall, Host};
 pub use platform::PlatformAction;
 
 /// What one host call is checked against.

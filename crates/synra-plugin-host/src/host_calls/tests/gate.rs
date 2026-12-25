@@ -61,6 +61,13 @@ fn a_gated_call_without_the_capability_is_refused_and_does_not_reach_the_host() 
         ("synra:plugin/host#transfer-selection", ""),
         ("synra:plugin/host#transfer-cancel", "invalid"),
         ("synra:plugin/host#transfer-status", "invalid"),
+        ("synra:plugin/host#transfer-list", ""),
+        ("synra:plugin/host#file-list", "invalid"),
+        ("synra:plugin/host#file-info", "invalid"),
+        ("synra:plugin/host#file-import", "invalid"),
+        ("synra:plugin/host#file-export", "invalid"),
+        ("synra:plugin/host#file-reveal", "invalid"),
+        ("synra:plugin/host#file-remove", "invalid"),
         (
             "synra:plugin/host#action-declare",
             r#"{"name":"n","schema":"{}"}"#,

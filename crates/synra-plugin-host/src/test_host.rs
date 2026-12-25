@@ -214,6 +214,18 @@ impl Host for Stub {
         self.record("transfer-cancel", &id.to_string());
         Ok(())
     }
+    fn transfer_list(&self, _plugin: &PluginId) -> Result<String, CallError> {
+        self.record("transfer-list", "");
+        Ok("[]".into())
+    }
+    fn private_file(
+        &self,
+        _plugin: &PluginId,
+        call: crate::host_calls::FileCall,
+    ) -> Result<String, CallError> {
+        self.record("private-file", call.permission());
+        Ok(String::new())
+    }
     fn transfer_status(
         &self,
         _plugin: &PluginId,

@@ -46,6 +46,11 @@ fn every_function_in_the_contract_reaches_the_host_rather_than_an_unknown_functi
         ("secret-delete", "token"),
         ("network-fetch", r#"{"url":"https://example"}"#),
         ("network-websocket", "wss://example"),
+        ("file-info", "00000000-0000-4000-8000-000000000001"),
+        ("file-import", "00000000-0000-4000-8000-000000000001"),
+        ("file-export", "00000000-0000-4000-8000-000000000001"),
+        ("file-reveal", "00000000-0000-4000-8000-000000000001"),
+        ("file-remove", "00000000-0000-4000-8000-000000000001"),
         ("transfer-send", "00000000-0000-4000-8000-000000000001"),
         ("transfer-status", "00000000-0000-4000-8000-000000000002"),
         ("transfer-cancel", "00000000-0000-4000-8000-000000000002"),
@@ -188,6 +193,9 @@ fn every_action_shaped_name_is_one_the_contract_declares() {
         "storage-quota",
         "secret-get",
         "transfer-status",
+        "transfer-list",
+        "file-list",
+        "file-info",
         "platform-read-clipboard",
         "action-list",
     ];
@@ -207,7 +215,7 @@ fn the_host_implements_every_function_the_contract_declares_and_no_others() {
     assert_eq!(implemented.len(), provided().len());
     // The count is written down as well as derived, because a *contract* change is a decision rather than a
     // consequence: a function added to the WIT file without anybody noticing is what this number is here to catch.
-    assert_eq!(implemented.len(), 41, "the contract's own count");
+    assert_eq!(implemented.len(), 48, "the contract's own count");
     for (function, import) in &implemented {
         assert!(
             import.ends_with(&format!("#{function}")),

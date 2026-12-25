@@ -62,10 +62,24 @@ pub trait Host {
     fn transfer_send(file_handle: String) -> Outcome;
     /// `transfer-selection`. Requires `file:transfer:send`. The contract documents it.
     fn transfer_selection() -> Outcome;
-    /// `transfer-cancel`. Requires `file:transfer:send`. The contract documents it.
+    /// `transfer-cancel`. Requires `file:transfer:cancel`. The contract documents it.
     fn transfer_cancel(transfer_id: String) -> Outcome;
     /// `transfer-status`. Requires `file:transfer:read`. The contract documents it.
     fn transfer_status(transfer_id: String) -> Outcome;
+    /// `transfer-list`. Requires `file:transfer:read`. The contract documents it.
+    fn transfer_list() -> Outcome;
+    /// `file-list`. Requires `file:private:list`. The contract documents it.
+    fn file_list(before: String) -> Outcome;
+    /// `file-info`. Requires `file:private:list`. The contract documents it.
+    fn file_info(file_id: String) -> Outcome;
+    /// `file-import`. Requires `file:private:import`. The contract documents it.
+    fn file_import(handle: String) -> Outcome;
+    /// `file-export`. Requires `file:private:export`. The contract documents it.
+    fn file_export(file_id: String) -> Outcome;
+    /// `file-reveal`. Requires `file:private:reveal`. The contract documents it.
+    fn file_reveal(file_id: String) -> Outcome;
+    /// `file-remove`. Requires `file:private:remove`. The contract documents it.
+    fn file_remove(file_id: String) -> Outcome;
     /// `platform-open-url`. Requires `platform:open-url`. The contract documents it.
     fn platform_open_url(url: String) -> Outcome;
     /// `platform-open-path`. Requires `platform:open-path`. The contract documents it.

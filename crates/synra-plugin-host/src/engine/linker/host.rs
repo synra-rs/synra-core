@@ -73,6 +73,12 @@ impl host::Host for StoreData {
         secret_delete => "secret-delete",
         network_fetch => "network-fetch",
         network_websocket => "network-websocket",
+        file_list => "file-list",
+        file_info => "file-info",
+        file_import => "file-import",
+        file_export => "file-export",
+        file_reveal => "file-reveal",
+        file_remove => "file-remove",
         transfer_send => "transfer-send",
         transfer_cancel => "transfer-cancel",
         transfer_status => "transfer-status",
@@ -147,6 +153,10 @@ impl host::Host for StoreData {
             "platform-capabilities",
             "",
         )?)?)
+    }
+
+    fn transfer_list(&mut self) -> wasmtime::Result<Outcome> {
+        Ok(outcome(self, "transfer-list", ""))
     }
 
     fn transfer_selection(&mut self) -> wasmtime::Result<Outcome> {

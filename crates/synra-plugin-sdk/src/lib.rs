@@ -94,6 +94,7 @@ pub use generated::bindings::synra::plugin::types::{
 pub mod views;
 
 pub mod devices;
+pub mod files;
 pub mod requests;
 pub mod transfers;
 

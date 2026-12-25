@@ -1,6 +1,12 @@
 //! File operations use different identifiers for jobs and selection requests.
 use crate::{Error, Outcome, host};
 
+/// Read the current and recent jobs of this installation.
+#[must_use]
+pub fn list() -> Outcome {
+    host::transfer_list()
+}
+
 /// A job that supports progress and cancellation.
 #[derive(Debug, PartialEq, Eq)]
 pub struct TransferId(String);

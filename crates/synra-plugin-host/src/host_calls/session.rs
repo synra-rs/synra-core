@@ -82,7 +82,9 @@ impl<'a> HostCalls<'a> {
         if import_name.starts_with("synra:plugin/host#event-emit") {
             return RateKind::Events;
         }
-        if import_name.starts_with("synra:plugin/host#transfer") {
+        if import_name.starts_with("synra:plugin/host#transfer")
+            || import_name.starts_with("synra:plugin/host#file-")
+        {
             return RateKind::FsOps;
         }
         if import_name.starts_with("synra:plugin/host#platform") {
