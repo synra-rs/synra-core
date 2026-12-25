@@ -16,7 +16,7 @@ pub struct Contributions {
         skip_serializing_if = "Vec::is_empty"
     )]
     pub home: Vec<SlotAction>,
-    /// Opens the host inbox from the contributing plugin's toolbar.
+    /// Invokes a local binding on the contributing plugin's current page.
     #[serde(
         rename = "plugin.actions",
         default,
@@ -42,6 +42,9 @@ pub struct SlotAction {
     pub default_visible: bool,
     /// Navigation destination checked against the slot.
     pub command: ActionCommand,
+    /// A local view binding. Only valid on a plugin toolbar.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub binding: Option<String>,
 }
 
 /// Host surface, independent of which system permissions are granted.
@@ -60,9 +63,9 @@ pub enum ActionCommand {
     /// Open only the declaring plugin.
     #[serde(rename = "open")]
     Open,
-    /// Navigate to the host inbox without exposing its contents to the guest.
-    #[serde(rename = "host.openInbox")]
-    OpenInbox,
+    /// Invoke a declared local interaction in the current plugin.
+    #[serde(rename = "plugin.invoke")]
+    Invoke,
 }
 
 /// Semantic host glyphs.
@@ -73,8 +76,8 @@ pub enum ActionIcon {
     Application,
     /// Two opposing arrows.
     ArrowLeftRight,
-    /// Incoming files.
-    Inbox,
+    /// A folder or collection.
+    Folder,
     /// Keyboard shortcuts.
     Keyboard,
 }
@@ -86,13 +89,13 @@ impl Contributions {
 
     pub(in crate::manifest) fn validate(
         &self,
-        has_view: bool,
+        view: Option<&super::NativeView>,
         locales: Option<&Map<String, Value>>,
     ) -> Result<(), ManifestError> {
-        if !self.is_empty() && !has_view {
+        if !self.is_empty() && view.is_none() {
             return Err(invalid("navigation requires runtime.view"));
         }
-        for command in [ActionCommand::Open, ActionCommand::OpenInbox] {
+        for command in [ActionCommand::Open, ActionCommand::Invoke] {
             let entries = self.slot(command);
             if entries.len() > 1 {
                 return Err(invalid("only one action per slot is supported"));
@@ -104,6 +107,16 @@ impl Contributions {
                     || (action.default_visible && command != ActionCommand::Open)
                 {
                     return Err(invalid("invalid command or visibility for slot"));
+                }
+                match (&action.binding, command) {
+                    (None, ActionCommand::Open) => {}
+                    (Some(binding), ActionCommand::Invoke)
+                        if view.is_some_and(|v| v.bindings.contains(binding)) => {}
+                    _ => {
+                        return Err(invalid(
+                            "expected a declared local binding on plugin.actions only",
+                        ));
+                    }
                 }
                 match action.platforms.as_slice() {
                     [_] => {}
@@ -127,7 +140,7 @@ impl Contributions {
     fn slot(&self, command: ActionCommand) -> &[SlotAction] {
         match command {
             ActionCommand::Open => &self.home,
-            ActionCommand::OpenInbox => &self.plugin,
+            ActionCommand::Invoke => &self.plugin,
         }
     }
 }
@@ -136,7 +149,7 @@ impl ActionCommand {
     const fn translation(self) -> &'static str {
         match self {
             Self::Open => "homeAction",
-            Self::OpenInbox => "pluginAction",
+            Self::Invoke => "pluginAction",
         }
     }
 }

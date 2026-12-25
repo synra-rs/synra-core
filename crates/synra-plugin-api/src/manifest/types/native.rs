@@ -13,6 +13,13 @@ pub struct NativeView {
     /// Local bindings, independent of externally callable actions.
     #[serde(default)]
     pub bindings: Vec<String>,
+    /// A local entry for files shared by the operating system. Never inferred from controls.
+    #[serde(
+        default,
+        rename = "sharedFile",
+        skip_serializing_if = "Option::is_none"
+    )]
+    pub shared_file: Option<String>,
     /// Additional components needed on each renderer.
     #[serde(default, skip_serializing_if = "ViewRequirements::is_empty")]
     pub components: ViewRequirements,

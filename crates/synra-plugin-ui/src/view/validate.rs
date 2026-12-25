@@ -84,12 +84,21 @@ impl View {
     fn check_links(&self) -> Result<(), InvalidView> {
         let count = self.nodes.len();
         let mut visited = HashSet::with_capacity(count);
+        let mut navigation = HashSet::new();
+        if matches!(
+            self.component(self.root),
+            Some(Component::Navigation { .. })
+        ) {
+            return Err(InvalidView::Navigation);
+        }
         let mut pending = vec![(self.root, 1)];
         visited.insert(self.root);
         while let Some((id, depth)) = pending.pop() {
             let component = self.component(id).ok_or(InvalidView::MissingNode)?;
             let children = match component {
-                Component::Column(children) | Component::Grid { children, .. } => children,
+                Component::Column(children)
+                | Component::Group { children, .. }
+                | Component::Grid { children, .. } => children,
                 _ => continue,
             };
             if depth >= MAX_DEPTH {
@@ -98,6 +107,14 @@ impl View {
             for &child in children {
                 // Mark before scheduling, so repeated edges cannot inflate the work list.
                 let child_node = self.component(child).ok_or(InvalidView::MissingNode)?;
+                if let Component::Navigation { back, enabled, .. } = child_node
+                    && (id != self.root
+                        || !matches!(component, Component::Column(_))
+                        || (*back && !enabled)
+                        || !navigation.insert(*back))
+                {
+                    return Err(InvalidView::Navigation);
+                }
                 if matches!(component, Component::Grid { .. })
                     && !matches!(child_node, Component::Button { .. })
                 {
@@ -119,6 +136,10 @@ impl View {
 const fn feature(component: &Component) -> Option<ViewFeature> {
     match component {
         Component::Column(_)
+        | Component::Group { .. }
+        | Component::Feedback(_)
+        | Component::Progress(_)
+        | Component::Navigation { .. }
         | Component::Button { .. }
         | Component::Status(_)
         | Component::Text(_) => None,
@@ -140,20 +161,25 @@ fn validate_component(
         {
             Err(InvalidView::Grid)
         }
-        Component::Column(ids) | Component::Grid { children: ids, .. } => {
+        Component::Column(ids)
+        | Component::Group { children: ids, .. }
+        | Component::Grid { children: ids, .. } => {
             if !(1..=MAX_CHILDREN).contains(&ids.len()) {
                 return Err(InvalidView::Children);
             }
             Ok(0)
         }
         Component::Text(text) => label_size(text, MAX_PARAGRAPH_BYTES),
-        Component::Status(text) => label_size(text, MAX_LABEL_BYTES),
+        Component::Status(text) | Component::Feedback(text) => label_size(text, MAX_LABEL_BYTES),
+        Component::Progress(0..=100) => Ok(0),
+        Component::Progress(_) => Err(InvalidView::InvalidLabel),
         Component::GestureSurface { .. } => Ok(0),
         Component::SelectFile { binding, .. } => {
             check_binding(binding, bindings)?;
             Ok(0)
         }
-        Component::RequestFile { label, binding, .. }
+        Component::Navigation { label, binding, .. }
+        | Component::RequestFile { label, binding, .. }
         | Component::Button { label, binding, .. }
         | Component::EditText { label, binding, .. } => {
             check_binding(binding, bindings)?;

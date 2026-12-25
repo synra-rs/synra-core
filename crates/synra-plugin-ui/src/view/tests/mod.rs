@@ -1,8 +1,9 @@
+mod features;
 mod gestures;
 mod grid;
 mod limits;
+mod navigation;
 mod text_entry;
-mod features;
 
 use super::{Component, InvalidView, Node, Tree};
 

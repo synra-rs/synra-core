@@ -22,11 +22,56 @@ pub const MAX_SUBMISSION_BYTES: u32 = 4096;
 /// Editors retain local undo history and input method state.
 pub const MAX_EDITORS: usize = 8;
 
+/// Layout roles with host-provided visual treatment. None changes permissions.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum GroupRole {
+    /// Labelled group of controls.
+    Section,
+    /// List of records in reading order.
+    ItemList,
+    /// Actions for the selected record.
+    Menu,
+    /// Primary control with detail and related actions.
+    ActionRow,
+    /// Device summary.
+    Device,
+    /// Copy action.
+    Copy,
+    /// Paste action.
+    Paste,
+    /// Upload action.
+    Upload,
+    /// Download action.
+    Download,
+}
+
 /// A semantic control. Presentation, accessibility and system effects belong to the host.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Component {
     /// Ordered, nonempty group of child IDs.
     Column(Box<[u32]>),
+    /// Ordered children with a controlled layout.
+    Group {
+        /// Layout and optional icon.
+        role: GroupRole,
+        /// Ordered child IDs.
+        children: Box<[u32]>,
+    },
+    /// Determinate percentage, zero through one hundred.
+    Progress(u8),
+    /// Short message about a recent action.
+    Feedback(Arc<str>),
+    /// One local navigation control in the root column.
+    Navigation {
+        /// True for system back, false for a manifest toolbar action.
+        back: bool,
+        /// Child page title or toolbar label.
+        label: Arc<str>,
+        /// Only enabled entries may be invoked.
+        enabled: bool,
+        /// Local event declared by this view.
+        binding: Box<str>,
+    },
     /// A bounded set of action buttons in reading order.
     Grid {
         /// Preferred number of columns on a sufficiently wide surface.

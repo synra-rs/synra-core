@@ -24,7 +24,7 @@ impl Manifest {
         self.check_identity()?;
         self.check_runtime(context)?;
         self.contributes
-            .validate(self.runtime.view.is_some(), self.locales.as_ref())?;
+            .validate(self.runtime.view.as_ref(), self.locales.as_ref())?;
         let capabilities = self.check_capabilities()?;
         self.check_names()?;
         self.check_events()?;

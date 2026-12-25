@@ -1,5 +1,6 @@
 //! Budget all guest-owned children and labels before copying any list.
 use super::{CallOutcome, ComponentType, Lift, Store, StoreData, WasmList};
+mod layout;
 use synra_plugin_api::manifest::MAX_NAME_LEN;
 use synra_plugin_api::view::{
     Component, MAX_CHILDREN, MAX_LABEL_BYTES, MAX_NODES, MAX_PARAGRAPH_BYTES, MAX_SUBMISSION_BYTES,
@@ -41,6 +42,16 @@ pub(super) enum Control {
     GestureSurface(GestureArea),
     #[component(name = "request-file")]
     RequestFile(FileRequest),
+    #[component(name = "group")]
+    Group(layout::Group),
+    #[component(name = "progress")]
+    Progress(u8),
+    #[component(name = "feedback")]
+    Feedback(WasmList<u8>),
+    #[component(name = "header-action")]
+    HeaderAction(Button),
+    #[component(name = "back")]
+    Back(Button),
 }
 
 #[derive(ComponentType, Lift)]
@@ -132,6 +143,13 @@ impl GuestTree {
                         children: children(&grid.children, store, &mut edges_left)?,
                     }
                 }
+                Control::Group(group) => group.copy(store, &mut edges_left)?,
+                Control::Progress(value) => Component::Progress(value),
+                Control::Feedback(bytes) => Component::Feedback(
+                    label(&bytes, store, MAX_LABEL_BYTES, &mut text_left)?.into(),
+                ),
+                Control::HeaderAction(button) => button.navigation(false, store, &mut text_left)?,
+                Control::Back(button) => button.navigation(true, store, &mut text_left)?,
                 Control::Text(bytes) => Component::Text(
                     label(&bytes, store, MAX_PARAGRAPH_BYTES, &mut text_left)?.into(),
                 ),

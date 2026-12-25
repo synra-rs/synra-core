@@ -9,7 +9,7 @@ mod tests;
 
 use std::collections::HashMap;
 pub use synra_plugin_api::view::{
-    Component, MAX_CHILDREN, MAX_DEPTH, MAX_EDITORS, MAX_LABEL_BYTES, MAX_NODES,
+    Component, GroupRole, MAX_CHILDREN, MAX_DEPTH, MAX_EDITORS, MAX_LABEL_BYTES, MAX_NODES,
     MAX_PARAGRAPH_BYTES, MAX_SUBMISSION_BYTES, MAX_TEXT_BYTES, Node, valid_submission,
 };
 
@@ -34,6 +34,9 @@ pub enum InvalidView {
     /// Empty or oversized tree.
     #[error("invalid view node count")]
     Size,
+    /// Invalid or ambiguous toolbar or back control.
+    #[error("invalid view navigation")]
+    Navigation,
     /// Ambiguous identity.
     #[error("duplicate view node")]
     DuplicateId,
@@ -91,10 +94,31 @@ impl View {
         })
     }
 
+    /// The unique root toolbar or back control, with its current label and binding.
+    pub fn navigation(&self, back: bool) -> Option<(u32, &str, &str, bool)> {
+        let Component::Column(ids) = self.component(self.root)? else {
+            return None;
+        };
+        ids.iter().find_map(|&id| match self.component(id)? {
+            Component::Navigation {
+                back: kind,
+                label,
+                binding,
+                enabled,
+            } if *kind == back => Some((id, label.as_ref(), binding.as_ref(), *enabled)),
+            _ => None,
+        })
+    }
+
     /// Resolve an enabled control against this snapshot, ignoring any caller-supplied name.
     pub fn activation(&self, id: u32) -> Option<&str> {
         match self.component(id)? {
             Component::Button {
+                enabled: true,
+                binding,
+                ..
+            }
+            | Component::Navigation {
                 enabled: true,
                 binding,
                 ..

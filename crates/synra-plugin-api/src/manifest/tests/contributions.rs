@@ -4,12 +4,12 @@ use serde_json::{Value, json};
 
 fn document() -> Value {
     let mut doc: Value = serde_json::from_str(MINIMAL).unwrap();
-    doc["runtime"]["view"] = json!({"protocol":1,"entry":"main"});
+    doc["runtime"]["view"] = json!({"protocol":1,"entry":"main","bindings":["showFiles"]});
     doc["contributes"] = json!({
         "home.actions":[{"id":"transfer","title":"传文件","icon":"arrow-left-right",
             "command":"open","platforms":["mobile"],"defaultVisible":true}],
-        "plugin.actions":[{"id":"files","title":"文件","icon":"inbox",
-            "command":"host.openInbox","platforms":["desktop","mobile"]}]
+        "plugin.actions":[{"id":"files","title":"文件","icon":"folder",
+            "command":"plugin.invoke","binding":"showFiles","platforms":["desktop","mobile"]}]
     });
     doc["locales"] = json!({"en":{"homeAction":"Transfer","pluginAction":"Files"}});
     doc
@@ -38,7 +38,7 @@ fn slots_are_localised_navigation_without_share_handlers() {
             .is_none()
     );
     let (_, label) = m
-        .slot_action(ActionCommand::OpenInbox, ActionPlatform::Desktop, "zh")
+        .slot_action(ActionCommand::Invoke, ActionPlatform::Desktop, "zh")
         .unwrap();
     assert_eq!(label, "文件");
     assert_eq!(
@@ -72,6 +72,16 @@ fn invalid_or_ambiguous_navigation_is_rejected() {
         doc["contributes"]["home.actions"][0][key] = value;
         assert!(!valid(&doc), "{key}");
     }
+    for bad in [Value::Null, json!("undeclared")] {
+        let mut wrong = document();
+        wrong["contributes"]["plugin.actions"][0]["binding"] = bad;
+        assert!(!valid(&wrong));
+    }
+    let mut share = document();
+    share["runtime"]["view"]["sharedFile"] = json!("other");
+    assert!(!valid(&share));
+    share["runtime"]["view"]["sharedFile"] = json!("showFiles");
+    assert!(valid(&share));
     let mut duplicate = document();
     let first = duplicate["contributes"]["home.actions"][0].clone();
     duplicate["contributes"]["home.actions"] = json!([first, first]);

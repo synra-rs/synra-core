@@ -1,7 +1,8 @@
 pub use crate::exports::synra::plugin::views::Guest;
 pub use crate::generated::bindings::synra::plugin::types::{
-    ButtonGrid, FileButton, FileRequest, GestureArea, Interaction, TextEntry, ViewButton,
-    ViewContext, ViewControl, ViewEffect, ViewError, ViewInput, ViewNode, ViewTree,
+    ButtonGrid, FileButton, FileRequest, GestureArea, GroupRole, Interaction, TextEntry,
+    ViewButton, ViewContext, ViewControl, ViewEffect, ViewError, ViewGroup, ViewInput, ViewNode,
+    ViewTree,
 };
 
 impl ViewEffect {
@@ -13,6 +14,66 @@ impl ViewEffect {
 }
 
 impl ViewNode {
+    /// Typed layout independent of the IDs used for interactions.
+    #[must_use]
+    pub fn group(id: u32, role: GroupRole, children: impl Into<Vec<u32>>) -> Self {
+        Self {
+            id,
+            control: ViewControl::Group(ViewGroup {
+                role,
+                children: children.into(),
+            }),
+        }
+    }
+
+    /// A determinate percent, clamped to the display range.
+    #[must_use]
+    pub fn progress(id: u32, percent: u8) -> Self {
+        Self {
+            id,
+            control: ViewControl::Progress(percent.min(100)),
+        }
+    }
+
+    /// An inline status for a recent action.
+    #[must_use]
+    pub fn feedback(id: u32, text: impl Into<String>) -> Self {
+        Self {
+            id,
+            control: ViewControl::Feedback(text.into().into_bytes()),
+        }
+    }
+
+    /// Return from the current child page. The title appears in the host's header.
+    #[must_use]
+    pub fn back(id: u32, title: impl Into<String>, binding: impl Into<String>) -> Self {
+        Self {
+            id,
+            control: ViewControl::Back(ViewButton {
+                label: title.into().into_bytes(),
+                binding: binding.into().into_bytes(),
+                enabled: true,
+            }),
+        }
+    }
+
+    /// A toolbar command linked to a declared plugin action.
+    #[must_use]
+    pub fn header_action(
+        id: u32,
+        label: impl Into<String>,
+        binding: impl Into<String>,
+        enabled: bool,
+    ) -> Self {
+        Self {
+            id,
+            control: ViewControl::HeaderAction(ViewButton {
+                label: label.into().into_bytes(),
+                binding: binding.into().into_bytes(),
+                enabled,
+            }),
+        }
+    }
     /// Request one native capture area for one or two contacts. The host checks
     /// the current session and peer before delivering anything to `gestures::Guest`.
     pub fn gesture_surface(id: u32, target: impl Into<String>, limit: u8) -> Self {

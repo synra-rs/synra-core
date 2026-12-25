@@ -75,6 +75,24 @@ interface types {
         limit: u8,
     }
 
+    /// Native layout and icon roles, independent of node IDs and translated labels.
+    enum group-role {
+        section,
+        item-list,
+        menu,
+        action-row,
+        device,
+        copy,
+        paste,
+        upload,
+        download,
+    }
+
+    record view-group {
+        role: group-role,
+        children: list<u32>,
+    }
+
     /// Containers refer to other records in the same flat table.
     variant view-control {
         column(list<u32>),
@@ -86,6 +104,13 @@ interface types {
         grid(button-grid),
         gesture-surface(gesture-area),
         request-file(file-request),
+        group(view-group),
+        progress(u8),
+        feedback(list<u8>),
+        /// A root-level toolbar action bound to the manifest's local command.
+        header-action(view-button),
+        /// The label is the child page title. Pressing back invokes this binding.
+        back(view-button),
     }
 
     record view-node {

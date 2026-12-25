@@ -40,6 +40,13 @@ impl Manifest {
                     });
                 }
             }
+            if let Some(binding) = &view.shared_file
+                && !names.contains(binding.as_str())
+            {
+                return Err(ManifestError::Malformed(
+                    "sharedFile must name a declared binding".into(),
+                ));
+            }
         }
 
         if let Some(present) = &context.present_artifacts {
