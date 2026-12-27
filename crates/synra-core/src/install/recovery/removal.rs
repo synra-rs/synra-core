@@ -8,7 +8,7 @@ use std::{
 use synra_protocol::PluginId;
 use synra_store::{SynraDb, sanitise_component};
 
-use super::{check_owner, directory, staging_root};
+use super::{directory, staging_root};
 #[cfg(test)]
 use crate::install::writing::faults::{self, Boundary};
 
@@ -26,6 +26,27 @@ pub(super) fn owner(name: &str) -> Option<PluginId> {
 pub(in crate::install) fn pending(staging: &Path, id: &PluginId) -> bool {
     !matches!(slot(staging, id).symlink_metadata(),
         Err(error) if error.kind() == io::ErrorKind::NotFound)
+}
+
+// Removal and its crash recovery need only the owner. Retired actions can
+// make the full manifest unreadable even though the installed ID is intact.
+fn check_removal_owner(directory: &Path, id: &PluginId) -> io::Result<()> {
+    #[derive(serde::Deserialize)]
+    struct Owner {
+        id: PluginId,
+    }
+
+    let text = crate::install::read_document(directory.join("manifest.json"))?;
+    // Serde also accepts positional arrays for structs. Require a named ID
+    // in a JSON object and let the derived reader reject duplicate IDs.
+    if !text.trim_start().starts_with('{') {
+        return Err(io::Error::other("expected a manifest object"));
+    }
+    let owner: Owner = serde_json::from_str(&text).map_err(io::Error::other)?;
+    if owner.id != *id {
+        return Err(io::Error::other("unexpected package in removal directory"));
+    }
+    Ok(())
 }
 
 /// The database removal committed. A remaining directory may need cleanup on restart.
@@ -65,7 +86,7 @@ pub fn uninstall_disabled(
     let removed = slot(&staging, id);
     let moved = directory(plugins)? && directory(&target)?;
     if moved {
-        check_owner(&target, id)?;
+        check_removal_owner(&target, id)?;
         fs::rename(&target, &removed)?;
         #[cfg(test)]
         faults::checkpoint(Boundary::RemovalStaged);
@@ -109,7 +130,7 @@ pub(super) fn recover(
     if !directory(&removed)? {
         return Ok(());
     }
-    check_owner(&removed, id)?;
+    check_removal_owner(&removed, id)?;
     if db
         .plugin_is_installed(id.as_str())
         .map_err(io::Error::other)?
