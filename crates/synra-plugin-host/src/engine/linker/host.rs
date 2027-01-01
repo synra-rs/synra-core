@@ -78,6 +78,7 @@ impl host::Host for StoreData {
         file_import => "file-import",
         file_export => "file-export",
         file_reveal => "file-reveal",
+        file_open => "file-open",
         file_remove => "file-remove",
         transfer_send => "transfer-send",
         transfer_cancel => "transfer-cancel",

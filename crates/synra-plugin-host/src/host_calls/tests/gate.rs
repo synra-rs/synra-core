@@ -67,6 +67,7 @@ fn a_gated_call_without_the_capability_is_refused_and_does_not_reach_the_host() 
         ("synra:plugin/host#file-import", "invalid"),
         ("synra:plugin/host#file-export", "invalid"),
         ("synra:plugin/host#file-reveal", "invalid"),
+        ("synra:plugin/host#file-open", "invalid"),
         ("synra:plugin/host#file-remove", "invalid"),
         (
             "synra:plugin/host#action-declare",

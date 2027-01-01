@@ -217,6 +217,7 @@ impl HostCalls<'_> {
             "file-import" => host.private_file(plugin, FileCall::Import(opaque_id(argument)?)),
             "file-export" => host.private_file(plugin, FileCall::Export(opaque_id(argument)?)),
             "file-reveal" => host.private_file(plugin, FileCall::Reveal(opaque_id(argument)?)),
+            "file-open" => host.private_file(plugin, FileCall::Open(opaque_id(argument)?)),
             "file-remove" => host.private_file(plugin, FileCall::Remove(opaque_id(argument)?)),
 
             // ── Platform ──────────────────────────────────────────────────────────────────────────────

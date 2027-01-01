@@ -15,6 +15,8 @@ pub enum FileCall {
     Export(RequestId),
     /// Ask the foreground platform to locate the private copy.
     Reveal(RequestId),
+    /// Hand one private file to the system viewer on an explicit press.
+    Open(RequestId),
     /// Remove one private copy without touching user exports.
     Remove(RequestId),
 }
@@ -28,6 +30,7 @@ impl FileCall {
             Self::Import(_) => "file:private:import",
             Self::Export(_) => "file:private:export",
             Self::Reveal(_) => "file:private:reveal",
+            Self::Open(_) => "file:private:open",
             Self::Remove(_) => "file:private:remove",
         }
     }

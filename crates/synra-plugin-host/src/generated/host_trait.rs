@@ -78,6 +78,8 @@ pub trait Host {
     fn file_export(file_id: String) -> Outcome;
     /// `file-reveal`. Requires `file:private:reveal`. The contract documents it.
     fn file_reveal(file_id: String) -> Outcome;
+    /// `file-open`. Requires `file:private:open`. The contract documents it.
+    fn file_open(file_id: String) -> Outcome;
     /// `file-remove`. Requires `file:private:remove`. The contract documents it.
     fn file_remove(file_id: String) -> Outcome;
     /// `platform-open-url`. Requires `platform:open-url`. The contract documents it.

@@ -467,6 +467,10 @@ interface host {
     /// @capability("file:private:reveal")
     file-reveal: func(file-id: string) -> outcome;
 
+    /// Ask the foreground platform to open the private copy with a system app.
+    /// @capability("file:private:open")
+    file-open: func(file-id: string) -> outcome;
+
     /// Remove one private copy without touching user exports.
     /// @capability("file:private:remove")
     file-remove: func(file-id: string) -> outcome;

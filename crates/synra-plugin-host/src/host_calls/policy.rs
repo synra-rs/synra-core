@@ -53,6 +53,7 @@ impl HostCalls<'_> {
         "file-import",
         "file-export",
         "file-reveal",
+        "file-open",
         "file-remove",
         "platform-open-url",
         "platform-open-path",

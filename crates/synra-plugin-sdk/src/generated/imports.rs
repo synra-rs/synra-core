@@ -80,6 +80,8 @@ pub const FILE_IMPORT_IMPORT: &str = "synra:plugin/host#file-import";
 pub const FILE_EXPORT_IMPORT: &str = "synra:plugin/host#file-export";
 /// The import name for `file-reveal`.
 pub const FILE_REVEAL_IMPORT: &str = "synra:plugin/host#file-reveal";
+/// The import name for `file-open`.
+pub const FILE_OPEN_IMPORT: &str = "synra:plugin/host#file-open";
 /// The import name for `file-remove`.
 pub const FILE_REMOVE_IMPORT: &str = "synra:plugin/host#file-remove";
 /// The import name for `platform-open-url`.

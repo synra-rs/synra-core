@@ -36,6 +36,12 @@ impl FileId {
         host::file_reveal(&self.0)
     }
 
+    /// Ask the foreground platform to open the private copy with a system app.
+    #[must_use]
+    pub fn open(&self) -> Outcome {
+        host::file_open(&self.0)
+    }
+
     /// Remove one private copy without touching user exports.
     #[must_use]
     pub fn remove(&self) -> Outcome {
