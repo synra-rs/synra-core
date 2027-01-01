@@ -102,3 +102,71 @@ fn a_device_that_was_seen_again_counts_as_recent() {
     assert_eq!(left.len(), 1);
     assert_eq!(left[0].display_name, "familiar", "the one that came back");
 }
+
+#[test]
+fn forgetting_one_sighting_survives_a_late_flush_but_allows_rediscovery() {
+    let db = migrated();
+    let mut row = heard("one", 100);
+    let mut other = heard("two", 200);
+    other.display_name.clone_from(&row.display_name);
+    db.record_seen_device(&row).unwrap();
+    db.record_seen_device(&other).unwrap();
+    let id = row.device_id.as_str();
+    assert!(!db.forget_seen_device(id, "stale name").unwrap());
+    row.seen_at_ms = 300;
+    db.flush_seen_device(&row).unwrap();
+    assert_eq!(db.seen_device(id).unwrap().unwrap().last_seen_ms, 300);
+    assert!(db.forget_seen_device(id, &row.display_name).unwrap());
+    assert!(!db.forget_seen_device(id, &row.display_name).unwrap());
+    db.flush_seen_device(&row).unwrap();
+    assert!(db.seen_device(id).unwrap().is_none());
+    assert!(db.seen_device(&other.device_id).unwrap().is_some());
+    db.record_seen_device(&row).unwrap();
+    assert_eq!(db.seen_device(id).unwrap().unwrap().first_seen_ms, 300);
+}
+
+#[test]
+fn forgetting_history_is_atomic_and_never_sweeps_unconfirmed_rows() {
+    let db = migrated();
+    let [first, second, other] = ["one", "two", "three"].map(|name| heard(name, 100));
+    for row in [&first, &second, &other] {
+        db.record_seen_device(row).unwrap();
+    }
+    let a = (first.device_id.as_str(), first.display_name.as_str());
+    let b = (second.device_id.as_str(), second.display_name.as_str());
+    assert!(!db.forget_seen_devices(&[a, (b.0, "renamed")]).unwrap());
+    assert_eq!(db.seen_devices().unwrap().len(), 3);
+    assert!(db.forget_seen_devices(&[a, b]).unwrap());
+    db.flush_seen_device(&first).unwrap();
+    let left = db.seen_devices().unwrap();
+    assert_eq!(left.len(), 1);
+    assert_eq!(left[0].device_id, other.device_id);
+}
+
+#[test]
+fn a_relationship_protects_the_underlying_sighting() {
+    let db = migrated();
+    let seen = heard("one", 100);
+    db.record_seen_device(&seen).unwrap();
+    let peer = crate::Paired {
+        device_id: seen.device_id,
+        display_name: seen.display_name,
+        platform: seen.platform,
+        features: "[]".into(),
+        address: None,
+        paired_at_ms: 200,
+    };
+    db.pair_device(&peer).unwrap();
+    assert!(
+        !db.forget_seen_device(&peer.device_id, &peer.display_name)
+            .unwrap()
+    );
+    assert!(db.is_paired_with(&peer.device_id).unwrap());
+    db.block_device(&peer).unwrap();
+    assert!(
+        !db.forget_seen_device(&peer.device_id, &peer.display_name)
+            .unwrap()
+    );
+    assert!(db.paired_device(&peer.device_id).unwrap().unwrap().blocked);
+    assert!(db.seen_device(&peer.device_id).unwrap().is_some());
+}

@@ -67,6 +67,59 @@ impl SynraDb {
         })
     }
 
+    /// Remove only the confirmed discovery record. A paired or blocked peer
+    /// must be managed through the separate relationship commands.
+    ///
+    /// # Errors
+    /// Returns a statement error if the device tables cannot be accessed.
+    pub fn forget_seen_device(&self, id: &str, name: &str) -> Result<bool, DbError> {
+        self.forget_seen_devices(&[(id, name)])
+    }
+
+    /// Remove exactly the reviewed records. Roll back the entire batch if
+    /// any device is missing, renamed, paired or blocked.
+    ///
+    /// # Errors
+    /// Returns a statement error if the transaction cannot complete.
+    pub fn forget_seen_devices(&self, rows: &[(impl AsRef<str>, &str)]) -> Result<bool, DbError> {
+        timed_write!(self, "device", {
+            let operation = || -> rusqlite::Result<bool> {
+                let tx = self.connection.unchecked_transaction()?;
+                let mut delete = tx.prepare(
+                    "DELETE FROM devices_seen WHERE device_id = ?1 AND display_name = ?2 \
+                     AND NOT EXISTS (SELECT 1 FROM paired_devices WHERE device_id = ?1)",
+                )?;
+                for (id, name) in rows {
+                    if delete.execute(params![id.as_ref(), name])? != 1 {
+                        return Ok(false);
+                    }
+                }
+                drop(delete);
+                tx.commit()?;
+                Ok(!rows.is_empty())
+            };
+            operation().map_err(|error| DbError::Statement {
+                why: error.to_string(),
+            })
+        })
+    }
+
+    /// Flush a cached timestamp without recreating a forgotten sighting.
+    ///
+    /// # Errors
+    /// Returns a statement error if discovery history cannot be updated.
+    pub fn flush_seen_device(&self, seen: &Seen) -> Result<(), DbError> {
+        timed_write!(self, "device", {
+            self.connection
+                .execute(
+                    "UPDATE devices_seen SET last_seen_ms = MAX(last_seen_ms, ?2) WHERE device_id = ?1",
+                    params![seen.device_id, seen.seen_at_ms],
+                )
+                .map(|_| ())
+                .map_err(|error| DbError::Statement { why: error.to_string() })
+        })
+    }
+
     /// Read one paired device without materializing the discovery history.
     ///
     /// # Errors
