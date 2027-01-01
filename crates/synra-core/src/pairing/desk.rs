@@ -128,6 +128,7 @@ impl Desk {
             return Err(Refused::AlreadyPaired);
         }
         let ask = Ask {
+            replacing: None,
             id: synra_protocol::RequestId::new(),
             code,
             peer,

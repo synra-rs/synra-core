@@ -51,18 +51,28 @@ pub(crate) fn persist(
     let Ok(db) = synra_store::SynraDb::open(&data_dir.join(synra_store::DB_FILE_NAME)) else {
         return false;
     };
+    let record = record(device_id, display_name, platform, address, now_ms);
+    db.insert_channel_pair(&record, keys).unwrap_or(false)
+}
+
+pub(crate) fn record(
+    device_id: DeviceId,
+    display_name: &str,
+    platform: PlatformKind,
+    address: Option<String>,
+    now_ms: i64,
+) -> synra_store::Paired {
     let platform = match platform {
         PlatformKind::Android => "android",
         PlatformKind::Ios => "ios",
         _ => "desktop",
     };
-    let record = synra_store::Paired {
+    synra_store::Paired {
         device_id: device_id.to_string(),
         display_name: display_name.to_owned(),
         platform: platform.to_owned(),
         features: "[]".to_owned(),
         address,
         paired_at_ms: now_ms,
-    };
-    db.insert_channel_pair(&record, keys).unwrap_or(false)
+    }
 }

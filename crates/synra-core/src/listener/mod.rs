@@ -38,6 +38,7 @@ mod messages;
 mod pairing;
 mod pull;
 mod push;
+pub mod revocation;
 pub use pull::{FileIssue, MAX_REQUESTED_FILE};
 pub use push::FilePush;
 mod traffic;

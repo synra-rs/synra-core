@@ -65,6 +65,10 @@ pub fn receive_request(
     if envelope.from != peer {
         return Err("request identity does not match the handshake".into());
     }
+    if envelope.event.as_str() == super::revocation::EVENT {
+        let outcome = super::revocation::receive(&mut link, &envelope, data_dir);
+        return Ok(IncomingRequest::Pairing(outcome));
+    }
     if envelope.event.as_str() == synra_protocol::pairing::PAIR_REQUEST {
         let desk = host.lock().pairing();
         return Ok(IncomingRequest::Pairing(answer_pairing(

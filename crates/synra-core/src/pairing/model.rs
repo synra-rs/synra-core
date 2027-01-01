@@ -39,6 +39,8 @@ pub struct Ask {
     pub id: synra_protocol::RequestId,
     /// 对方屏幕上的码，本机要显示给用户。
     pub code: PairCode,
+    /// Timestamp of the existing relationship this prompt would replace.
+    pub replacing: Option<i64>,
     /// 发起方。
     pub peer: DeviceId,
     /// 发起方自称的名称。

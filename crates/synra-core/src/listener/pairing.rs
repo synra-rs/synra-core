@@ -13,6 +13,10 @@ pub enum PairingResult {
     NotPaired,
     /// A new relationship was written to this profile.
     Paired,
+    /// The user explicitly confirmed a new channel for this known device.
+    Repaired(synra_protocol::DeviceId),
+    /// The previous channel authenticated its own removal.
+    Unpaired(synra_protocol::DeviceId),
     /// The user accepted but the peer disconnected before the reply.
     ReplyFailed,
     /// A newer relationship won the race or the database refused the write.
@@ -32,7 +36,7 @@ pub(super) fn answer_pairing(
     data_dir: &Path,
     peer: &synra_protocol::ids::DeviceId,
 ) -> PairingResult {
-    if envelope.reply_to.is_some() || envelope.from != *peer {
+    if envelope.target != link.local() || envelope.reply_to.is_some() || envelope.from != *peer {
         return PairingResult::NotPaired;
     }
     let Some(request) = envelope.payload.as_ref().and_then(|raw| {
@@ -48,11 +52,22 @@ pub(super) fn answer_pairing(
         send_pair_answer(link, peer, false);
         return PairingResult::NotPaired;
     };
-    let known = synra_store::SynraDb::open(&data_dir.join(synra_store::DB_FILE_NAME))
-        .and_then(|db| db.paired_device(&request.from.to_string()));
-    let Ok(None) = known else {
-        send_pair_answer(link, peer, false);
-        return PairingResult::NotPaired;
+    let Ok(db) = synra_store::SynraDb::open(&data_dir.join(synra_store::DB_FILE_NAME)) else {
+        return PairingResult::StoreFailed;
+    };
+    let id = peer.to_string();
+    let previous = match db.paired_device(&id) {
+        Ok(None) => None,
+        Ok(Some(row)) if !row.blocked => {
+            let Ok(Some(keys)) = db.channel_keys(&id) else {
+                return PairingResult::NotPaired;
+            };
+            Some((row.paired_at_ms, keys))
+        }
+        _ => {
+            send_pair_answer(link, peer, false);
+            return PairingResult::NotPaired;
+        }
     };
     let Ok(name) = crate::identity::check_display_name(&request.display_name) else {
         send_pair_answer(link, peer, false);
@@ -63,7 +78,13 @@ pub(super) fn answer_pairing(
     else {
         return PairingResult::NotPaired;
     };
-    let Ok(ask) = desk.receive(code, request.from, name, request.platform, false) else {
+    let Ok(ask) = desk.receive_verified(
+        code,
+        request.from,
+        name,
+        request.platform,
+        previous.as_ref().map(|p| p.0),
+    ) else {
         send_pair_answer(link, peer, false);
         return PairingResult::NotPaired;
     };
@@ -100,19 +121,32 @@ pub(super) fn answer_pairing(
     if !sent {
         return PairingResult::ReplyFailed;
     }
-    if !crate::pairing_record::persist(
-        data_dir,
-        request.from,
+    let record = crate::pairing_record::record(
+        *peer,
         &ask.peer_name,
         request.platform,
         None,
         synra_store::sqlite::now_ms(),
-        Some(&keys),
-    ) {
-        return PairingResult::StoreFailed;
-    }
+    );
+    let outcome = if let Some((_, old)) = previous {
+        if !db
+            .replace_channel_pair(&record, &old, &keys)
+            .unwrap_or(false)
+        {
+            return PairingResult::StoreFailed;
+        }
+        PairingResult::Repaired(*peer)
+    } else {
+        if !db
+            .insert_channel_pair(&record, Some(&keys))
+            .unwrap_or(false)
+        {
+            return PairingResult::StoreFailed;
+        }
+        PairingResult::Paired
+    };
     desk.recorded();
-    PairingResult::Paired
+    outcome
 }
 
 /// 一条配对连接只回答一次。发送失败时接收方不能写入配对记录。

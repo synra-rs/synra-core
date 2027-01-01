@@ -25,6 +25,26 @@ impl Pending {
 }
 
 impl Service {
+    // Mark a replacement before publishing the prompt to any observer.
+    pub(crate) fn receive_verified(
+        &self,
+        code: synra_protocol::pairing::PairCode,
+        peer: synra_protocol::DeviceId,
+        name: String,
+        platform: synra_protocol::session::PlatformKind,
+        replacing: Option<i64>,
+    ) -> Result<Ask, Refused> {
+        let mut desk = self.desk();
+        let mut prompt = desk.receive(code, peer, name, platform, false, Instant::now())?;
+        if let super::super::model::State::Asked { ask, .. } = &mut desk.state {
+            ask.replacing = replacing;
+            prompt.replacing = replacing;
+        }
+        drop(desk);
+        self.bump();
+        Ok(prompt)
+    }
+
     // The initial offer is reserved while dialing. Display only the code
     // computed by both sides from the completed Noise transcript.
     pub(crate) fn confirm_code(

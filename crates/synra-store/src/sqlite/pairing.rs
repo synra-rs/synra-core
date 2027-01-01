@@ -12,6 +12,8 @@
 //! stale, and the user pairs it again. An `INSERT` that failed on the second attempt would turn a routine action into an
 //! error, and the useful state — the new token, the new time — is exactly what the second pairing establishes.
 
+mod revocation;
+
 use rusqlite::params;
 
 use super::{DbError, SynraDb};

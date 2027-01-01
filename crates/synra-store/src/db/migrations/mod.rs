@@ -43,6 +43,22 @@ pub const MIGRATIONS: &[Migration] = &[
     V18,
     V19,
     files::V20,
+    Migration {
+        version: 21,
+        name: "pairing revocations",
+        statements: &[
+            "CREATE TABLE pairing_revocations (
+                device_id TEXT PRIMARY KEY NOT NULL,
+                receipt TEXT NOT NULL,
+                packet BLOB NOT NULL CHECK(length(packet) BETWEEN 1 AND 128)
+            )",
+            "CREATE TRIGGER clear_revocation_on_pair AFTER INSERT ON paired_devices
+             BEGIN DELETE FROM pairing_revocations WHERE device_id=NEW.device_id; END",
+            "CREATE TRIGGER clear_revocation_on_block AFTER UPDATE OF blocked ON paired_devices
+             WHEN NEW.blocked=1
+             BEGIN DELETE FROM pairing_revocations WHERE device_id=NEW.device_id; END",
+        ],
+    },
 ];
 
 /// The schema version this build expects.
@@ -75,4 +91,3 @@ pub const PRAGMAS: &[(&str, &str)] = &[
     // 256 MiB of memory-mapped reads: the database is small, and mapping it removes a copy from every read.
     ("mmap_size", "268435456"),
 ];
-
