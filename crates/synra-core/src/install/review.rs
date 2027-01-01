@@ -16,6 +16,7 @@ pub struct ReviewedPackage {
     previous: Option<String>,
     revision: Option<i64>,
     fingerprint: Option<String>,
+    manual: bool,
 }
 
 fn error(reason: impl Into<String>) -> InstallRefusal {
@@ -65,7 +66,10 @@ pub(super) fn review_directory(
     if current.is_some() != revision.is_some() {
         return Err(error("inconsistent installation metadata"));
     }
-    if let Some(old) = &current {
+    let manual = matches!(origin, Origin::Manual(_));
+    if let Some(old) = &current
+        && !manual
+    {
         let order = synra_plugin_api::manifest::compare_versions(&manifest.version, &old.version)
             .map_err(|e| error(e.to_string()))?;
         if !order.is_gt() {
@@ -93,6 +97,7 @@ pub(super) fn review_directory(
     }
     Ok(ReviewedPackage {
         prepared,
+        manual,
         fingerprint,
         revision,
         previous: current.map(|v| v.version),
@@ -134,7 +139,7 @@ impl ReviewedPackage {
     /// Recheck authority after background preparation and again before writing.
     ///
     /// # Errors
-    /// Refuses stale decisions, active instances and revoked keys.
+    /// Refuses stale decisions, revoked keys and active instances outside manual review.
     pub fn revalidate(&self, db: &SynraDb) -> Result<(), InstallRefusal> {
         let manifest = &self.prepared.manifest;
         let id = manifest.id.as_str();
@@ -148,7 +153,7 @@ impl ReviewedPackage {
         {
             return Err(error("installation changed since review"));
         }
-        if authority.is_some_and(|a| a.enabled) {
+        if !self.manual && authority.is_some_and(|a| a.enabled) {
             return Err(error("disable the plugin before replacing it"));
         }
         if let Some(key) = &self.fingerprint {
@@ -176,7 +181,10 @@ impl ReviewedPackage {
         plugins: &Path,
         policy: synra_plugin_api::update::UpdatePolicy,
     ) -> Result<super::PreparedUpdate, InstallRefusal> {
-        if self.previous.is_none() || revision(db, self.manifest().id.as_str())? != self.revision {
+        if self.manual
+            || self.previous.is_none()
+            || revision(db, self.manifest().id.as_str())? != self.revision
+        {
             return Err(error(
                 "automatic replacement requires an unchanged installation",
             ));
@@ -187,7 +195,9 @@ impl ReviewedPackage {
     /// Commit the reviewed files. The caller serializes changes to the same profile.
     ///
     /// # Errors
-    /// Refuses stale decisions, active instances, revoked keys or failed writes.
+    /// Refuses stale decisions, revoked keys or failed writes. For manual overwrites
+    /// the host must exclude dispatch until the old runtime has been retired.
+    /// Other installation modes require a disabled plugin.
     pub fn install(
         self,
         db: &mut SynraDb,

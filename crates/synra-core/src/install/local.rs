@@ -13,6 +13,9 @@ use crate::transfer::ObjectDigest;
 pub enum PackageSource<'a> {
     /// A file chosen directly by the user.
     Local(&'a Path),
+    /// Interactive local install. The host must display the previous and proposed
+    /// versions, require confirmation, and exclude runtime dispatch during commit.
+    Manual(&'a Path),
     /// A completed transfer. Verify its exact contents before parsing ZIP metadata.
     Received {
         /// Local file saved by the transfer service.
@@ -29,7 +32,8 @@ impl PackageSource<'_> {
     /// No guest is executed and no authority is granted.
     ///
     /// # Errors
-    /// Rejects changed transfers, invalid archives, publisher changes and version regressions.
+    /// Rejects changed transfers, invalid archives and publisher changes. Only
+    /// [Self::Manual] allows overwriting the same version or restoring an older one.
     pub fn review(
         self,
         db: &SynraDb,
@@ -39,14 +43,14 @@ impl PackageSource<'_> {
         facts: HostFacts,
     ) -> Result<ReviewedPackage, InstallRefusal> {
         let path = match self {
-            Self::Local(path) | Self::Received { path, .. } => path,
+            Self::Local(path) | Self::Manual(path) | Self::Received { path, .. } => path,
         };
         unpack_checked(
             path,
             scratch,
             ArchiveLimits::package(),
             |bytes| match self {
-                Self::Local(_) => true,
+                Self::Local(_) | Self::Manual(_) => true,
                 Self::Received { size, digest, .. } => {
                     bytes.len() as u64 == size
                         && ObjectDigest::of(bytes).as_sri().to_string() == digest
@@ -61,7 +65,11 @@ impl PackageSource<'_> {
             };
             InstallRefusal::new(stage, error.to_string())
         })?;
-        review_directory(db, backend, scratch, Origin::Local(path), now_ms, facts)
+        let origin = match self {
+            Self::Manual(_) => Origin::Manual(path),
+            _ => Origin::Local(path),
+        };
+        review_directory(db, backend, scratch, origin, now_ms, facts)
     }
 }
 

@@ -15,6 +15,8 @@ pub(crate) enum Intent<'a> {
 #[derive(Clone, Copy)]
 pub(crate) enum Origin<'a> {
     Local(&'a Path),
+    /// Explicit local review with a separate overwrite confirmation.
+    Manual(&'a Path),
     Registry(&'a RegistrySource),
 }
 
@@ -50,7 +52,7 @@ impl Intent<'_> {
             Self::Review(origin) => origin,
         };
         let note = match source {
-            Origin::Local(path) => serde_json::json!({
+            Origin::Local(path) | Origin::Manual(path) => serde_json::json!({
                 "path": path.to_string_lossy(), "installedAtMs": now_ms
             }),
             Origin::Registry(registry) => serde_json::json!({

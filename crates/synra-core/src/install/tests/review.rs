@@ -173,3 +173,53 @@ fn direct_install_and_review_reject_the_same_downgrade_and_publisher_change() {
         );
     }
 }
+
+#[test]
+fn only_manual_review_can_replace_an_active_copy_without_advancing_version() {
+    use super::super::PackageSource;
+    let root = tempfile::tempdir().unwrap();
+    let source = root.path().join("source");
+    let archive = root.path().join("guest.synra");
+    let plugins = root.path().join("plugins");
+    write_source(&source);
+    let mut db = database();
+    let load = |db: &synra_store::SynraDb, package: PackageSource<'_>| {
+        let dir = tempfile::tempdir().unwrap();
+        package.review(db, &backend(), dir.path(), 1, HostFacts::desktop())
+    };
+    package_directory(&source, &archive).unwrap();
+    load(&db, PackageSource::Local(&archive))
+        .unwrap()
+        .install(&mut db, &plugins, 1)
+        .unwrap();
+    let id = "@acme/hello";
+    db.set_plugin_enabled(id, true, 2).unwrap();
+    let changed = manifest_version("1.0.0").replace("Hello", "Rebuilt");
+    fs::write(source.join("manifest.json"), &changed).unwrap();
+    package_directory(&source, &archive).unwrap();
+    assert!(load(&db, PackageSource::Local(&archive)).is_err());
+    let reviewed = load(&db, PackageSource::Manual(&archive)).unwrap();
+    let stale = load(&db, PackageSource::Manual(&archive)).unwrap();
+    assert_eq!(reviewed.previous_version(), Some("1.0.0"));
+    assert!(db.plugin_authority(id).unwrap().unwrap().enabled);
+    let installed = reviewed.install(&mut db, &plugins, 3).unwrap();
+    assert_eq!(
+        fs::read_to_string(installed.path.join("manifest.json")).unwrap(),
+        changed
+    );
+    let authority = db.plugin_authority(id).unwrap().unwrap();
+    assert!(!authority.enabled && !authority.trusted);
+    assert!(stale.revalidate(&db).is_err());
+
+    let older = manifest_version("0.8.0");
+    fs::write(source.join("manifest.json"), &older).unwrap();
+    package_directory(&source, &archive).unwrap();
+    assert!(load(&db, PackageSource::Manual(&archive)).is_ok());
+    fs::write(
+        source.join("manifest.json"),
+        older.replace("\"@acme\"", "\"@other\""),
+    )
+    .unwrap();
+    package_directory(&source, &archive).unwrap();
+    assert!(load(&db, PackageSource::Manual(&archive)).is_err());
+}
