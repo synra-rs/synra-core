@@ -1,6 +1,6 @@
-//! Page-local selection for native plugins targeting paired computers.
+//! Page-local selection for native plugins targeting paired devices.
 //! The caller supplies the authorized roster and owns all action and request state.
-use crate::{DeviceKind, DeviceTarget, Error, views::ViewError};
+use crate::{DeviceTarget, Error, views::ViewError};
 
 /// Why an authorized roster could not be read.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -25,7 +25,7 @@ impl From<Error> for RosterError {
 pub enum Refresh {
     /// A current list is available.
     Current,
-    /// The selected desktop was removed or went offline.
+    /// The selected target was removed or went offline.
     Lost,
     /// The host could not supply a list.
     Failed(RosterError),
@@ -39,18 +39,69 @@ impl Refresh {
     }
 }
 
+/// Why an action is unavailable, without conflating host support with consent.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Access {
+    /// This host has no adapter for the requested operation.
+    Unsupported,
+    /// The adapter exists but the plugin cannot use it.
+    Denied,
+    /// The operation can be requested. The host still checks each call.
+    Available,
+}
+
+impl Access {
+    /// Evaluate a capability from the host adapter inventory and current grant.
+    #[must_use]
+    pub fn resolve(adapters: &[String], name: &str, granted: bool) -> Self {
+        if !adapters.iter().any(|item| item == name) {
+            Self::Unsupported
+        } else if !granted {
+            Self::Denied
+        } else {
+            Self::Available
+        }
+    }
+
+    /// Query a named platform adapter immediately before use.
+    #[must_use]
+    pub fn current(name: &str) -> Self {
+        Self::resolve(
+            &crate::host::platform_capabilities(),
+            name,
+            crate::host::env_can(name),
+        )
+    }
+}
+
+/// Check the actual target of a previously rendered control before dispatch.
+///
+/// # Errors
+/// Rejects revoked list access, stale routes and unavailable device send grants.
+pub fn require_target(id: &str) -> Result<(), ViewError> {
+    if !crate::host::env_can(&format!("device:send:{id}")) {
+        return Err(ViewError::Rejected);
+    }
+    let peers = crate::host::device_list().map_err(|_| ViewError::Stale)?;
+    if peers.iter().any(|peer| peer.online && peer.id == id) {
+        Ok(())
+    } else {
+        Err(ViewError::Stale)
+    }
+}
+
 const PAGE_SIZE: usize = 6;
 
-/// Six desktop targets per page. No device is ever selected implicitly.
+/// Six paired targets per page. No device is ever selected implicitly.
 #[derive(Default)]
-pub struct DesktopPicker {
+pub struct DevicePicker {
     peers: Vec<DeviceTarget>,
     start: usize,
     selected: Option<usize>,
     error: Option<RosterError>,
 }
 
-impl DesktopPicker {
+impl DevicePicker {
     /// Keep a suspended identity private. It cannot be used for new actions.
     pub fn refresh(&mut self, roster: Result<Vec<DeviceTarget>, RosterError>) -> Refresh {
         match roster {
@@ -73,8 +124,7 @@ impl DesktopPicker {
     }
 
     /// Replace the list, preserving a live selection by identity across reordering.
-    fn update(&mut self, mut peers: Vec<DeviceTarget>) -> bool {
-        peers.retain(|peer| matches!(peer.kind, DeviceKind::Desktop));
+    fn update(&mut self, peers: Vec<DeviceTarget>) -> bool {
         let previous = self.online();
         let selected = previous.and_then(|old| {
             peers
@@ -96,7 +146,7 @@ impl DesktopPicker {
         self.error
     }
 
-    /// The selected online computer in the latest roster.
+    /// The selected online device in the latest roster.
     pub fn online(&self) -> Option<&DeviceTarget> {
         if self.error.is_some() {
             return None;
@@ -124,7 +174,7 @@ impl DesktopPicker {
         Ok(true)
     }
 
-    /// Whether there are no paired computers, including offline computers.
+    /// Whether there are no paired devices, including offline devices.
     pub const fn is_empty(&self) -> bool {
         self.error.is_some() || self.peers.is_empty()
     }
@@ -165,72 +215,15 @@ impl DesktopPicker {
     }
 }
 
-#[cfg(test)]
-mod tests {
-    use super::*;
-    use crate::DevicePlatform;
-
-    fn peer(id: usize, online: bool) -> DeviceTarget {
-        DeviceTarget {
-            id: id.to_string(),
-            name: "Office".into(),
-            kind: DeviceKind::Desktop,
-            platform: DevicePlatform::Desktop,
-            online,
-        }
-    }
-
-    #[test]
-    fn suspended_identity_requires_revalidation_and_denial_retires_it() {
-        let mut picker = DesktopPicker::default();
-        picker.refresh(Ok(vec![peer(1, true)]));
-        picker.select(0).unwrap();
-        assert!(!picker.refresh(Err(RosterError::Unavailable)).retired());
-        assert!(picker.online().is_none());
-        assert!(picker.visible().is_empty());
-        assert!(picker.select(0).is_err());
-        picker.refresh(Ok(vec![peer(2, true), peer(1, true)]));
-        assert_eq!(picker.online().unwrap().id, "1");
-        assert!(picker.refresh(Err(RosterError::Denied)).retired());
-        picker.refresh(Ok(vec![peer(1, true)]));
-        assert!(picker.online().is_none());
-    }
-
-    #[test]
-    fn reorder_follows_identity_and_reconnection_needs_a_new_choice() {
-        let mut picker = DesktopPicker::default();
-        assert!(!picker.update(vec![peer(1, true), peer(2, true)]));
-        assert!(picker.online().is_none());
-        assert!(picker.select(1).unwrap());
-        assert!(!picker.update(vec![peer(2, true), peer(1, true)]));
-        assert_eq!(picker.online().unwrap().id, "2");
-        assert!(!picker.select(0).unwrap());
-        assert!(picker.update(vec![peer(2, false), peer(1, true)]));
-        assert!(picker.select(0).is_err());
-        assert!(!picker.update(vec![peer(2, true)]));
-        assert!(picker.online().is_none());
-        assert!(picker.select(0).unwrap());
-        assert!(picker.update(vec![]));
-        assert!(picker.online().is_none());
-    }
-
-    #[test]
-    fn hidden_rows_are_rejected_and_a_shrinking_roster_resets_the_page() {
-        let mut picker = DesktopPicker::default();
-        let mut phone = peer(0, true);
-        phone.kind = DeviceKind::Mobile;
-        let mut devices = vec![phone];
-        devices.extend((1..=7).map(|i| peer(i, true)));
-        picker.update(devices);
-        assert!(picker.turn(false).is_err());
-        assert!(picker.select(6).is_err());
-        picker.turn(true).unwrap();
-        assert_eq!(picker.visible().len(), 1);
-        assert!(picker.turn(true).is_err());
-        picker.select(0).unwrap();
-        assert_eq!(picker.online().unwrap().id, "7");
-        assert!(picker.update(vec![peer(1, true)]));
-        assert!(!picker.can_turn(false));
-        assert_eq!(picker.visible()[0].id, "1");
-    }
+/// Bound a display label and strip controls that could reorder the target identifier.
+#[must_use]
+pub fn label(input: &str, limit: usize) -> String {
+    let value: String = input.chars()
+        .filter(|c| !c.is_control() && !matches!(c, '\u{061c}' | '\u{200e}' | '\u{200f}' | '\u{2028}'..='\u{202e}' | '\u{2066}'..='\u{2069}'))
+        .take(limit)
+        .collect();
+    value.trim().to_owned()
 }
+
+#[cfg(test)]
+mod tests;

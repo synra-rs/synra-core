@@ -1,4 +1,4 @@
-//! Optional, page-local check of a paired computer's installation and permissions.
+//! Optional, page-local check of a paired device's installation and permissions.
 //! A positive response is configuration information only. The host still owns
 //! all approvals, including the single-use offer to send a missing package.
 use crate::{
@@ -36,7 +36,7 @@ pub struct PeerCheck {
 }
 
 impl PeerCheck {
-    /// Add to the plugin's normal page after the user selects a computer.
+    /// Add to the plugin's normal page after the user selects a device.
     pub fn entry() -> Node {
         Node::button(120, "检查对端安装与权限…", "checkSetup", true)
     }
