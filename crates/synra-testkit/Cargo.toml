@@ -17,9 +17,9 @@ wasm-fixtures = ["dep:wat", "dep:wit-component", "dep:wit-parser"]
 wat = { version = "=1.262.0", optional = true }
 wit-component = { version = "0.247", optional = true }
 wit-parser = { version = "0.247", optional = true }
-synra-protocol = { path = "../synra-protocol", version = "0.3.0" }
-synra-store = { path = "../synra-store", version = "0.3.0" }
-synra-testkit-alloc = { path = "../synra-testkit-alloc", version = "0.3.0" }
+synra-protocol = { path = "../synra-protocol", version = "0.3.1" }
+synra-store = { path = "../synra-store", version = "0.3.1" }
+synra-testkit-alloc = { path = "../synra-testkit-alloc", version = "0.3.1" }
 
 bytes.workspace = true
 thiserror.workspace = true

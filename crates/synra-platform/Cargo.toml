@@ -11,7 +11,7 @@ readme.workspace = true
 authors.workspace = true
 
 [dependencies]
-synra-store = { path = "../synra-store", version = "0.3.0" }
+synra-store = { path = "../synra-store", version = "0.3.1" }
 
 serde.workspace = true
 serde_json.workspace = true
