@@ -5,9 +5,7 @@ use zip::write::SimpleFileOptions;
 use zip::{CompressionMethod, ZipWriter};
 
 use super::limits;
-use super::{
-    BackupError, BackupManifest, BackupSummary, ENTRIES, FORMAT, PluginEntry, SynraDb, VERSION,
-};
+use super::{BackupError, BackupManifest, BackupSummary, ENTRIES, FORMAT, SynraDb, VERSION};
 
 /// Writes a container of `db` to `destination`, which must not exist.
 ///
@@ -57,42 +55,20 @@ fn write_container(
     created_ms: i64,
 ) -> Result<BackupSummary, BackupError> {
     db.backup_to(kernel)?;
-    let plugins: Vec<PluginEntry> = db
-        .plugins()?
-        .into_iter()
-        .map(|row| PluginEntry {
-            // A version that cannot be read is not a reason to fail the whole backup: the list is about reinstalling, and
-            // `None` says "the store did not know", which is true.
-            version: db
-                .active_plugin_version(&row.plugin_id)
-                .ok()
-                .flatten()
-                .map(|(version, _)| version),
-            source: source_of(plugins_dir, &row.plugin_id),
-            // The grants are read per plugin, and an unreadable set is exported as empty rather than failing the backup:
-            // the container still carries everything needed to reinstall, and an empty list says "the store did not
-            // know", which is true.
-            grants: db
-                .plugin_grants(&row.plugin_id)
-                .map(|grants| {
-                    grants
-                        .into_iter()
-                        .filter(|grant| grant.granted)
-                        .map(|grant| grant.capability)
-                        .collect()
-                })
-                .unwrap_or_default(),
-            enabled: row.enabled,
-            plugin_id: row.plugin_id,
-        })
-        .collect();
+    // Metadata and configuration must describe the same point in time as kernel.db.
+    let snapshot = SynraDb::open_read_only(kernel)?;
+    let mut plugins = snapshot.backup_plugins()?;
+    let config = config_document(&snapshot)?;
+    drop(snapshot);
+    for plugin in &mut plugins {
+        plugin.source = source_of(plugins_dir, &plugin.plugin_id);
+    }
     let manifest = BackupManifest {
         format: FORMAT.to_owned(),
         version: VERSION,
         created_ms,
         includes: ENTRIES.iter().map(|name| (*name).to_owned()).collect(),
     };
-    let config = config_document(db)?;
 
     let mut zip = ZipWriter::new(file);
     let options = SimpleFileOptions::default().compression_method(CompressionMethod::Deflated);
