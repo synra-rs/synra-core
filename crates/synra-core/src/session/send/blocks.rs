@@ -84,11 +84,12 @@ pub(super) fn send_observed(
     let mut in_flight: Vec<(u32, bool)> = Vec::with_capacity(WINDOW_BLOCKS);
     let mut events = Vec::new();
     let mut acks = Acknowledgements::new(total);
+    let mut data = Vec::new();
     loop {
         while in_flight.len() < WINDOW_BLOCKS {
             let Some(index) = pending.next() else { break };
             context.prepare_write(link)?;
-            let data = sender.read_block(index)?;
+            sender.read_block_into(index, &mut data)?;
             link.send_chunk(index, &data)?;
             sender.mark_sent(index);
             in_flight.push((index, false));
@@ -126,7 +127,7 @@ pub(super) fn send_observed(
             for (index, already_repaired) in &mut in_flight {
                 if *index < highest && !*already_repaired {
                     context.prepare_write(link)?;
-                    let data = sender.read_block(*index)?;
+                    sender.read_block_into(*index, &mut data)?;
                     link.send_chunk(*index, &data)?;
                     *already_repaired = true;
                     repaired.push(*index);

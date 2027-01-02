@@ -40,10 +40,11 @@ pub fn send_blocks<E>(
     mut on_progress: impl FnMut(u32, u32),
 ) -> Result<(), SendBlocksError<E>> {
     let total = u32::try_from(sender.blocks().len()).unwrap_or(u32::MAX);
+    let mut data = Vec::new();
     for index in sender.outstanding() {
         // Read, send, mark — in that order. Marking first would record a block as delivered before the link agreed to carry
         // it, and a transfer that stalled after that would claim to have sent what the peer never saw.
-        let data = sender.read_block(index)?;
+        sender.read_block_into(index, &mut data)?;
         if let Err(refused) = send(index, &data) {
             return Err(SendBlocksError::Send(refused));
         }

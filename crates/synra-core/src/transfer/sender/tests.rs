@@ -1,6 +1,21 @@
 use super::*;
 use std::path::PathBuf;
 
+#[test]
+fn one_allocation_covers_full_blocks_tail_and_repair() {
+    let (_root, path) = a_file();
+    std::fs::write(&path, b"abcdefghij").unwrap();
+    let sender = TransferSender::open(&path, 4).unwrap();
+    let mut bytes = Vec::new();
+    sender.read_block_into(0, &mut bytes).unwrap();
+    let allocation = bytes.as_ptr();
+    for (index, expected) in [(1, "efgh"), (2, "ij"), (0, "abcd")] {
+        sender.read_block_into(index, &mut bytes).unwrap();
+        assert_eq!(bytes, expected.as_bytes());
+        assert_eq!(bytes.as_ptr(), allocation);
+    }
+}
+
 /// A real temporary file: `open` reads it and hashes it, so this cannot be faked.
 fn a_file() -> (tempfile::TempDir, PathBuf) {
     let root = tempfile::tempdir().expect("a unique directory per test");

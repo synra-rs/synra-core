@@ -98,20 +98,20 @@ impl Source {
         Ok(ObjectDigest::from_hasher(hasher))
     }
 
-    pub(super) fn read(&self, block: &Block) -> Result<Vec<u8>, TransferError> {
-        let mut bytes = vec![0u8; block.len as usize];
+    pub(super) fn read_into(&self, block: &Block, bytes: &mut Vec<u8>) -> Result<(), TransferError> {
+        bytes.resize(block.len as usize, 0);
         {
             let mut file = self.file.lock();
             file.seek(SeekFrom::Start(block.offset))
-                .and_then(|_| file.read_exact(&mut bytes))
+                .and_then(|_| file.read_exact(bytes))
                 .map_err(|e| failure(&self.label, &e))?;
         }
         if let Some(checks) = &self.checks {
-            let hash: [u8; 32] = Sha256::digest(&bytes).into();
+            let hash: [u8; 32] = Sha256::digest(bytes.as_slice()).into();
             if checks.get(block.index as usize) != Some(&hash) {
                 return Err(failure(&self.label, "selected file changed"));
             }
         }
-        Ok(bytes)
+        Ok(())
     }
 }

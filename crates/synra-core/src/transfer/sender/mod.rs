@@ -198,6 +198,12 @@ impl TransferSender {
     /// end. Nothing is marked as sent: the caller decides when a block is on the wire, because only it knows whether the
     /// write succeeded.
     pub fn read_block(&self, index: u32) -> Result<Vec<u8>, TransferError> {
+        let mut bytes = Vec::new();
+        self.read_block_into(index, &mut bytes)?;
+        Ok(bytes)
+    }
+
+    pub(crate) fn read_block_into(&self, index: u32, bytes: &mut Vec<u8>) -> Result<(), TransferError> {
         let block = self
             .blocks
             .get(usize::try_from(index).unwrap_or(usize::MAX))
@@ -206,7 +212,7 @@ impl TransferSender {
                 total: u32::try_from(self.blocks.len()).unwrap_or(u32::MAX),
             })?;
 
-        self.source.read(block)
+        self.source.read_into(block, bytes)
     }
 
     /// Records that a block is on the wire.
