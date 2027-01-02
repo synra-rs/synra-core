@@ -17,12 +17,11 @@
 //! It does not reinstall plugins. The artifacts are deliberately not in the backup (the design says they come from the
 //! registry), so the import answers with the list that needs reinstalling and leaves the decision to the user.
 
-use std::io::{Read, Write};
+use std::io::Read;
 use std::path::{Path, PathBuf};
 
+use zip::ZipArchive;
 use zip::result::ZipError;
-use zip::write::SimpleFileOptions;
-use zip::{CompressionMethod, ZipArchive, ZipWriter};
 
 use crate::db::Health;
 use crate::sqlite::{DbError, SynraDb, restore_from};
@@ -39,7 +38,12 @@ pub const FORMAT: &str = "synra.backup";
 pub const VERSION: u32 = 1;
 
 /// The entries every container has.
-pub const ENTRIES: [&str; 4] = ["manifest.json", "config.json", "plugins-manifest.json", "kernel.db"];
+pub const ENTRIES: [&str; 4] = [
+    "manifest.json",
+    "config.json",
+    "plugins-manifest.json",
+    "kernel.db",
+];
 
 mod types;
 
@@ -49,126 +53,8 @@ pub use types::{BackupError, BackupManifest, BackupSummary, ImportedBackup, Plug
 // `serde_json::Error` makes this crate's public surface a promise about those crates' versions. What a caller acts on
 // is the variant.
 
-/// Writes a container of `db` to `destination`, which must not exist.
-///
-/// # Errors
-///
-/// [`BackupError::DestinationExists`] when the file is already there — the caller is usually a user making a backup before
-/// something risky, and this code cannot know whether the file there is the one they meant to keep. Every other variant
-/// names the step that failed.
-pub fn export_backup(
-    db: &SynraDb,
-    plugins_dir: &Path,
-    destination: &Path,
-    created_ms: i64,
-) -> Result<BackupSummary, BackupError> {
-    if destination.exists() {
-        return Err(BackupError::DestinationExists(destination.to_path_buf()));
-    }
-
-    // The database copy is written beside the container and removed afterwards: a temporary file in the same directory is
-    // what makes the rename/copy cheap, and the container is the only artifact a user should find afterwards.
-    let kernel = temp_sibling(destination, "kernel");
-    let result = write_container(db, plugins_dir, destination, &kernel, created_ms);
-    let _ = std::fs::remove_file(&kernel);
-    if result.is_err() {
-        // A half-written container is worse than none: the next attempt would find a destination that exists.
-        let _ = std::fs::remove_file(destination);
-    }
-    result
-}
-
-/// The bytes of the container: manifest, configuration, plugin list, database.
-fn write_container(
-    db: &SynraDb,
-    plugins_dir: &Path,
-    destination: &Path,
-    kernel: &Path,
-    created_ms: i64,
-) -> Result<BackupSummary, BackupError> {
-    db.backup_to(kernel)?;
-    let plugins: Vec<PluginEntry> = db
-        .plugins()?
-        .into_iter()
-        .map(|row| PluginEntry {
-            // A version that cannot be read is not a reason to fail the whole backup: the list is about reinstalling, and
-            // `None` says "the store did not know", which is true.
-            version: db
-                .active_plugin_version(&row.plugin_id)
-                .ok()
-                .flatten()
-                .map(|(version, _)| version),
-            source: source_of(plugins_dir, &row.plugin_id),
-            // The grants are read per plugin, and an unreadable set is exported as empty rather than failing the backup:
-            // the container still carries everything needed to reinstall, and an empty list says "the store did not
-            // know", which is true.
-            grants: db
-                .plugin_grants(&row.plugin_id)
-                .map(|grants| {
-                    grants
-                        .into_iter()
-                        .filter(|grant| grant.granted)
-                        .map(|grant| grant.capability)
-                        .collect()
-                })
-                .unwrap_or_default(),
-            enabled: row.enabled,
-            plugin_id: row.plugin_id,
-        })
-        .collect();
-    let manifest = BackupManifest {
-        format: FORMAT.to_owned(),
-        version: VERSION,
-        created_ms,
-        includes: ENTRIES.iter().map(|name| (*name).to_owned()).collect(),
-    };
-    let config = config_document(db)?;
-
-    let file = std::fs::File::create(destination).map_err(|error| BackupError::Io { detail: error.to_string() })?;
-    let mut zip = ZipWriter::new(file);
-    let options = SimpleFileOptions::default().compression_method(CompressionMethod::Deflated);
-    zip.start_file("manifest.json", options)?;
-    zip.write_all(&serde_json::to_vec_pretty(&manifest).map_err(|error| BackupError::Json { detail: error.to_string() })?)
-        .map_err(|error| BackupError::Io { detail: error.to_string() })?;
-    zip.start_file("config.json", options)?;
-    zip.write_all(&serde_json::to_vec_pretty(&config).map_err(|error| BackupError::Json { detail: error.to_string() })?)
-        .map_err(|error| BackupError::Io { detail: error.to_string() })?;
-    zip.start_file("plugins-manifest.json", options)?;
-    zip.write_all(&serde_json::to_vec_pretty(&plugins).map_err(|error| BackupError::Json { detail: error.to_string() })?)
-        .map_err(|error| BackupError::Io { detail: error.to_string() })?;
-    zip.start_file("kernel.db", options)?;
-    let mut database = std::fs::File::open(kernel).map_err(|error| BackupError::Io { detail: error.to_string() })?;
-    std::io::copy(&mut database, &mut zip).map_err(|error| BackupError::Io { detail: error.to_string() })?;
-    zip.finish()?;
-
-    Ok(BackupSummary {
-        plugins: plugins.len(),
-        bytes: std::fs::metadata(destination).map_err(|error| BackupError::Io { detail: error.to_string() })?.len(),
-    })
-}
-
-/// What an install recorded about where its package came from, when the note is there.
-///
-/// A note that cannot be read is `None` rather than an error: the plugin is installed either way, and a backup that refused
-/// to be written because one metadata file was damaged would be turning a diagnostic into a blocker.
-fn source_of(plugins_dir: &Path, plugin_id: &str) -> Option<String> {
-    let text = std::fs::read_to_string(plugins_dir.join(plugin_id).join("source.json")).ok()?;
-    let value: serde_json::Value = serde_json::from_str(&text).ok()?;
-    value.get("path").and_then(serde_json::Value::as_str).map(ToOwned::to_owned)
-}
-
-/// The configuration as a JSON object, one key per dotted path.
-fn config_document(db: &SynraDb) -> Result<serde_json::Value, BackupError> {
-    let mut document = serde_json::Map::new();
-    for row in db.config()? {
-        // The store writes JSON text, but a row edited by hand is still a row a backup should carry: unparseable text is
-        // exported as a string rather than failing the export, which would make a damaged setting block every backup.
-        let value = serde_json::from_str(&row.value)
-            .unwrap_or_else(|_| serde_json::Value::String(row.value.clone()));
-        document.insert(row.key, value);
-    }
-    Ok(serde_json::Value::Object(document))
-}
+mod export;
+pub use export::export_backup;
 
 /// Reads a container and replaces `database` with the copy inside it.
 ///
@@ -180,7 +66,9 @@ fn config_document(db: &SynraDb) -> Result<serde_json::Value, BackupError> {
 /// [`BackupError`] when the container is not a backup, is a version this build does not read, is malformed, or when the
 /// database it holds cannot be restored.
 pub fn import_backup(archive: &Path, database: &Path) -> Result<ImportedBackup, BackupError> {
-    let file = std::fs::File::open(archive).map_err(|error| BackupError::Io { detail: error.to_string() })?;
+    let file = std::fs::File::open(archive).map_err(|error| BackupError::Io {
+        detail: error.to_string(),
+    })?;
     let mut zip = ZipArchive::new(file)?;
     let _manifest = read_manifest(&mut zip)?;
     let plugins = read_plugins(&mut zip)?;
@@ -189,12 +77,14 @@ pub fn import_backup(archive: &Path, database: &Path) -> Result<ImportedBackup, 
     // on another volume would have to be copied rather than renamed.
     let extracted = temp_sibling(database, "importing");
     let _ = std::fs::remove_file(&extracted);
-    let result = extract_kernel(&mut zip, &extracted).and_then(|()| {
-        restore_from(&extracted, database).map_err(BackupError::Store)
-    });
+    let result = extract_kernel(&mut zip, &extracted)
+        .and_then(|()| restore_from(&extracted, database).map_err(BackupError::Store));
     let _ = std::fs::remove_file(&extracted);
     let report = result?;
-    Ok(ImportedBackup { plugins, previous: report.previous })
+    Ok(ImportedBackup {
+        plugins,
+        previous: report.previous,
+    })
 }
 
 /// The plugins a container lists, without restoring anything.
@@ -210,7 +100,9 @@ pub fn import_backup(archive: &Path, database: &Path) -> Result<ImportedBackup, 
 /// [`BackupError`] when the file is not a container, is a version this build does not read, or its plugin list is
 /// malformed.
 pub fn plugins_in_backup(archive: &Path) -> Result<Vec<PluginEntry>, BackupError> {
-    let file = std::fs::File::open(archive).map_err(|error| BackupError::Io { detail: error.to_string() })?;
+    let file = std::fs::File::open(archive).map_err(|error| BackupError::Io {
+        detail: error.to_string(),
+    })?;
     let mut zip = ZipArchive::new(file)?;
     let _manifest = read_manifest(&mut zip)?;
     read_plugins(&mut zip)
@@ -219,33 +111,43 @@ pub fn plugins_in_backup(archive: &Path) -> Result<Vec<PluginEntry>, BackupError
 /// The manifest, checked for format and version.
 fn read_manifest(zip: &mut ZipArchive<std::fs::File>) -> Result<BackupManifest, BackupError> {
     let manifest: BackupManifest = serde_json::from_slice(&read_entry(zip, "manifest.json")?)
-        .map_err(|error| BackupError::Json { detail: error.to_string() })?;
+        .map_err(|error| BackupError::Json {
+            detail: error.to_string(),
+        })?;
     if manifest.format != FORMAT {
         return Err(BackupError::Format(manifest.format));
     }
     if manifest.version != VERSION {
-        return Err(BackupError::UnsupportedVersion { found: manifest.version, expected: VERSION });
+        return Err(BackupError::UnsupportedVersion {
+            found: manifest.version,
+            expected: VERSION,
+        });
     }
     Ok(manifest)
 }
 
 /// The plugin list a container carries.
 fn read_plugins(zip: &mut ZipArchive<std::fs::File>) -> Result<Vec<PluginEntry>, BackupError> {
-    serde_json::from_slice(&read_entry(zip, "plugins-manifest.json")?)
-        .map_err(|error| BackupError::Json { detail: error.to_string() })
+    serde_json::from_slice(&read_entry(zip, "plugins-manifest.json")?).map_err(|error| {
+        BackupError::Json {
+            detail: error.to_string(),
+        }
+    })
 }
 
 /// Copies `kernel.db` out of the archive, then checks it is a sound database before anything replaces the live one.
 fn extract_kernel(zip: &mut ZipArchive<std::fs::File>, path: &Path) -> Result<(), BackupError> {
     {
-        let mut entry = zip
-            .by_name("kernel.db")
-            .map_err(|error| match error {
-                ZipError::FileNotFound => BackupError::Missing("kernel.db"),
-                other => BackupError::Zip(other),
-            })?;
-        let mut out = std::fs::File::create(path).map_err(|error| BackupError::Io { detail: error.to_string() })?;
-        std::io::copy(&mut entry, &mut out).map_err(|error| BackupError::Io { detail: error.to_string() })?;
+        let mut entry = zip.by_name("kernel.db").map_err(|error| match error {
+            ZipError::FileNotFound => BackupError::Missing("kernel.db"),
+            other => BackupError::Zip(other),
+        })?;
+        let mut out = std::fs::File::create(path).map_err(|error| BackupError::Io {
+            detail: error.to_string(),
+        })?;
+        std::io::copy(&mut entry, &mut out).map_err(|error| BackupError::Io {
+            detail: error.to_string(),
+        })?;
     }
     // `restore_from` opens the file read-only and runs the integrity check, so this is where a damaged database inside a
     // valid container is caught — before the rename, as always.
@@ -268,15 +170,20 @@ fn read_entry(
         other => BackupError::Zip(other),
     })?;
     let mut bytes = Vec::new();
-    entry.read_to_end(&mut bytes).map_err(|error| BackupError::Io { detail: error.to_string() })?;
+    entry
+        .read_to_end(&mut bytes)
+        .map_err(|error| BackupError::Io {
+            detail: error.to_string(),
+        })?;
     Ok(bytes)
 }
 
 /// A path beside `path` with a suffix, so the temporary file lives in the same directory.
 fn temp_sibling(path: &Path, suffix: &str) -> PathBuf {
-    let name = path
-        .file_name()
-        .map_or_else(|| "synra-backup".to_owned(), |name| name.to_string_lossy().into_owned());
+    let name = path.file_name().map_or_else(
+        || "synra-backup".to_owned(),
+        |name| name.to_string_lossy().into_owned(),
+    );
     path.with_file_name(format!("{name}.{suffix}.tmp"))
 }
 

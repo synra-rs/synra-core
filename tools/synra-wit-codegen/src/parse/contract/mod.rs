@@ -29,6 +29,7 @@ pub struct Contract {
 
 mod package;
 mod views;
+mod world;
 
 use package::parse_package;
 
@@ -58,7 +59,10 @@ impl Contract {
             // A doc comment carrying an annotation. `///` and `//!` are both comments, so the text after the slashes
             // is what is read — and this branch comes **before** the one that skips comments, because a `///` line
             // starts with `//` and would otherwise be skipped as prose.
-            if let Some(comment) = trimmed.strip_prefix("///").or_else(|| trimmed.strip_prefix("//!")) {
+            if let Some(comment) = trimmed
+                .strip_prefix("///")
+                .or_else(|| trimmed.strip_prefix("//!"))
+            {
                 let comment = comment.trim();
                 if comment.starts_with('@') {
                     pending.push(comment.to_owned());
@@ -133,11 +137,9 @@ impl Contract {
                     let clause = clause.trim();
                     let (direction, tail) = if let Some(tail) = clause.strip_prefix("import ") {
                         (Direction::Import, tail)
-                    }
-                    else if let Some(tail) = clause.strip_prefix("export ") {
+                    } else if let Some(tail) = clause.strip_prefix("export ") {
                         (Direction::Export, tail)
-                    }
-                    else {
+                    } else {
                         continue;
                     };
                     // A clause with no name — the trailing half a split leaves — is dropped, which is what keeps
@@ -201,7 +203,11 @@ impl Contract {
                     });
                 };
 
-                if interface.functions.iter().any(|existing| existing.name == name) {
+                if interface
+                    .functions
+                    .iter()
+                    .any(|existing| existing.name == name)
+                {
                     return Err(ParseError::DuplicateFunction {
                         line,
                         function: name,
@@ -225,7 +231,14 @@ impl Contract {
                 pending.clear();
 
                 let (params, returns) = read_signature(signature);
-                interface.functions.push(Function { name, gate, receiver_capability, params, returns, line });
+                interface.functions.push(Function {
+                    name,
+                    gate,
+                    receiver_capability,
+                    params,
+                    returns,
+                    line,
+                });
                 continue;
             }
 
@@ -243,46 +256,7 @@ impl Contract {
 
         let (world_name, world_names) = world.ok_or(ParseError::NoPackage)?;
 
-        // The world's direction is applied to the interfaces it names, and a name it mentions that no interface defines
-        // is refused: a world importing something absent is a component that would fail to load.
-        for (name, direction) in &world_names {
-            let Some(interface) = interfaces.iter_mut().find(|interface| interface.name == *name) else {
-                return Err(ParseError::UndefinedInterface { name: name.clone() });
-            };
-            interface.direction = *direction;
-        }
-
-        // ★ The host's functions are re-checked now that the world has been applied. A function on the imported
-        // interface with no annotation is [`ParseError::UngatedFunction`] — the refusal this whole module exists for,
-        // because a host call without a gate is one **any plugin can make** and nothing in the kernel would be wrong.
-        //
-        // This runs here rather than during the walk because a world may be written before or after the interface it
-        // names, so "is this the host" is not knowable until the whole file has been read.
-        let imported: Vec<String> = world_names
-            .iter()
-            .filter(|(_, direction)| *direction == Direction::Import)
-            .map(|(name, _)| name.clone())
-            .collect();
-        for interface in &interfaces {
-            if !imported.contains(&interface.name) {
-                continue;
-            }
-            for function in &interface.functions {
-                if !annotated_functions.contains(&function.name) {
-                    return Err(ParseError::UngatedFunction {
-                        line: function.line,
-                        function: function.name.clone(),
-                    });
-                }
-            }
-        }
-
-        // The interface the world imports, when there is exactly one. A second import is a contract this parser cannot
-        // decide a table for, and `host()` returns `None` for it rather than picking one.
-        let host_interface = match imported.as_slice() {
-            [only] => Some(only.clone()),
-            _ => None,
-        };
+        let host_interface = world::resolve(&mut interfaces, &world_names, &annotated_functions)?;
 
         Ok(Self {
             package: package.0,
@@ -293,6 +267,4 @@ impl Contract {
             host_interface,
         })
     }
-
 }
-

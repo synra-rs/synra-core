@@ -43,12 +43,12 @@
     clippy::unwrap_used,
     clippy::expect_used,
     clippy::panic,
-    clippy::missing_const_for_fn,
+    clippy::missing_const_for_fn
 )]
 
 use bytes::Bytes;
 
-use synra_protocol::frame::{ChunkFrame, Frame, FrameBody, FrameDecoder, FrameEncoder, FrameKind};
+use synra_protocol::frame::{ChunkFrame, Frame, FrameBody, FrameEncoder, FrameKind};
 
 /// A fixture: what it is called, the frame, and the bytes it must be on the wire.
 struct Fixture {
@@ -59,7 +59,11 @@ struct Fixture {
 
 /// A frame with the reserved flags byte clear, which is every frame this version sends.
 fn frame(kind: FrameKind, body: FrameBody) -> Frame {
-    Frame { kind, flags: 0, body }
+    Frame {
+        kind,
+        flags: 0,
+        body,
+    }
 }
 
 /// A frame with no body, such as a heartbeat.
@@ -83,7 +87,13 @@ fn fixtures() -> Vec<Fixture> {
         },
         Fixture {
             name: "bye without a reason",
-            frame: frame(FrameKind::Bye, FrameBody::Bye { code: 0, reason: Bytes::new() }),
+            frame: frame(
+                FrameKind::Bye,
+                FrameBody::Bye {
+                    code: 0,
+                    reason: Bytes::new(),
+                },
+            ),
             // length 3: kind + flags + the one reason-code byte.
             bytes: &[0x00, 0x00, 0x00, 0x03, 0x07, 0x00, 0x00],
         },
@@ -91,41 +101,61 @@ fn fixtures() -> Vec<Fixture> {
             name: "bye with a reason",
             frame: frame(
                 FrameKind::Bye,
-                FrameBody::Bye { code: 3, reason: Bytes::from_static(b"bye") },
+                FrameBody::Bye {
+                    code: 3,
+                    reason: Bytes::from_static(b"bye"),
+                },
             ),
             // length 6: kind + flags + code + three bytes of text.
             bytes: &[0x00, 0x00, 0x00, 0x06, 0x07, 0x00, 0x03, 0x62, 0x79, 0x65],
         },
         Fixture {
             name: "hello with an empty json body",
-            frame: frame(FrameKind::Hello, FrameBody::Hello(Bytes::from_static(b"{}"))),
+            frame: frame(
+                FrameKind::Hello,
+                FrameBody::Hello(Bytes::from_static(b"{}")),
+            ),
             // length 4: kind + flags + `{}`.
             bytes: &[0x00, 0x00, 0x00, 0x04, 0x05, 0x00, 0x7b, 0x7d],
         },
         Fixture {
             name: "hello ack with an empty json body",
-            frame: frame(FrameKind::HelloAck, FrameBody::HelloAck(Bytes::from_static(b"{}"))),
+            frame: frame(
+                FrameKind::HelloAck,
+                FrameBody::HelloAck(Bytes::from_static(b"{}")),
+            ),
             bytes: &[0x00, 0x00, 0x00, 0x04, 0x06, 0x00, 0x7b, 0x7d],
         },
         Fixture {
             name: "envelope with an empty json body",
-            frame: frame(FrameKind::Envelope, FrameBody::Envelope(Bytes::from_static(b"{}"))),
+            frame: frame(
+                FrameKind::Envelope,
+                FrameBody::Envelope(Bytes::from_static(b"{}")),
+            ),
             bytes: &[0x00, 0x00, 0x00, 0x04, 0x01, 0x00, 0x7b, 0x7d],
         },
         Fixture {
             name: "chunk with one byte",
             frame: frame(
                 FrameKind::Chunk,
-                FrameBody::Chunk(ChunkFrame { chunk_id: 1, data: Bytes::from_static(&[0xab]) }),
+                FrameBody::Chunk(ChunkFrame {
+                    chunk_id: 1,
+                    data: Bytes::from_static(&[0xab]),
+                }),
             ),
             // length 7: kind + flags + the u32 chunk id + the one data byte.
-            bytes: &[0x00, 0x00, 0x00, 0x07, 0x02, 0x00, 0x00, 0x00, 0x00, 0x01, 0xab],
+            bytes: &[
+                0x00, 0x00, 0x00, 0x07, 0x02, 0x00, 0x00, 0x00, 0x00, 0x01, 0xab,
+            ],
         },
         Fixture {
             name: "chunk with no data",
             frame: frame(
                 FrameKind::Chunk,
-                FrameBody::Chunk(ChunkFrame { chunk_id: 0, data: Bytes::new() }),
+                FrameBody::Chunk(ChunkFrame {
+                    chunk_id: 0,
+                    data: Bytes::new(),
+                }),
             ),
             // length 6: kind + flags + the u32 chunk id, and no data at all.
             bytes: &[0x00, 0x00, 0x00, 0x06, 0x02, 0x00, 0x00, 0x00, 0x00, 0x00],
@@ -156,8 +186,7 @@ fn every_fixture_matches_the_documented_layout() {
             fixture.name
         );
         assert_eq!(
-            bytes[5],
-            fixture.frame.flags,
+            bytes[5], fixture.frame.flags,
             "{}: the flags byte is at offset 5",
             fixture.name
         );
@@ -184,78 +213,5 @@ fn the_encoder_produces_exactly_these_bytes() {
     }
 }
 
-#[test]
-fn the_decoder_accepts_exactly_these_bytes() {
-    for fixture in fixtures() {
-        let mut decoder = FrameDecoder::new();
-        decoder
-            .push_slice(fixture.bytes)
-            .unwrap_or_else(|error| panic!("{}: rejected as input: {error}", fixture.name));
-        let decoded = decoder
-            .next_frame()
-            .unwrap_or_else(|error| panic!("{}: does not decode: {error}", fixture.name))
-            .unwrap_or_else(|| panic!("{}: decoded to nothing and did not error", fixture.name));
-
-        assert_eq!(decoded, fixture.frame, "{}: decoded to a different frame", fixture.name);
-        assert_eq!(decoder.buffered(), 0, "{}: left bytes behind", fixture.name);
-    }
-}
-
-/// A frame split across reads must decode the same as one that arrived whole.
-///
-/// This is the case a round trip within a single process never exercises: TCP hands over whatever it has, so every
-/// length boundary in this file is a boundary a real peer can land on.
-#[test]
-fn every_fixture_decodes_when_split_at_every_boundary() {
-    for fixture in fixtures() {
-        let bytes = fixture.bytes;
-        for split in 1..bytes.len() {
-            let mut decoder = FrameDecoder::new();
-            // Nothing must come out of the first part, whatever the boundary happens to be.
-            decoder
-                .push_slice(&bytes[..split])
-                .unwrap_or_else(|error| panic!("{}: split at {split} rejected: {error}", fixture.name));
-            let early = decoder
-                .next_frame()
-                .unwrap_or_else(|error| panic!("{}: split at {split} errored: {error}", fixture.name));
-            assert!(
-                early.is_none(),
-                "{}: split at {split} produced a frame before the last byte",
-                fixture.name
-            );
-
-            decoder
-                .push_slice(&bytes[split..])
-                .unwrap_or_else(|error| panic!("{}: rest after {split} rejected: {error}", fixture.name));
-            let decoded = decoder
-                .next_frame()
-                .unwrap_or_else(|error| panic!("{}: rest after {split} errored: {error}", fixture.name))
-                .unwrap_or_else(|| panic!("{}: nothing decoded after splitting at {split}", fixture.name));
-            assert_eq!(decoded, fixture.frame, "{}: split at {split}", fixture.name);
-        }
-    }
-}
-
-/// Two frames in one read must both come out, in order.
-#[test]
-fn frames_that_arrive_together_are_returned_in_order() {
-    let all = fixtures();
-    let mut stream = Vec::new();
-    for fixture in &all {
-        stream.extend_from_slice(fixture.bytes);
-    }
-
-    let mut decoder = FrameDecoder::new();
-    decoder.push_slice(&stream).expect("the concatenation is valid input");
-    for fixture in &all {
-        let decoded = decoder
-            .next_frame()
-            .unwrap_or_else(|error| panic!("{}: {error}", fixture.name))
-            .unwrap_or_else(|| panic!("{}: ran out of frames", fixture.name));
-        assert_eq!(decoded, fixture.frame, "{}: out of order or altered", fixture.name);
-    }
-    assert!(
-        decoder.next_frame().expect("no error after the last frame").is_none(),
-        "the decoder produced a frame nobody wrote"
-    );
-}
+#[path = "wire_fixtures/decoder.rs"]
+mod decoder;

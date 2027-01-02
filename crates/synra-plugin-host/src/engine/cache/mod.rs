@@ -57,77 +57,8 @@ pub enum CacheError {
     },
 }
 
-/// What produced a compiled artefact.
-///
-/// Every field is an input to the bytes, which is the property the type exists to make visible: a field added here is a
-/// cache that stops being wrong when the new input changes.
-#[derive(Debug, Clone, PartialEq, Eq, Hash)]
-pub struct CacheKey {
-    /// The digest of the `.wasm` the artefact was compiled from.
-    pub artifact_digest: String,
-    /// Which engine compiled it.
-    pub backend: BackendKind,
-    /// The engine's version.
-    pub engine_version: String,
-    /// The target the artefact was compiled for.
-    pub target: String,
-}
-
-impl CacheKey {
-    /// Builds a key.
-    #[must_use]
-    pub fn new(
-        artifact_digest: impl Into<String>,
-        backend: BackendKind,
-        engine_version: impl Into<String>,
-        target: impl Into<String>,
-    ) -> Self {
-        Self {
-            artifact_digest: artifact_digest.into(),
-            backend,
-            engine_version: engine_version.into(),
-            target: target.into(),
-        }
-    }
-
-    /// The file name this key maps to.
-    ///
-    /// # Why the parts are joined with `-` and not with a path separator
-    ///
-    /// Because the whole point is that the name is flat. A directory per part would make an upgrade leave a tree of
-    /// directories nothing ever reads again, and a sweep of this cache is a listing of one directory.
-    #[must_use]
-    pub fn file_name(&self) -> String {
-        format!(
-            "{}-{}-{}-{}.{CACHED_EXTENSION}",
-            self.artifact_digest, self.backend, self.engine_version, self.target
-        )
-    }
-
-    /// Whether this key can be a file name.
-    ///
-    /// The separator check is the one that matters: a key containing `/` or `\` would escape the cache directory, and
-    /// the digest is the field a caller is most likely to have taken from somewhere untrusted. The length check is what
-    /// refuses an empty digest — `all` over an empty iterator is true, so the shape check alone would accept one.
-    #[must_use]
-    pub fn is_safe(&self) -> bool {
-        let name = self.file_name();
-        !name.is_empty()
-            && !name.contains(['/', '\\', '\0'])
-            && !name.contains("..")
-            && !self.artifact_digest.is_empty()
-            && self.artifact_digest.chars().all(|character| character.is_ascii_hexdigit())
-    }
-
-    /// The key in one line, for a log.
-    #[must_use]
-    pub fn describe(&self) -> String {
-        format!(
-            "{} on {}/{} for {}",
-            self.artifact_digest, self.backend, self.engine_version, self.target
-        )
-    }
-}
+mod key;
+pub use key::CacheKey;
 
 /// One cache entry, as the index records it.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -169,8 +100,13 @@ impl CompileCache {
     /// [`CacheError::Io`] when the directory cannot be created.
     pub fn open(root: impl AsRef<Path>, target: impl Into<String>) -> Result<Self, CacheError> {
         let root = root.as_ref().to_path_buf();
-        fs::create_dir_all(&root).map_err(|error| CacheError::Io { detail: error.to_string() })?;
-        Ok(Self { root, target: target.into() })
+        fs::create_dir_all(&root).map_err(|error| CacheError::Io {
+            detail: error.to_string(),
+        })?;
+        Ok(Self {
+            root,
+            target: target.into(),
+        })
     }
 
     /// Where the cache lives.
@@ -193,7 +129,12 @@ impl CompileCache {
         backend: BackendKind,
         engine_version: impl Into<String>,
     ) -> CacheKey {
-        CacheKey::new(artifact_digest, backend, engine_version, self.target.clone())
+        CacheKey::new(
+            artifact_digest,
+            backend,
+            engine_version,
+            self.target.clone(),
+        )
     }
 
     /// The bytes filed under a key, when there are any.
@@ -204,12 +145,16 @@ impl CompileCache {
     /// be read. A *missing* file is `Ok(None)`, which is the ordinary case: the cache is allowed to be cold.
     pub fn load(&self, key: &CacheKey) -> Result<Option<Vec<u8>>, CacheError> {
         if !key.is_safe() {
-            return Err(CacheError::BadKey { key: key.file_name() });
+            return Err(CacheError::BadKey {
+                key: key.file_name(),
+            });
         }
         match fs::read(self.path_of(key)) {
             Ok(bytes) => Ok(Some(bytes)),
             Err(error) if error.kind() == std::io::ErrorKind::NotFound => Ok(None),
-            Err(error) => Err(CacheError::Io { detail: error.to_string() }),
+            Err(error) => Err(CacheError::Io {
+                detail: error.to_string(),
+            }),
         }
     }
 
@@ -220,15 +165,21 @@ impl CompileCache {
     /// [`CacheError::BadKey`] for a key that is not a file name, or [`CacheError::Io`] when the write fails.
     pub fn store(&self, key: &CacheKey, bytes: &[u8], now_ms: i64) -> Result<(), CacheError> {
         if !key.is_safe() {
-            return Err(CacheError::BadKey { key: key.file_name() });
+            return Err(CacheError::BadKey {
+                key: key.file_name(),
+            });
         }
         // ★ Written to a temporary name and renamed. A process killed mid-write would otherwise leave a file that
         // decodes as a truncated artefact, which loads as garbage rather than as a miss — and the next start would load
         // it again, because a cache entry is not revalidated.
         let path = self.path_of(key);
         let temporary = path.with_extension(format!("{CACHED_EXTENSION}.part"));
-        fs::write(&temporary, bytes).map_err(|error| CacheError::Io { detail: error.to_string() })?;
-        fs::rename(&temporary, &path).map_err(|error| CacheError::Io { detail: error.to_string() })?;
+        fs::write(&temporary, bytes).map_err(|error| CacheError::Io {
+            detail: error.to_string(),
+        })?;
+        fs::rename(&temporary, &path).map_err(|error| CacheError::Io {
+            detail: error.to_string(),
+        })?;
         let _ = now_ms;
         Ok(())
     }
@@ -241,7 +192,9 @@ impl CompileCache {
     /// is not a reason to refuse the ones that were removed.
     pub fn clear(&self) -> Result<usize, CacheError> {
         let mut removed = 0_usize;
-        let entries = fs::read_dir(&self.root).map_err(|error| CacheError::Io { detail: error.to_string() })?;
+        let entries = fs::read_dir(&self.root).map_err(|error| CacheError::Io {
+            detail: error.to_string(),
+        })?;
         for entry in entries.flatten() {
             let path = entry.path();
             let is_ours = path
@@ -262,7 +215,9 @@ impl CompileCache {
     /// [`CacheError::Io`] when the directory cannot be read.
     pub fn entries(&self) -> Result<Vec<(String, u64)>, CacheError> {
         let mut found = Vec::new();
-        let entries = fs::read_dir(&self.root).map_err(|error| CacheError::Io { detail: error.to_string() })?;
+        let entries = fs::read_dir(&self.root).map_err(|error| CacheError::Io {
+            detail: error.to_string(),
+        })?;
         for entry in entries.flatten() {
             let path = entry.path();
             let cached = path
@@ -272,7 +227,11 @@ impl CompileCache {
             if !cached {
                 continue;
             }
-            let name = path.file_name().and_then(|name| name.to_str()).unwrap_or_default().to_owned();
+            let name = path
+                .file_name()
+                .and_then(|name| name.to_str())
+                .unwrap_or_default()
+                .to_owned();
             let bytes = entry.metadata().map(|metadata| metadata.len()).unwrap_or(0);
             found.push((name, bytes));
         }

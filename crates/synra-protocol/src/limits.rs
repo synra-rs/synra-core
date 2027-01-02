@@ -219,10 +219,14 @@ impl Tuning {
     /// Returns a description of the first inconsistency found.
     pub fn validate(&self) -> Result<(), &'static str> {
         if self.heartbeat_timeout <= self.heartbeat_interval {
-            return Err("heartbeat_timeout must exceed heartbeat_interval, or every idle link looks dead");
+            return Err(
+                "heartbeat_timeout must exceed heartbeat_interval, or every idle link looks dead",
+            );
         }
         if self.reply_cache_ttl > self.request_dedup_window {
-            return Err("reply_cache_ttl must not exceed request_dedup_window, or a duplicate request is re-executed");
+            return Err(
+                "reply_cache_ttl must not exceed request_dedup_window, or a duplicate request is re-executed",
+            );
         }
         if self.write_queue_capacity == 0 {
             return Err("write_queue_capacity must be non-zero");
@@ -231,69 +235,13 @@ impl Tuning {
             return Err("scan_probe_concurrency must be non-zero");
         }
         if self.scan_total < self.scan_probe_timeout {
-            return Err("scan_total must be at least scan_probe_timeout, or no probe can ever finish");
+            return Err(
+                "scan_total must be at least scan_probe_timeout, or no probe can ever finish",
+            );
         }
         Ok(())
     }
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn default_tuning_is_self_consistent() {
-        assert_eq!(Tuning::default().validate(), Ok(()));
-    }
-
-    #[test]
-    fn heartbeat_timeout_above_interval_is_required() {
-        let tuning = Tuning {
-            heartbeat_timeout: HEARTBEAT_INTERVAL,
-            ..Tuning::default()
-        };
-        assert!(tuning.validate().is_err());
-    }
-
-    #[test]
-    fn reply_cache_cannot_outlive_the_dedup_window() {
-        let tuning = Tuning {
-            reply_cache_ttl: REQUEST_DEDUP_WINDOW + Duration::from_secs(1),
-            ..Tuning::default()
-        };
-        assert!(tuning.validate().is_err());
-    }
-
-    #[test]
-    fn zero_capacities_are_rejected() {
-        for tuning in [
-            Tuning { write_queue_capacity: 0, ..Tuning::default() },
-            Tuning { scan_probe_concurrency: 0, ..Tuning::default() },
-        ] {
-            assert!(tuning.validate().is_err());
-        }
-    }
-
-    #[test]
-    fn scan_budget_must_admit_a_probe() {
-        let tuning = Tuning {
-            scan_total: SCAN_PROBE_TIMEOUT - Duration::from_millis(1),
-            ..Tuning::default()
-        };
-        assert!(tuning.validate().is_err());
-    }
-
-    #[test]
-    fn backoff_schedule_ascends() {
-        let mut previous = Duration::ZERO;
-        for step in RECONNECT_BACKOFF {
-            assert!(*step > previous, "backoff must ascend: {step:?} after {previous:?}");
-            previous = *step;
-        }
-    }
-
-    #[test]
-    fn reconnect_ceiling_exceeds_base() {
-        assert!(RECONNECT_MAX > RECONNECT_BASE);
-    }
-}
+mod tests;

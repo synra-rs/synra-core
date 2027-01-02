@@ -1,5 +1,31 @@
+use super::super::transition::TransitionError;
 use super::data::{Consent, Progress, Resolved, Verified};
 use super::source::{FailStage, InstallSource};
+
+/// Why a move was refused.
+#[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
+#[non_exhaustive]
+pub enum MoveError {
+    /// The move does not apply to the state the plugin is in.
+    #[error("cannot {attempted} a plugin that is {current}")]
+    WrongState {
+        /// What was attempted.
+        attempted: &'static str,
+        /// Where the plugin is.
+        current: &'static str,
+    },
+
+    /// The source is one this build may not install from.
+    #[error("a local installation is a development feature and this build does not accept one")]
+    LocalInstallNotAllowed,
+
+    /// The plugin's own lifecycle refused the move.
+    ///
+    /// Passed through rather than folded into [`Self::WrongState`], because the two have different next steps: the
+    /// lifecycle's refusal may be a step the caller has to perform first.
+    #[error(transparent)]
+    Lifecycle(#[from] TransitionError),
+}
 
 /// A move through the pipeline.
 ///

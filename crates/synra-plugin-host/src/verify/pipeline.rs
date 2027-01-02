@@ -3,7 +3,9 @@ use synra_plugin_api::publisher::{PluginTrust, PublisherTrustStore, SignatureFil
 
 use crate::host_surface;
 
-use super::{Candidate, Report, Stage, Step, VerifyError, Verdict};
+use super::{Candidate, Report, Stage, Step, Verdict, VerifyError};
+
+mod installation;
 
 /// Runs the eleven checks in order, stopping at the first refusal.
 ///
@@ -17,7 +19,10 @@ use super::{Candidate, Report, Stage, Step, VerifyError, Verdict};
 ///
 /// [`VerifyError`] naming the stage that refused. The report is not returned alongside it: the error's variant *is*
 /// the stage, and a caller that wanted both would have two ways to ask the same question.
-pub fn verify(candidate: &Candidate<'_>, trust: &PublisherTrustStore) -> Result<Report, (Stage, VerifyError)> {
+pub fn verify(
+    candidate: &Candidate<'_>,
+    trust: &PublisherTrustStore,
+) -> Result<Report, (Stage, VerifyError)> {
     let mut steps = Vec::with_capacity(Stage::ALL.len());
     let mut earned: Option<(PluginTrust, synra_plugin_api::publisher::Fingerprint)> = None;
 
@@ -25,10 +30,7 @@ pub fn verify(candidate: &Candidate<'_>, trust: &PublisherTrustStore) -> Result<
     if let Some(declared) = candidate.declared_digest
         && declared != candidate.actual_digest
     {
-        return Err((
-            Stage::Digest,
-            VerifyError::DigestMismatch,
-        ));
+        return Err((Stage::Digest, VerifyError::DigestMismatch));
     }
     steps.push(Step {
         stage: Stage::Digest,
@@ -48,7 +50,8 @@ pub fn verify(candidate: &Candidate<'_>, trust: &PublisherTrustStore) -> Result<
             steps.push(Step {
                 stage: Stage::Signature,
                 verdict: Verdict::Pass,
-                detail: "the package is unsigned and this host does not require a signature".to_owned(),
+                detail: "the package is unsigned and this host does not require a signature"
+                    .to_owned(),
             });
             steps.push(Step {
                 stage: Stage::PublisherTrust,
@@ -58,15 +61,27 @@ pub fn verify(candidate: &Candidate<'_>, trust: &PublisherTrustStore) -> Result<
         }
         Some(text) => {
             let document = SignatureFile::parse(text).map_err(|error| {
-                (Stage::Signature, VerifyError::BadSignature { reason: error.to_string() })
+                (
+                    Stage::Signature,
+                    VerifyError::BadSignature {
+                        reason: error.to_string(),
+                    },
+                )
             })?;
             let outcome = document.verify().map_err(|error| {
-                (Stage::Signature, VerifyError::BadSignature { reason: error.to_string() })
+                (
+                    Stage::Signature,
+                    VerifyError::BadSignature {
+                        reason: error.to_string(),
+                    },
+                )
             })?;
             let synra_plugin_api::publisher::VerifyOutcome::Good { fingerprint } = outcome else {
                 return Err((
                     Stage::Signature,
-                    VerifyError::BadSignature { reason: "the signature does not verify".to_owned() },
+                    VerifyError::BadSignature {
+                        reason: "the signature does not verify".to_owned(),
+                    },
                 ));
             };
             // ★ A signature that verifies proves somebody signed *a* subject. This is the step that asks whether it
@@ -77,8 +92,14 @@ pub fn verify(candidate: &Candidate<'_>, trust: &PublisherTrustStore) -> Result<
             //
             // Before the trust step, because a publisher prompt about a package that does not match its signature is
             // a question about the wrong thing.
-            if let Some(detail) = document.subject.mismatch(candidate.manifest_digest, candidate.artifacts) {
-                return Err((Stage::Signature, VerifyError::SignatureCoversOtherBytes { detail }));
+            if let Some(detail) = document
+                .subject
+                .mismatch(candidate.manifest_digest, candidate.artifacts)
+            {
+                return Err((
+                    Stage::Signature,
+                    VerifyError::SignatureCoversOtherBytes { detail },
+                ));
             }
             steps.push(Step {
                 stage: Stage::Signature,
@@ -90,18 +111,27 @@ pub fn verify(candidate: &Candidate<'_>, trust: &PublisherTrustStore) -> Result<
             if let PluginTrust::Untrusted { why } = &trust_level {
                 // ★ A refusal rather than a warning: a revoked key and a changed one are decisions already made, and
                 // a user cannot consent past either.
-                return Err((Stage::PublisherTrust, VerifyError::UntrustedPublisher { why: why.clone() }));
+                return Err((
+                    Stage::PublisherTrust,
+                    VerifyError::UntrustedPublisher { why: why.clone() },
+                ));
             }
             steps.push(Step {
                 stage: Stage::PublisherTrust,
                 verdict: Verdict::Pass,
                 detail: match &trust_level {
                     PluginTrust::TrustedPublisher => {
-                        format!("{} is a publisher this device trusts", document.publisher.id)
+                        format!(
+                            "{} is a publisher this device trusts",
+                            document.publisher.id
+                        )
                     }
                     // ★ A pass, and deliberately: an unknown publisher is a question for the user, and a pipeline
                     // that failed here would make the first install from anybody impossible.
-                    _ => format!("{} is new to this device, so the user will be asked", document.publisher.id),
+                    _ => format!(
+                        "{} is new to this device, so the user will be asked",
+                        document.publisher.id
+                    ),
                 },
             });
             earned = Some((trust_level, fingerprint));
@@ -110,7 +140,12 @@ pub fn verify(candidate: &Candidate<'_>, trust: &PublisherTrustStore) -> Result<
 
     // 4 · The manifest.
     let manifest = Manifest::from_json(candidate.manifest_json).map_err(|error| {
-        (Stage::ManifestSchema, VerifyError::InvalidManifest { reason: error.to_string() })
+        (
+            Stage::ManifestSchema,
+            VerifyError::InvalidManifest {
+                reason: error.to_string(),
+            },
+        )
     })?;
     // Manifest consistency and actual component conformance are distinct proofs. This context
     // names the host world; binary imports, exports and signatures are checked from the artifact below.
@@ -137,14 +172,19 @@ pub fn verify(candidate: &Candidate<'_>, trust: &PublisherTrustStore) -> Result<
         if !host_surface::is_declared_capability(&declared.cap) {
             return Err((
                 Stage::CapabilitySyntax,
-                VerifyError::UnknownCapability { capability: declared.cap.clone() },
+                VerifyError::UnknownCapability {
+                    capability: declared.cap.clone(),
+                },
             ));
         }
     }
     steps.push(Step {
         stage: Stage::CapabilitySyntax,
         verdict: Verdict::Pass,
-        detail: format!("{} declared capability(ies) are ones this host knows", manifest.capabilities.len()),
+        detail: format!(
+            "{} declared capability(ies) are ones this host knows",
+            manifest.capabilities.len()
+        ),
     });
 
     // 6 · The WIT world.
@@ -153,7 +193,10 @@ pub fn verify(candidate: &Candidate<'_>, trust: &PublisherTrustStore) -> Result<
             Stage::WitCompatibility,
             // The host's world is cloned and the plugin's is moved: this is the last use of the manifest's own, and the
             // comparison above already read what it needed.
-            VerifyError::WitIncompatible { required: manifest.wit, provided: candidate.host.wit.clone() },
+            VerifyError::WitIncompatible {
+                required: manifest.wit,
+                provided: candidate.host.wit.clone(),
+            },
         ));
     }
     // Derive the evidence from actual bytes. Unknown host imports have their own diagnostic;
@@ -202,7 +245,9 @@ pub fn verify(candidate: &Candidate<'_>, trust: &PublisherTrustStore) -> Result<
     if let Some(import) = uncovered.first() {
         return Err((
             Stage::ImportsWithinCapabilities,
-            VerifyError::UndeclaredImport { import: import.clone() },
+            VerifyError::UndeclaredImport {
+                import: import.clone(),
+            },
         ));
     }
     steps.push(Step {
@@ -211,58 +256,15 @@ pub fn verify(candidate: &Candidate<'_>, trust: &PublisherTrustStore) -> Result<
         detail: format!("{} actual import(s) are all covered", imports.len()),
     });
 
-    // 9 · The dependency graph.
-    if let Some(cycle) = candidate.dependencies.cycle_from(&manifest.id.to_string()) {
-        return Err((Stage::DependencyAcyclic, VerifyError::DependencyCycle { cycle }));
-    }
-    steps.push(Step {
-        stage: Stage::DependencyAcyclic,
-        verdict: Verdict::Pass,
-        detail: format!("{} dependency(ies) and no cycle", candidate.dependencies.len()),
-    });
-
-    // 10 · The archive, which the caller has already planned — this asks whether one was planned at all.
-    if candidate.artifacts.is_empty() {
-        return Err((
-            Stage::ArchiveLimits,
-            VerifyError::ArchiveTooLarge {
-                detail: "the package contains no runtime artifacts".to_owned(),
-            },
-        ));
-    }
-    steps.push(Step {
-        stage: Stage::ArchiveLimits,
-        verdict: Verdict::Pass,
-        detail: format!("{} bytes of artifact", candidate.artifact.len()),
-    });
-
-    // 11 · This platform.
-    let needed: Vec<String> = manifest
-        .capabilities
-        .iter()
-        .filter(|declared| declared.cap.starts_with("platform:") || declared.cap.starts_with("network:"))
-        .map(|declared| declared.cap.clone())
-        .filter(|capability| {
-            let known = candidate.host.actions.iter().any(|action| action == capability);
-            let networked = candidate.host.has_network && capability.starts_with("network:");
-            !known && !networked
-        })
-        .collect();
-    let verdict = if needed.is_empty() { Verdict::Pass } else { Verdict::Warn };
-    steps.push(Step {
-        stage: Stage::PlatformApplicability,
-        verdict,
-        detail: if needed.is_empty() {
-            format!("everything it declares works on {}", candidate.host.platform)
-        }
-        else {
-            format!("{} cannot do {} on this {}", manifest.id, needed.join(", "), candidate.host.platform)
-        },
-    });
+    installation::check(candidate, &manifest, &mut steps)?;
 
     let (trust_level, fingerprint) = match earned {
         Some((level, fingerprint)) => (Some(level), Some(fingerprint)),
         None => (None, None),
     };
-    Ok(Report { steps, trust: trust_level, fingerprint })
+    Ok(Report {
+        steps,
+        trust: trust_level,
+        fingerprint,
+    })
 }

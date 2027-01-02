@@ -35,18 +35,18 @@ use serde_json::value::RawValue;
 
 use crate::event::EventName;
 use crate::ids::{DeviceId, RequestId, TraceId};
-use crate::limits::MAX_PAYLOAD_LEN;
 
 mod errors;
 mod helpers;
 mod reply;
+mod validation;
 
 pub use errors::EnvelopeError;
+pub(crate) use helpers::raw_json_eq;
 pub use helpers::{envelope_error_to_synra, parse_envelope};
 pub use reply::ReplyContext;
-pub(crate) use helpers::raw_json_eq;
 
-use helpers::{check_depth, elapsed_ms, encode_payload};
+use helpers::{elapsed_ms, encode_payload};
 
 /// The fixed set of fields every message carries.
 ///
@@ -115,7 +115,7 @@ pub struct OutboundSpec {
 }
 
 impl Envelope {
-/// Builds an outgoing message.
+    /// Builds an outgoing message.
     ///
     /// The payload is serialised once, straight into its wire form. Passing `&impl Serialize` rather
     /// than a `serde_json::Value` avoids building a tree only to flatten it again.
@@ -221,52 +221,6 @@ impl Envelope {
         })
     }
 
-    /// Checks the invariants that do not depend on routing state.
-    ///
-    /// # Errors
-    ///
-    /// [`EnvelopeError::NotForUs`], [`EnvelopeError::NilField`] or
-    /// [`EnvelopeError::PayloadTooLarge`].
-    pub fn validate(&self, local: DeviceId) -> Result<(), EnvelopeError> {
-        if self.target != local {
-            return Err(EnvelopeError::NotForUs { target: self.target, local });
-        }
-        if self.from.is_nil() {
-            return Err(EnvelopeError::NilField { field: "from" });
-        }
-        if self.trace_id.is_zero() {
-            return Err(EnvelopeError::NilField { field: "traceId" });
-        }
-        if let Some(payload) = &self.payload {
-            let len = payload.get().len();
-            if len > MAX_PAYLOAD_LEN {
-                return Err(EnvelopeError::PayloadTooLarge { len, max: MAX_PAYLOAD_LEN });
-            }
-            check_depth(payload.get())?;
-        }
-        Ok(())
-    }
-
-    /// Checks a reply names a request we actually made.
-    ///
-    /// Kept separate from [`Self::validate`] because it needs the set of outstanding requests, which
-    /// belongs to the session layer rather than to the envelope.
-    ///
-    /// # Errors
-    ///
-    /// [`EnvelopeError::UnknownReply`] if `replyTo` is set and the predicate rejects it.
-    pub fn check_reply_to(
-        &self,
-        mut is_outstanding: impl FnMut(&RequestId) -> bool,
-    ) -> Result<(), EnvelopeError> {
-        if let Some(reply_to) = self.reply_to
-            && !is_outstanding(&reply_to)
-        {
-            return Err(EnvelopeError::UnknownReply { reply_to });
-        }
-        Ok(())
-    }
-
     /// The payload as text, for handing to a consumer that parses it itself.
     ///
     /// The interface layer passes this across the IPC boundary verbatim rather than re-serialising a
@@ -293,5 +247,3 @@ impl Envelope {
 mod proptests;
 #[cfg(test)]
 mod tests;
-
-

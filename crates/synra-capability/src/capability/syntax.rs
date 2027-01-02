@@ -1,6 +1,6 @@
 //! The grammar: the limits, the errors, the parsed form, and how it is read and written.
 
-use core::fmt;
+mod conversions;
 
 use compact_str::CompactString;
 use smallvec::SmallVec;
@@ -102,7 +102,9 @@ pub enum CapabilityError {
     },
 
     /// A wildcard appears as a whole prefix where only a literal is meaningful.
-    #[error("{text:?} uses a wildcard for a prefix that must name something, at position {position}")]
+    #[error(
+        "{text:?} uses a wildcard for a prefix that must name something, at position {position}"
+    )]
     WildcardPrefix {
         /// The whole capability.
         text: String,
@@ -145,12 +147,18 @@ impl Capability {
             return Err(CapabilityError::Empty);
         }
         if text.len() > MAX_LEN {
-            return Err(CapabilityError::TooLong { len: text.len(), max: MAX_LEN });
+            return Err(CapabilityError::TooLong {
+                len: text.len(),
+                max: MAX_LEN,
+            });
         }
 
         let segments: Vec<&str> = text.split(':').collect();
         if segments.len() > MAX_SEGMENTS {
-            return Err(CapabilityError::TooManySegments { found: segments.len(), max: MAX_SEGMENTS });
+            return Err(CapabilityError::TooManySegments {
+                found: segments.len(),
+                max: MAX_SEGMENTS,
+            });
         }
 
         for (position, segment) in segments.iter().enumerate() {
@@ -176,7 +184,10 @@ impl Capability {
         // A wildcard cannot stand in for the domain: `*:read` would be a capability in no domain, so
         // `contains` could not use the domain bitmask to refuse it.
         if *first == "*" || *first == "**" {
-            return Err(CapabilityError::WildcardPrefix { text: text.to_owned(), position: 0 });
+            return Err(CapabilityError::WildcardPrefix {
+                text: text.to_owned(),
+                position: 0,
+            });
         }
         let domain = Domain::parse(first)?;
 
@@ -218,8 +229,7 @@ impl Capability {
                     });
                 }
                 prefixes.push(Segment::literal(segment));
-            }
-            else {
+            } else {
                 if !is_qualifier_segment(segment) {
                     return Err(CapabilityError::BadQualifier {
                         text: text.to_owned(),
@@ -264,30 +274,5 @@ impl Capability {
     #[must_use]
     pub fn qualifier(&self) -> &[Segment] {
         &self.qualifier
-    }
-}
-
-impl fmt::Display for Capability {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        f.write_str(&self.text)
-    }
-}
-
-impl core::str::FromStr for Capability {
-    type Err = CapabilityError;
-
-    fn from_str(text: &str) -> Result<Self, Self::Err> {
-        Self::parse(text)
-    }
-}
-
-/// Serialises as the capability string, and deserialises through the parser.
-///
-/// Validation on the way in is what makes this safe: a capability reconstructed from a database or a
-/// configuration file is checked by the same grammar as one written in a manifest, so a stored grant cannot
-/// become a value the matcher was never designed for.
-impl From<Capability> for String {
-    fn from(value: Capability) -> Self {
-        value.text.into_string()
     }
 }

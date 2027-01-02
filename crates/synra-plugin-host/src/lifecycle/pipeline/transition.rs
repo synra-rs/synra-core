@@ -1,33 +1,10 @@
+use super::super::{machine::Lifecycle, state::State, transition::Transition};
 use super::data::Progress;
 use super::moves::Move;
 use super::slot::PluginSlot;
 use super::source::{FailStage, Failed};
-use super::super::{machine::Lifecycle, state::State, transition::{Transition, TransitionError}};
 
-/// Why a move was refused.
-#[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
-#[non_exhaustive]
-pub enum MoveError {
-    /// The move does not apply to the state the plugin is in.
-    #[error("cannot {attempted} a plugin that is {current}")]
-    WrongState {
-        /// What was attempted.
-        attempted: &'static str,
-        /// Where the plugin is.
-        current: &'static str,
-    },
-
-    /// The source is one this build may not install from.
-    #[error("a local installation is a development feature and this build does not accept one")]
-    LocalInstallNotAllowed,
-
-    /// The plugin's own lifecycle refused the move.
-    ///
-    /// Passed through rather than folded into [`Self::WrongState`], because the two have different next steps: the
-    /// lifecycle's refusal may be a step the caller has to perform first.
-    #[error(transparent)]
-    Lifecycle(#[from] TransitionError),
-}
+pub use super::moves::MoveError;
 
 impl PluginSlot {
     /// Applies a move.
@@ -41,7 +18,10 @@ impl PluginSlot {
         // The name is bound before the match for the reason `Lifecycle::apply` binds it: the match moves the step's
         // payloads, and a closure borrowing the step would keep them borrowed for the whole body.
         let name = step.as_str();
-        let wrong = |current: &'static str| MoveError::WrongState { attempted: name, current };
+        let wrong = |current: &'static str| MoveError::WrongState {
+            attempted: name,
+            current,
+        };
 
         match step {
             Move::Install { source } => {
@@ -77,7 +57,10 @@ impl PluginSlot {
             }
 
             Move::Fetched { artifact_digest } => {
-                let Self::Downloading { source, resolved, .. } = self else {
+                let Self::Downloading {
+                    source, resolved, ..
+                } = self
+                else {
                     return Err(wrong(self.as_str()));
                 };
                 *self = Self::Verifying {
@@ -91,7 +74,10 @@ impl PluginSlot {
                 let Self::Verifying { source, .. } = self else {
                     return Err(wrong(self.as_str()));
                 };
-                *self = Self::AwaitingConsent { source: source.clone(), verified };
+                *self = Self::AwaitingConsent {
+                    source: source.clone(),
+                    verified,
+                };
             }
 
             Move::Consented { consent } => {
@@ -119,7 +105,12 @@ impl PluginSlot {
             }
 
             Move::Installed => {
-                let Self::Installing { source, verified, consent } = self else {
+                let Self::Installing {
+                    source,
+                    verified,
+                    consent,
+                } = self
+                else {
                     return Err(wrong(self.as_str()));
                 };
                 let mut lifecycle = Lifecycle::installed(verified.version.clone());
@@ -131,11 +122,18 @@ impl PluginSlot {
                 let _ = lifecycle.apply(Transition::Grant {
                     partially_denied: consent.is_partial(),
                 })?;
-                *self = Self::Installed { source: source.clone(), lifecycle };
+                *self = Self::Installed {
+                    source: source.clone(),
+                    lifecycle,
+                };
             }
 
             Move::Activate => {
-                let Self::Installed { source, mut lifecycle } = self.clone() else {
+                let Self::Installed {
+                    source,
+                    mut lifecycle,
+                } = self.clone()
+                else {
                     return Err(wrong(self.as_str()));
                 };
                 // The lifecycle is moved **before** the state changes, so a refusal leaves the slot exactly where it
@@ -148,18 +146,28 @@ impl PluginSlot {
                 let Self::Activating { source, lifecycle } = self else {
                     return Err(wrong(self.as_str()));
                 };
-                *self = Self::Active { source: source.clone(), lifecycle: lifecycle.clone() };
+                *self = Self::Active {
+                    source: source.clone(),
+                    lifecycle: lifecycle.clone(),
+                };
             }
 
             Move::Deactivate => {
                 let Self::Active { source, lifecycle } = self else {
                     return Err(wrong(self.as_str()));
                 };
-                *self = Self::Deactivating { source: source.clone(), lifecycle: lifecycle.clone() };
+                *self = Self::Deactivating {
+                    source: source.clone(),
+                    lifecycle: lifecycle.clone(),
+                };
             }
 
             Move::Deactivated => {
-                let Self::Deactivating { source, mut lifecycle } = self.clone() else {
+                let Self::Deactivating {
+                    source,
+                    mut lifecycle,
+                } = self.clone()
+                else {
                     return Err(wrong(self.as_str()));
                 };
                 let _ = lifecycle.apply(Transition::Deactivate)?;
@@ -180,7 +188,11 @@ impl PluginSlot {
             }
 
             Move::ClearFault => {
-                let Self::Faulted { source, mut lifecycle } = self.clone() else {
+                let Self::Faulted {
+                    source,
+                    mut lifecycle,
+                } = self.clone()
+                else {
                     return Err(wrong(self.as_str()));
                 };
                 let _ = lifecycle.apply(Transition::ClearFault)?;
@@ -229,7 +241,11 @@ impl PluginSlot {
                 *self = Self::Available;
             }
 
-            Move::Fail { stage, detail, retryable } => {
+            Move::Fail {
+                stage,
+                detail,
+                retryable,
+            } => {
                 // ★ From anywhere that has a source — which is everywhere except `Available`. A second failure does
                 // not replace the first's attempt count; it increments it, so a pipeline that fails four times reports
                 // four rather than one.
