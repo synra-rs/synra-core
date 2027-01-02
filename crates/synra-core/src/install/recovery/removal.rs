@@ -53,8 +53,8 @@ fn check_removal_owner(directory: &Path, id: &PluginId) -> io::Result<()> {
 #[derive(Debug)]
 #[must_use]
 pub struct Uninstalled {
-    /// An I/O failure after commit must not be reported as a failed database change.
-    pub cleanup_error: Option<io::Error>,
+    /// Preserve the storage error separately from the committed database change.
+    pub cleanup_error: Option<synra_store::PathError>,
 }
 
 /// Remove a disabled plugin under the exclusive profile lease and management queue.
@@ -102,9 +102,7 @@ pub fn uninstall_disabled(
     #[cfg(test)]
     faults::checkpoint(Boundary::RemovalCommitted);
     let cleanup_error = if moved {
-        synra_store::remove_tree(&staging, &removed)
-            .err()
-            .map(io::Error::other)
+        synra_store::remove_tree(&staging, &removed).err()
     } else {
         None
     };
