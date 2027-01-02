@@ -71,7 +71,18 @@ fn reinstall_with(
             granted: entry.grants,
         };
         match ask(&request) {
-            Ok(Response::Ok { .. }) => installed.push(entry.plugin_id),
+            Ok(Response::Ok { value }) => {
+                if let Some(reason) = value
+                    .get("activationError")
+                    .and_then(serde_json::Value::as_str)
+                {
+                    return CommandOutcome::Failed(format!(
+                        "{} was reinstalled but could not start: {reason}",
+                        entry.plugin_id
+                    ));
+                }
+                installed.push(entry.plugin_id);
+            }
             Ok(Response::Failed { message, .. }) => {
                 return CommandOutcome::Failed(format!(
                     "{} could not be reinstalled: {message}",

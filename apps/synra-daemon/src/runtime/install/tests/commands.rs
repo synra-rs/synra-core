@@ -24,6 +24,38 @@ fn the_command_installs_and_answers_that_it_is_not_enabled() {
 }
 
 #[test]
+fn reinstall_rejects_bad_consent_without_removing_the_working_version() {
+    let dir = TempDir::new("reinstall-command");
+    let source = package(
+        dir.path(),
+        "source",
+        &manifest(&["log:*"], "plugin.wasm"),
+        &[("plugin.wasm", wasm())],
+    );
+    let runtime = crate::runtime::tests::runtime(dir.path());
+    let id = "@acme/hello";
+    let path = source.to_str().expect("UTF-8 source");
+    let version = Some("1.2.3");
+    let granted = ["log:*".to_owned()];
+    let answer = runtime
+        .plugin_reinstall(path, id, version, &granted, true)
+        .expect("installed");
+    assert!(answer["activationError"].is_null(), "{answer}");
+    let before = runtime.db().plugin_authority(id).unwrap().unwrap();
+    assert!(before.enabled && before.trusted);
+    assert!(
+        runtime
+            .plugin_reinstall(path, id, version, &["unknown".into()], true)
+            .is_err()
+    );
+    assert_eq!(runtime.db().plugin_authority(id).unwrap().unwrap(), before);
+    runtime
+        .plugin_reinstall(path, id, version, &granted, false)
+        .expect("replaced");
+    assert!(!runtime.db().plugin_authority(id).unwrap().unwrap().enabled);
+}
+
+#[test]
 fn the_command_reports_a_refusal_as_an_invalid_argument() {
     let dir = TempDir::new("install-command-bad");
     let source = package(

@@ -73,11 +73,23 @@ impl Runtime {
         synra_core::plugin::deactivate(&mut set, &id, now);
         drop(set);
         self.plugin_loads.lock().record_unloaded(&id);
-        if entry.enabled && !entry.grants.is_empty() && self.plugin_loads.lock().safe_mode.is_none()
+        // Guest startup is a separate operation after the durable commit. A trap
+        // must never tell the caller that the old files are still installed.
+        let activation_error = if entry.enabled
+            && !entry.grants.is_empty()
+            && self.plugin_loads.lock().safe_mode.is_none()
         {
-            self.load_if_enabled(&entry.plugin_id)?;
-        }
-        Ok(serde_json::json!({"pluginId": installed.plugin_id, "version": installed.version}))
+            self.load_if_enabled(&entry.plugin_id)
+                .err()
+                .map(|error| error.message)
+        } else {
+            None
+        };
+        Ok(serde_json::json!({
+            "pluginId": installed.plugin_id,
+            "version": installed.version,
+            "activationError": activation_error,
+        }))
     }
 
     /// Installs a plugin the registry names.

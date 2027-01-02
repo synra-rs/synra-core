@@ -59,6 +59,20 @@ fn restore_sends_one_bound_request_per_source_and_skips_missing_origins() {
 }
 
 #[test]
+fn startup_failure_reports_that_the_installation_committed() {
+    let entries = vec![plugin_entry("@acme/a", Some("a.synra"))];
+    let outcome = reinstall_with(entries, None, |_| {
+        Ok(Response::ok(
+            serde_json::json!({"activationError":"guest trapped"}),
+        ))
+    });
+    assert!(
+        matches!(outcome, crate::session::CommandOutcome::Failed(message)
+        if message.contains("was reinstalled but could not start: guest trapped"))
+    );
+}
+
+#[test]
 fn a_refused_reinstall_stops_and_names_the_plugin() {
     // ★ The kernel's refusal is about one package; reporting it as "@acme/a could not be reinstalled: …" is what lets
     // the user fix the package rather than the whole sequence.
