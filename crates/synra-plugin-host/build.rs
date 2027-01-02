@@ -13,12 +13,8 @@
 //! should read: it is the list of what a plugin may call. Committing it and regenerating it keeps the review possible
 //! and the drift impossible.
 //!
-//! # Why a missing contract is not a failure
-//!
-//! `wit/synra-plugin.wit` is not in the crate's own directory — it belongs to the repository, because the plugin CLI
-//! reads it too. A crate published without the repository around it would have no contract to read, and failing there
-//! would make the crate unbuildable from a package. So a missing contract leaves the committed table in place, which is
-//! the one that shipped.
+//! Workspace builds regenerate the contract from its fragments. Registry builds consume the
+//! bundled WIT and generated table without writing into the registry source directory.
 
 // ★ A build script's only way to fail is a panic. The workspace forbids `panic` in production code — because the
 // kernel must not abort on a condition it could report — and this file is not the kernel: it runs on the machine of
@@ -32,9 +28,15 @@ use std::path::{Path, PathBuf};
 use synra_wit_codegen::generate::{WORKSPACE_FRAGMENTS, combined_wit, workspace_source};
 
 fn main() {
-    // The contract, from the crate's own directory: `crates/synra-plugin-host/../../wit/…`.
     let manifest_dir = std::env::var("CARGO_MANIFEST_DIR").unwrap_or_else(|_| ".".to_owned());
+    let bundled = Path::new(&manifest_dir).join("wit/synra-plugin.wit");
+    println!("cargo::rerun-if-changed={}", bundled.display());
     let contract_path = Path::new(&manifest_dir).join("../../wit/synra-plugin.wit");
+    let text = match workspace_source(&contract_path) {
+        Ok(Some(source)) => source,
+        Ok(None) => return,
+        Err(error) => panic!("{error}"),
+    };
     let generated = Path::new(&manifest_dir).join("src/generated/capability_table.rs");
 
     // Rebuild when the contract changes, so editing it is enough.
@@ -48,21 +50,6 @@ fn main() {
             );
         }
     }
-
-    let workspace = match workspace_source(&contract_path) {
-        Ok(source) => source,
-        Err(error) => panic!("{error}"),
-    };
-    let fragmented = workspace.is_some();
-    let text = if let Some(source) = workspace {
-        source
-    } else {
-        let Ok(text) = std::fs::read_to_string(&contract_path) else {
-            // A packaged crate keeps the generated table it shipped.
-            return;
-        };
-        text
-    };
 
     // The generator is called as a library rather than as a program, because a build dependency on a binary's output
     // path is a path that depends on the profile. This crate is published, so it depends on `synra-wit-codegen` by version.
@@ -80,9 +67,9 @@ fn main() {
         Err(error) => panic!("the capability table could not be rendered: {error}"),
     };
 
-    if fragmented {
-        write_if_changed(&contract_path, &combined_wit(&text));
-    }
+    let combined = combined_wit(&text);
+    write_if_changed(&contract_path, &combined);
+    write_if_changed(&bundled, &combined);
 
     // Written only when it differs, so a build does not touch the file's timestamp on every run — which would make
     // every `cargo build` a rebuild of this crate and everything above it.

@@ -2,7 +2,7 @@
 
 fn world() -> (wit_parser::Resolve, wit_parser::WorldId) {
     let mut resolve = wit_parser::Resolve::default();
-    let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../wit/synra-plugin.wit");
+    let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("wit/synra-plugin.wit");
     let (package, _) = resolve.push_path(path).unwrap();
     let world = resolve.select_world(&[package], Some("plugin")).unwrap();
     (resolve, world)

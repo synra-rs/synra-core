@@ -68,6 +68,10 @@ jobs:
         working-directory: synra-rust-core
         run: cargo test --locked -p synra-plugin-host --features wasm-runtime
 
+      - name: Verify the packaged runtime without workspace resources
+        working-directory: synra-rust-core
+        run: cargo package --locked -p synra-plugin-host --features wasm-runtime
+
       - name: Test Rust plugin authoring
         timeout-minutes: 10
         working-directory: synra-rust-core
