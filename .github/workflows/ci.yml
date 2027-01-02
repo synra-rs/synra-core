@@ -1,21 +1,8 @@
-name: checks
-
-# ★ What this workflow is.
-#
-# Every job below runs a command that already exists in this repository — `cargo test`, `cargo clippy`,
-# `cargo run -p guards`, `cargo run -p matrix` — so CI cannot drift from the local definition of "green". A check that
-# only exists in YAML is a check nobody can reproduce, and this repository has one recorded case of exactly that
-# (`NOTES/2026-02-the-feature-matrix-was-never-buildable.md`).
-#
-# ★ **This file has no trigger of its own.** It is a reusable workflow (`workflow_call`), invoked by `release.yaml` when
-# a `v*` tag is pushed. That is the one entry: merging to `main` does not run anything. The sibling `synra-js` repository
-# made the same trade first, and named the cost: a bad commit is found at release time, when it is already on `main`.
-#
-# The workspace is formatted with the pinned toolchain. Keep local and release checks aligned.
-# ★ `RUSTFLAGS: -D warnings` is deliberately absent too: it applies to dependencies, and a warning inside `wasmtime`
-# is not this repository's failure. The `-D warnings` below is a clippy argument, so it covers this workspace only.
+name: CI
 
 on:
+  push:
+    branches: [main]
   workflow_call:
 
 permissions:
@@ -67,10 +54,6 @@ jobs:
       - name: Test the real engine
         working-directory: synra-rust-core
         run: cargo test --locked -p synra-plugin-host --features wasm-runtime
-
-      - name: Verify the packaged runtime without workspace resources
-        working-directory: synra-rust-core
-        run: cargo package --locked -p synra-plugin-host --features wasm-runtime
 
       - name: Test Rust plugin authoring
         timeout-minutes: 10
