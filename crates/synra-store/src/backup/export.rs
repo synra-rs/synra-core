@@ -4,6 +4,7 @@ use std::path::Path;
 use zip::write::SimpleFileOptions;
 use zip::{CompressionMethod, ZipWriter};
 
+use super::limits;
 use super::{
     BackupError, BackupManifest, BackupSummary, ENTRIES, FORMAT, PluginEntry, SynraDb, VERSION,
 };
@@ -25,10 +26,7 @@ pub fn export_backup(
         return Err(BackupError::DestinationExists(destination.to_path_buf()));
     }
 
-    let parent = destination
-        .parent()
-        .filter(|p| !p.as_os_str().is_empty())
-        .unwrap_or(Path::new("."));
+    let parent = super::parent_of(destination);
     let scratch = tempfile::tempdir_in(parent).map_err(super::io_error)?;
     let mut archive = tempfile::NamedTempFile::new_in(parent).map_err(super::io_error)?;
     let summary = write_container(
@@ -98,40 +96,30 @@ fn write_container(
 
     let mut zip = ZipWriter::new(file);
     let options = SimpleFileOptions::default().compression_method(CompressionMethod::Deflated);
-    zip.start_file("manifest.json", options)?;
-    zip.write_all(
-        &serde_json::to_vec_pretty(&manifest).map_err(|error| BackupError::Json {
+    for (name, json, limit) in [
+        (
+            "manifest.json",
+            serde_json::to_vec_pretty(&manifest),
+            limits::MANIFEST,
+        ),
+        ("config.json", serde_json::to_vec_pretty(&config), u64::MAX),
+        (
+            "plugins-manifest.json",
+            serde_json::to_vec_pretty(&plugins),
+            limits::PLUGINS,
+        ),
+    ] {
+        let bytes = json.map_err(|error| BackupError::Json {
             detail: error.to_string(),
-        })?,
-    )
-    .map_err(|error| BackupError::Io {
-        detail: error.to_string(),
-    })?;
-    zip.start_file("config.json", options)?;
-    zip.write_all(
-        &serde_json::to_vec_pretty(&config).map_err(|error| BackupError::Json {
-            detail: error.to_string(),
-        })?,
-    )
-    .map_err(|error| BackupError::Io {
-        detail: error.to_string(),
-    })?;
-    zip.start_file("plugins-manifest.json", options)?;
-    zip.write_all(
-        &serde_json::to_vec_pretty(&plugins).map_err(|error| BackupError::Json {
-            detail: error.to_string(),
-        })?,
-    )
-    .map_err(|error| BackupError::Io {
-        detail: error.to_string(),
-    })?;
-    zip.start_file("kernel.db", options)?;
-    let mut database = std::fs::File::open(kernel).map_err(|error| BackupError::Io {
-        detail: error.to_string(),
-    })?;
-    std::io::copy(&mut database, &mut zip).map_err(|error| BackupError::Io {
-        detail: error.to_string(),
-    })?;
+        })?;
+        limits::check(name, bytes.len() as u64, limit)?;
+        zip.start_file(name, options)?;
+        zip.write_all(&bytes).map_err(super::io_error)?;
+    }
+    let database = std::fs::File::open(kernel).map_err(super::io_error)?;
+    let size = database.metadata().map_err(super::io_error)?.len();
+    zip.start_file("kernel.db", options.large_file(size >= u64::from(u32::MAX)))?;
+    limits::copy("kernel.db", size, limits::KERNEL, database, &mut zip)?;
     let file = zip.finish()?;
     file.sync_all().map_err(super::io_error)?;
 

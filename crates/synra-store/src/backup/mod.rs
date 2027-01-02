@@ -17,8 +17,7 @@
 //! It does not reinstall plugins. The artifacts are deliberately not in the backup (the design says they come from the
 //! registry), so the import answers with the list that needs reinstalling and leaves the decision to the user.
 
-use std::io::Read;
-use std::path::{Path, PathBuf};
+use std::path::Path;
 
 use zip::ZipArchive;
 use zip::result::ZipError;
@@ -45,6 +44,7 @@ pub const ENTRIES: [&str; 4] = [
     "kernel.db",
 ];
 
+mod limits;
 mod types;
 
 pub use types::{BackupError, BackupManifest, BackupSummary, ImportedBackup, PluginEntry};
@@ -81,12 +81,10 @@ pub fn import_backup(archive: &Path, database: &Path) -> Result<ImportedBackup, 
 
     // Extract beside the live database: `restore_from` renames the current one in the same directory, and a temporary file
     // on another volume would have to be copied rather than renamed.
-    let extracted = temp_sibling(database, "importing");
-    let _ = std::fs::remove_file(&extracted);
-    let result = extract_kernel(&mut zip, &extracted)
-        .and_then(|()| restore_from(&extracted, database).map_err(BackupError::Store));
-    let _ = std::fs::remove_file(&extracted);
-    let report = result?;
+    let scratch = tempfile::tempdir_in(parent_of(database)).map_err(io_error)?;
+    let extracted = scratch.path().join("kernel.db");
+    extract_kernel(&mut zip, &extracted)?;
+    let report = restore_from(&extracted, database)?;
     Ok(ImportedBackup {
         plugins,
         previous: report.previous,
@@ -116,10 +114,12 @@ pub fn plugins_in_backup(archive: &Path) -> Result<Vec<PluginEntry>, BackupError
 
 /// The manifest, checked for format and version.
 fn read_manifest(zip: &mut ZipArchive<std::fs::File>) -> Result<BackupManifest, BackupError> {
-    let manifest: BackupManifest = serde_json::from_slice(&read_entry(zip, "manifest.json")?)
-        .map_err(|error| BackupError::Json {
-            detail: error.to_string(),
-        })?;
+    let manifest: BackupManifest =
+        serde_json::from_slice(&read_entry(zip, "manifest.json", limits::MANIFEST)?).map_err(
+            |error| BackupError::Json {
+                detail: error.to_string(),
+            },
+        )?;
     if manifest.format != FORMAT {
         return Err(BackupError::Format(manifest.format));
     }
@@ -134,26 +134,24 @@ fn read_manifest(zip: &mut ZipArchive<std::fs::File>) -> Result<BackupManifest, 
 
 /// The plugin list a container carries.
 fn read_plugins(zip: &mut ZipArchive<std::fs::File>) -> Result<Vec<PluginEntry>, BackupError> {
-    serde_json::from_slice(&read_entry(zip, "plugins-manifest.json")?).map_err(|error| {
-        BackupError::Json {
+    serde_json::from_slice(&read_entry(zip, "plugins-manifest.json", limits::PLUGINS)?).map_err(
+        |error| BackupError::Json {
             detail: error.to_string(),
-        }
-    })
+        },
+    )
 }
 
 /// Copies `kernel.db` out of the archive, then checks it is a sound database before anything replaces the live one.
 fn extract_kernel(zip: &mut ZipArchive<std::fs::File>, path: &Path) -> Result<(), BackupError> {
     {
-        let mut entry = zip.by_name("kernel.db").map_err(|error| match error {
+        let entry = zip.by_name("kernel.db").map_err(|error| match error {
             ZipError::FileNotFound => BackupError::Missing("kernel.db"),
             other => BackupError::Zip(other),
         })?;
         let mut out = std::fs::File::create(path).map_err(|error| BackupError::Io {
             detail: error.to_string(),
         })?;
-        std::io::copy(&mut entry, &mut out).map_err(|error| BackupError::Io {
-            detail: error.to_string(),
-        })?;
+        limits::copy("kernel.db", entry.size(), limits::KERNEL, entry, &mut out)?;
     }
     // `restore_from` opens the file read-only and runs the integrity check, so this is where a damaged database inside a
     // valid container is caught — before the rename, as always.
@@ -170,27 +168,21 @@ fn extract_kernel(zip: &mut ZipArchive<std::fs::File>, path: &Path) -> Result<()
 fn read_entry(
     zip: &mut ZipArchive<std::fs::File>,
     name: &'static str,
+    limit: u64,
 ) -> Result<Vec<u8>, BackupError> {
-    let mut entry = zip.by_name(name).map_err(|error| match error {
+    let entry = zip.by_name(name).map_err(|error| match error {
         ZipError::FileNotFound => BackupError::Missing(name),
         other => BackupError::Zip(other),
     })?;
     let mut bytes = Vec::new();
-    entry
-        .read_to_end(&mut bytes)
-        .map_err(|error| BackupError::Io {
-            detail: error.to_string(),
-        })?;
+    limits::copy(name, entry.size(), limit, entry, &mut bytes)?;
     Ok(bytes)
 }
 
-/// A path beside `path` with a suffix, so the temporary file lives in the same directory.
-fn temp_sibling(path: &Path, suffix: &str) -> PathBuf {
-    let name = path.file_name().map_or_else(
-        || "synra-backup".to_owned(),
-        |name| name.to_string_lossy().into_owned(),
-    );
-    path.with_file_name(format!("{name}.{suffix}.tmp"))
+fn parent_of(path: &Path) -> &Path {
+    path.parent()
+        .filter(|p| !p.as_os_str().is_empty())
+        .unwrap_or(Path::new("."))
 }
 
 #[cfg(test)]

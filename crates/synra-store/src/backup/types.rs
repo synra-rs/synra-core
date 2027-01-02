@@ -95,6 +95,14 @@ pub enum BackupError {
     /// An entry the container promises is absent.
     #[error("the backup does not contain {0}")]
     Missing(&'static str),
+    /// A decompressed entry exceeds its resource budget.
+    #[error("{name} exceeds the backup limit of {limit} bytes")]
+    EntryTooLarge {
+        /// Container entry.
+        name: &'static str,
+        /// Maximum uncompressed size in bytes.
+        limit: u64,
+    },
     /// The destination already exists.
     #[error("{} already exists; a backup does not overwrite one", .0.display())]
     DestinationExists(PathBuf),

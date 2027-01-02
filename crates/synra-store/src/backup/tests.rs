@@ -93,9 +93,10 @@ fn an_export_lists_the_four_entries_and_an_import_brings_the_data_back() {
         for name in ENTRIES {
             assert!(zip.by_name(name).is_ok(), "{name} is missing");
         }
-        let manifest: BackupManifest =
-            serde_json::from_slice(&read_entry(&mut zip, "manifest.json").expect("the manifest"))
-                .expect("manifest JSON");
+        let manifest: BackupManifest = serde_json::from_slice(
+            &read_entry(&mut zip, "manifest.json", super::limits::MANIFEST).expect("the manifest"),
+        )
+        .expect("manifest JSON");
         assert_eq!(manifest.format, FORMAT);
         assert_eq!(manifest.version, VERSION);
         assert_eq!(manifest.created_ms, 1_700_000_000_000);
