@@ -36,6 +36,13 @@ pub enum TransferError {
         max: u32,
     },
 
+    /// The proposed block plan exceeds the shared transfer budget.
+    #[error("transfer needs {count} blocks, exceeding the transfer limit")]
+    TooManyBlocks {
+        /// Number of blocks needed at the requested chunk size.
+        count: u64,
+    },
+
     /// A block named a transfer this receiver is not running.
     #[error("block for transfer {0}, which is not in progress")]
     UnknownTransfer(TransferId),

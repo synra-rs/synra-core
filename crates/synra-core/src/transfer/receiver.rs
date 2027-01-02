@@ -58,6 +58,7 @@ impl TransferReceiver {
         if request.chunk_size == 0 {
             return Err(TransferError::ZeroChunkSize(request.chunk_size));
         }
+        let blocks = plan_blocks(request.byte_length, request.chunk_size)?;
         // Pre-sized to the declared length, so a short write is visible as a short file rather than as a file that grew
         // as it went. `set_len` on a file that has just been created is a sparse allocation on every platform this runs
         // on, so a ten-gigabyte transfer does not need ten gigabytes before the first block arrives.
@@ -70,7 +71,6 @@ impl TransferReceiver {
         file.set_len(request.byte_length)
             .map_err(|error| TransferError::write(destination, &error))?;
 
-        let blocks = plan_blocks(request.byte_length, request.chunk_size)?;
         let total = u32::try_from(blocks.len()).unwrap_or(u32::MAX);
 
         Ok(Self {

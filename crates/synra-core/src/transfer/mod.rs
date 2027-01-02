@@ -42,6 +42,7 @@ pub use error::TransferError;
 pub use lifecycle::{
     AcknowledgedProgress, TransferFailure, TransferLifecycle, TransferOutcome, TransferState,
 };
+pub(crate) use plan::block_count;
 pub use plan::{Block, DEFAULT_CHUNK_SIZE, MAX_CHUNK_SIZE, plan_blocks};
 pub use receiver::{Absorbed, TransferReceiver};
 pub use send::{SendBlocksError, send_blocks};

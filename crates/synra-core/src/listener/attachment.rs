@@ -13,7 +13,7 @@ use crate::supervisor::Cancellation;
 use crate::{Message, PeerLink, Received, Receiving, SessionError, SharedHost};
 
 use crate::session::receive::{confirm, failure_reason};
-use crate::transfer::{MAX_BLOCKS, TransferError};
+use crate::transfer::TransferError;
 const IDLE: Duration = Duration::from_secs(120);
 
 /// A pairing round has its own user decision. Files still need host approval.
@@ -128,10 +128,8 @@ pub(super) fn proposal(
     })
 }
 
-const fn valid_plan(bytes: u64, chunk: u32) -> bool {
-    chunk > 0
-        && chunk as usize <= crate::transfer::MAX_CHUNK_SIZE
-        && bytes.div_ceil(chunk as u64) <= MAX_BLOCKS
+fn valid_plan(bytes: u64, chunk: u32) -> bool {
+    crate::transfer::block_count(bytes, chunk).is_ok()
 }
 
 impl IncomingTransfer {
@@ -286,7 +284,8 @@ mod publication;
 
 #[cfg(test)]
 mod tests {
-    use super::{MAX_BLOCKS, valid_plan};
+    use super::valid_plan;
+    use crate::transfer::MAX_BLOCKS;
 
     #[test]
     fn reject_expensive_plans_before_prompting_or_sizing_a_file() {

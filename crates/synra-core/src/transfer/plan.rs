@@ -25,6 +25,22 @@ impl Block {
     }
 }
 
+/// Validate before allocating block metadata or touching the destination.
+pub(crate) fn block_count(byte_length: u64, chunk_size: u32) -> Result<u64, TransferError> {
+    if chunk_size == 0 || chunk_size > MAX_CHUNK_SIZE as u32 {
+        return Err(TransferError::ChunkSize {
+            size: chunk_size,
+            max: MAX_CHUNK_SIZE as u32,
+        });
+    }
+    // Empty files still exchange one empty block.
+    let count = byte_length.div_ceil(u64::from(chunk_size)).max(1);
+    if count > super::MAX_BLOCKS {
+        return Err(TransferError::TooManyBlocks { count });
+    }
+    Ok(count)
+}
+
 /// Splits an object into blocks.
 ///
 /// # Why the plan is computed rather than derived per block
@@ -35,20 +51,12 @@ impl Block {
 ///
 /// # Errors
 ///
-/// [`TransferError::ChunkSize`] when the size is zero or above the protocol's ceiling.
+/// [`TransferError::ChunkSize`] for invalid chunks or [`TransferError::TooManyBlocks`]
+/// when the object exceeds the shared bitmap budget.
 pub fn plan_blocks(byte_length: u64, chunk_size: u32) -> Result<Vec<Block>, TransferError> {
-    if chunk_size == 0 || chunk_size > MAX_CHUNK_SIZE as u32 {
-        return Err(TransferError::ChunkSize {
-            size: chunk_size,
-            max: MAX_CHUNK_SIZE as u32,
-        });
-    }
-    // A size that is a plain `u32::try_from` cannot fail.
+    let count = block_count(byte_length, chunk_size)?;
     let size = u64::from(chunk_size);
-    // Enough blocks for the whole object, with at least one so an empty file is still a transfer rather than nothing.
-    let count = byte_length.div_ceil(size).max(1);
-
-    let mut blocks = Vec::new();
+    let mut blocks = Vec::with_capacity(count as usize);
     for index in 0..count {
         let offset = index * size;
         // The tail: whatever is left, which is a full block for every block but the last unless the object divides

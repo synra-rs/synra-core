@@ -10,7 +10,7 @@ use parking_lot::Mutex;
 use sha2::{Digest as _, Sha256};
 
 use super::{Block, ObjectDigest, TransferError};
-use crate::transfer::{DEFAULT_CHUNK_SIZE, MAX_BLOCKS};
+use crate::transfer::{DEFAULT_CHUNK_SIZE, block_count};
 
 pub(super) struct Source {
     file: Mutex<File>,
@@ -56,7 +56,7 @@ impl Source {
         }
         let source = Self::new(file, label)?;
         if source.len != expected_size
-            || expected_size.div_ceil(u64::from(DEFAULT_CHUNK_SIZE)) > MAX_BLOCKS
+            || block_count(expected_size, DEFAULT_CHUNK_SIZE).is_err()
         {
             return Err(failure(label, "invalid selected file length"));
         }
