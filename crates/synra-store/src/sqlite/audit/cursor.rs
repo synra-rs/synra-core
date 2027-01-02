@@ -19,10 +19,6 @@ pub(super) fn read_record(row: &rusqlite::Row<'_>) -> rusqlite::Result<Result<Au
     ))
 }
 
-fn statement_error(error: rusqlite::Error) -> DbError {
-    DbError::Statement { why: error.to_string() }
-}
-
 impl SynraDb {
     /// Fetches up to `limit` older entries. Resume from the last displayed row,
     /// never from a lookahead row. The boundary itself need not still exist.
@@ -41,6 +37,7 @@ impl SynraDb {
             "SELECT {}, id FROM plugin_audit WHERE plugin_id = ?1 {bound} ORDER BY at_ms DESC, id DESC LIMIT ?2",
             columns::AUDIT.join(", ")
         );
+        let statement_error = |error: rusqlite::Error| DbError::Statement { why: error.to_string() };
         let mut statement = self.connection.prepare_cached(&sql).map_err(statement_error)?;
         let mut rows = match before {
             Some(cursor) => statement.query(rusqlite::params![plugin_id, limit, cursor.at_ms, cursor.id]),
