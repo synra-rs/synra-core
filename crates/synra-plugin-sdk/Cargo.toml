@@ -6,6 +6,8 @@ edition.workspace = true
 rust-version.workspace = true
 license.workspace = true
 repository.workspace = true
+homepage.workspace = true
+readme.workspace = true
 authors.workspace = true
 
 # ★ `cdylib` because a plugin is a WebAssembly component, not a library another Rust crate links. The `rlib` is kept

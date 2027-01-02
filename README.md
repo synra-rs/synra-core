@@ -28,14 +28,23 @@ Synra 的 Rust 内核，为设备协作和插件执行提供通用能力。
 | `synra` 与 `synra-daemon` | 需要无界面宿主和本机控制通道的使用者 |
 | `synra-plugin` 与 `synra-plugin-sdk` | 编写、构建和校验独立插件的作者 |
 
-Rust workspace 与应用仍处于未发布开发阶段。源码集成应固定已审查版本，并同步宿主、SDK 与作者 CLI；
-当前契约及兼容边界见 [STABILITY.md](./STABILITY.md)。
+## 0.3.0 版本
+
+19 个 Cargo 包统一使用 `0.3.0`，包括新增的 HTTP 客户端、两个测试支持库和插件作者 CLI。
+这一版扩展了设备权限检查、插件私有文件操作、导航与布局控件。升级时请同步宿主和 SDK，重新构建插件并检查权限声明。
+应用和守护进程单独构建，兼容边界见 [STABILITY.md](./STABILITY.md)。
+
+```sh
+rustup target add wasm32-unknown-unknown --toolchain 1.99.1
+cargo +1.99.1 install synra-plugin-cli --locked --version '=0.3.0'
+synra-plugin new @acme/hello --template native --dir hello
+```
 
 > 当前设备通信使用明文 TCP。配对和插件能力检查不等同于传输加密或密码学身份认证。
 
 ## 相关项目
 
-[原生应用](https://github.com/synra-rs/synra)在 Windows 使用 GPUI，在 Android 通过 UniFFI 连接 Kotlin 和 Compose。两个入口共用 `synra-host`。应用和本仓库并排检出，开发插件时按[宿主版本表](https://github.com/synra-rs/synra/blob/main/scripts/native-revisions.ps1)统一 SDK、作者 CLI 和运行时。
+[原生应用](https://github.com/synra-rs/synra)在 Windows 使用 GPUI，在 Android 通过 UniFFI 连接 Kotlin 和 Compose。两个入口共用 `synra-host`。应用从 crates.io 获取内核，开发插件时按[宿主版本表](https://github.com/synra-rs/synra/blob/main/scripts/native-revisions.ps1)统一 SDK、作者 CLI 和运行时。
 
 [基础插件](https://github.com/synra-rs/synra-plugin-synra)、[热键](https://github.com/synra-rs/synra-plugin-hotkey)、[触控板](https://github.com/synra-rs/synra-plugin-touchpad)和 [Starter](https://github.com/synra-rs/synra-plugin-starter) 各自构建 Wasm 组件。插件可通过 SDK 的 `devices`、`requests` 和 `transfers` 模块管理本地状态。宿主在每次调用时执行能力检查。
 

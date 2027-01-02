@@ -35,6 +35,8 @@ edition = "2024"
 rust-version = "1.88.0"
 license = "MIT"
 repository = "https://github.com/synra-rs/synra-core"
+homepage = "https://synra-app.dev/"
+readme = "CRATES.md"
 authors = ["imba97 <mail@imba97.cn>"]
 
 [workspace.dependencies]
