@@ -53,7 +53,7 @@ pub use types::{BackupError, BackupManifest, BackupSummary, ImportedBackup, Plug
 // `serde_json::Error` makes this crate's public surface a promise about those crates' versions. What a caller acts on
 // is the variant.
 
-fn io_error(error: std::io::Error) -> BackupError {
+fn io_error(error: impl std::fmt::Display) -> BackupError {
     BackupError::Io {
         detail: error.to_string(),
     }

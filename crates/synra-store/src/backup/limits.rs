@@ -7,7 +7,7 @@ pub(super) const MANIFEST: u64 = 1024 * 1024;
 pub(super) const PLUGINS: u64 = 16 * MANIFEST;
 pub(super) const KERNEL: u64 = 8 * 1024 * MANIFEST;
 
-pub(super) fn check(name: &'static str, size: u64, limit: u64) -> Result<(), BackupError> {
+pub(super) const fn check(name: &'static str, size: u64, limit: u64) -> Result<(), BackupError> {
     if size > limit {
         return Err(BackupError::EntryTooLarge { name, limit });
     }
