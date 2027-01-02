@@ -1,6 +1,27 @@
 use super::*;
 
 #[test]
+fn prepared_activation_rejects_even_a_reenabled_installation() {
+    let dir = tempfile::tempdir().unwrap();
+    let root = dir.path();
+    let id = PluginId::parse("@acme/hello").unwrap();
+    write_plugin(root, id.as_str(), &["log:info"]);
+    let db = database();
+    crate::plugin::record_discovered_plugins(&db, root, 100);
+    consent(&db, root, id.as_str(), &["log:info"]);
+    db.set_plugin_enabled(id.as_str(), true, 200).unwrap();
+    db.set_plugin_trusted(id.as_str(), true, 200).unwrap();
+    let revoked = synra_plugin_api::revocation::RevocationList::empty();
+    let pending = crate::plugin::PreparedActivation::prepare(&db, root, &id, &revoked).unwrap();
+    db.set_plugin_enabled(id.as_str(), false, 300).unwrap();
+    db.set_plugin_enabled(id.as_str(), true, 400).unwrap();
+    let (mut plugins, _) = set();
+    let error = pending.activate(&mut plugins, &db, &revoked, "{}").unwrap_err();
+    assert!(error.contains("authority changed"), "{error}");
+    assert!(!plugins.contains(&id));
+}
+
+#[test]
 fn a_failed_catalog_read_is_distinct_from_an_empty_installation() {
     let db = synra_store::SynraDb::open_in_memory().unwrap();
     let (mut set, _) = set();

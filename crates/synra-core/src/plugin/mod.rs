@@ -4,6 +4,8 @@
 //! authority is the kernel's answer. Every plugin is loaded independently so one broken artifact does not stop the
 //! remaining plugins from starting.
 
+mod activation;
+pub use activation::PreparedActivation;
 mod devices;
 mod discovery;
 mod export;
