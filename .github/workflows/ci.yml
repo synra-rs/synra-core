@@ -11,12 +11,7 @@ name: checks
 # a `v*` tag is pushed. That is the one entry: merging to `main` does not run anything. The sibling `synra-js` repository
 # made the same trade first, and named the cost: a bad commit is found at release time, when it is already on `main`.
 #
-# ★ `cargo fmt --all --check` is deliberately absent.
-#
-# HEAD is not rustfmt-clean, and formatting a whole crate is against the recorded practice
-# (`NOTES/2026-02-do-not-cargo-fmt-a-whole-crate.md`): it produced a 94-file diff of changes nobody asked for. If the
-# tree is ever formatted deliberately, add `cargo fmt --all --check` as a step here and nowhere else.
-#
+# The workspace is formatted with the pinned toolchain. Keep local and release checks aligned.
 # ★ `RUSTFLAGS: -D warnings` is deliberately absent too: it applies to dependencies, and a warning inside `wasmtime`
 # is not this repository's failure. The `-D warnings` below is a clippy argument, so it covers this workspace only.
 
@@ -50,6 +45,10 @@ jobs:
         with:
           workspaces: |
             synra-rust-core -> target
+
+      - name: Check Rust formatting
+        working-directory: synra-rust-core
+        run: cargo fmt --all --check
 
       - name: Check generated WIT artifacts
         working-directory: synra-rust-core
