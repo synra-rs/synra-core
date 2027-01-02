@@ -10,6 +10,7 @@ fn source(name: &str) -> bool {
         "wit/synra-plugin.wit"
             | "crates/synra-plugin-host/wit/synra-plugin.wit"
             | "crates/synra-plugin-sdk/wit/synra-plugin.wit"
+            | "crates/synra-testkit/wit/synra-plugin.wit"
             | "tools/synra-plugin-cli/wit/synra-plugin.wit"
             | "tools/synra-wit-codegen/wit/synra-plugin.wit"
             | "crates/synra-plugin-host/src/generated/capability_table.rs"

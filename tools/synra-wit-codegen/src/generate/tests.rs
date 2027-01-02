@@ -28,8 +28,10 @@ fn fragments_regenerate_the_workspace_contract_and_detect_drift() {
     }
     let contract = wit.join("synra-plugin.wit");
     let outputs = synchronize(&contract, false).unwrap();
-    assert_eq!(outputs.len(), 9);
+    assert_eq!(outputs.len(), 10);
     let combined = std::fs::read_to_string(&contract).unwrap();
+    let fixture = dir.path().join("crates/synra-testkit/wit/synra-plugin.wit");
+    assert_eq!(std::fs::read_to_string(fixture).unwrap(), combined);
     assert_eq!(
         combined,
         combined_wit(&workspace_source(&contract).unwrap().unwrap())

@@ -7,7 +7,7 @@ pub(crate) fn check_sibling_app(root: &Path) -> bool {
     match check(root, required) {
         Ok(Some(version)) => {
             println!(
-                "ok    native synra-host uses this kernel without GUI dependencies ({version})"
+                "ok    native synra-host uses the released kernel without GUI dependencies ({version})"
             );
             true
         }
@@ -89,7 +89,7 @@ fn check(root: &Path, required: bool) -> Result<Option<String>, String> {
             "never",
         ],
     )?;
-    check_tree(root, &tree)?;
+    check_tree(&tree)?;
     Ok(Some(version.trim().to_owned()))
 }
 
@@ -108,11 +108,8 @@ fn run(app: &Path, args: &[&str]) -> Result<String, String> {
     Ok(String::from_utf8_lossy(&output.stdout).into_owned())
 }
 
-fn check_tree(root: &Path, tree: &str) -> Result<(), String> {
-    let expected = root
-        .join("crates/synra-core")
-        .canonicalize()
-        .map_err(|e| e.to_string())?;
+fn check_tree(tree: &str) -> Result<(), String> {
+    let expected = concat!("synra-core v", env!("CARGO_PKG_VERSION"));
     let mut found = false;
     for line in tree.lines() {
         match line.split_whitespace().next() {
@@ -120,13 +117,9 @@ fn check_tree(root: &Path, tree: &str) -> Result<(), String> {
                 return Err(format!("GUI dependency in synra-host: {line}"));
             }
             Some("synra-core") => {
-                let path = line
-                    .split_once(" (")
-                    .and_then(|(_, s)| s.strip_suffix(')'))
-                    .ok_or_else(|| format!("expected a path dependency, found {line}"))?;
-                let actual = Path::new(path).canonicalize().map_err(|e| e.to_string())?;
-                if actual != expected {
-                    return Err(format!("unexpected kernel at {path}"));
+                // Cargo annotates path and Git sources, and marks repeated subtrees with (*).
+                if line.strip_suffix(" (*)").unwrap_or(line) != expected {
+                    return Err(format!("expected registry {expected}, found {line}"));
                 }
                 found = true;
             }
@@ -153,16 +146,15 @@ mod tests {
     }
 
     #[test]
-    fn check_actual_path_and_reject_a_gui_or_remote_kernel() {
-        let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
-        let kernel = root.join("crates/synra-core");
-        let valid = format!(
-            "synra-host v0.1.0\nsynra-core v0.2.0 ({})",
-            kernel.display()
-        );
-        assert!(check_tree(&root, &valid).is_ok());
-        assert!(check_tree(&root, &format!("{valid}\ngpui v0.3.0")).is_err());
-        assert!(check_tree(&root, "synra-core v0.2.0").is_err());
-        assert!(check_tree(&root, "synra-host v0.1.0").is_err());
+    fn require_matching_registry_kernel_and_reject_a_gui() {
+        let kernel = concat!("synra-core v", env!("CARGO_PKG_VERSION"));
+        let valid = format!("synra-host v0.1.0\n{kernel}\n{kernel} (*)");
+        assert!(check_tree(&valid).is_ok());
+        for invalid in ["gpui v0.3.0", "synra-core v0.2.0"] {
+            assert!(check_tree(&format!("{valid}\n{invalid}")).is_err());
+        }
+        assert!(check_tree(&format!("{kernel} (../synra-core)")).is_err());
+        assert!(check_tree(&format!("{kernel} (https://example.org/core#1234)")).is_err());
+        assert!(check_tree("synra-host v0.1.0").is_err());
     }
 }

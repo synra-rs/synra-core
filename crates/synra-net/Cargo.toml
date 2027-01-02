@@ -9,7 +9,7 @@ repository.workspace = true
 authors.workspace = true
 
 [dependencies]
-synra-protocol = { path = "../synra-protocol", version = "0.2.0" }
+synra-protocol = { path = "../synra-protocol", version = "0.3.0" }
 
 [dev-dependencies]
 # Only property tests need this dependency.

@@ -122,6 +122,10 @@ pub fn synchronize(contract_path: &Path, check: bool) -> Result<Vec<PathBuf>, Ge
                 contents: contents.clone(),
             },
             Artifact {
+                path: directory.join("../crates/synra-testkit/wit/synra-plugin.wit"),
+                contents: contents.clone(),
+            },
+            Artifact {
                 path: directory.join("../tools/synra-wit-codegen/wit/synra-plugin.wit"),
                 contents,
             },

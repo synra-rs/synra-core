@@ -36,14 +36,16 @@ fn every_template_produces_a_manifest_the_kernel_accepts() {
                 .is_some_and(toml_edit::Item::is_table)
         );
         let sdk = &cargo["dependencies"]["synra-plugin-sdk"];
-        assert_eq!(
-            sdk["git"].as_str(),
-            Some("https://github.com/synra-rs/synra-core.git")
-        );
-        assert!(sdk["rev"].as_str().is_some_and(|rev| {
-            rev.len() == 40 && rev.bytes().all(|byte| byte.is_ascii_hexdigit())
-        }));
+        assert_eq!(sdk.as_str(), Some(concat!("=", env!("CARGO_PKG_VERSION"))));
     }
+}
+
+#[test]
+fn bundled_guest_toolchain_matches_the_workspace() {
+    assert_eq!(
+        include_str!("guest-toolchain.toml").trim(),
+        include_str!("../../../../rust-toolchain.toml").trim()
+    );
 }
 
 #[test]

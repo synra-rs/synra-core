@@ -1,6 +1,6 @@
 # Development contracts
 
-Current publication status: **Unpublished**.
+Current release line: **0.3.0** for libraries and the plugin author CLI.
 
 The application has never been released. The hosts under apps/ remain unpublished and may be
 refactored directly. The libraries below carry crate versions on crates.io; see the release
@@ -8,25 +8,24 @@ section for what those versions do and do not promise.
 
 ## Library boundaries
 
-These roles describe diagnostic responsibilities, not stability tiers. Every library is unpublished
-in the sense that no compatibility promise is recorded for it.
+These roles describe diagnostic responsibilities. The public crates follow the 0.x versioning
+policy below.
 
 | Boundary | Libraries | Publication | Required checks |
 | --- | --- | --- | --- |
-| Domain | `synra-protocol`, `synra-capability`, `synra-plugin-api`, `synra-net`, `synra-store`, `synra-core`, `synra-plugin-host` | Unpublished | Public domain errors are classified at the Synra boundary; API guard, compiler and actual callers |
-| Adapter | `synra-observe`, `synra-platform`, `synra-plugin-ui`, `synra-ipc`, `synra-control`, `synra-plugin-sdk`, `synra-testkit`, `synra-testkit-alloc`, `synra-fetch`, `synra-registry` | Unpublished | Host integration, typed contracts, compiler and actual callers |
+| Domain | `synra-protocol`, `synra-capability`, `synra-plugin-api`, `synra-net`, `synra-store`, `synra-core`, `synra-plugin-host` | crates.io | Public domain errors are classified at the Synra boundary; API guard, compiler and actual callers |
+| Adapter | `synra-observe`, `synra-platform`, `synra-plugin-ui`, `synra-ipc`, `synra-control`, `synra-plugin-sdk`, `synra-testkit`, `synra-testkit-alloc`, `synra-fetch`, `synra-registry` | crates.io | Host integration, typed contracts, compiler and actual callers |
 
-Hosts under apps/ and tools under tools/ are also unpublished. Test support remains private to
-development; publish = false is packaging configuration, not an API freeze.
+Application hosts and internal development tools: **Unpublished**.
 
 ## Released crate versions
 
-Fifteen crates are on crates.io at 0.1.0. Publishing order is dependency order: no crate precedes a
-crate it depends on.
+The 0.3.0 release contains nineteen packages. Publish them together in dependency order.
 
 `synra-protocol`, `synra-wit-codegen`, `synra-store`, `synra-capability`, `synra-observe`, `synra-net`,
 `synra-plugin-api`, `synra-registry`, `synra-plugin-ui`, `synra-plugin-host`, `synra-plugin-sdk`,
-`synra-platform`, `synra-control`, `synra-ipc`, `synra-core`.
+`synra-platform`, `synra-control`, `synra-ipc`, `synra-core`, `synra-fetch`, `synra-testkit-alloc`,
+`synra-testkit`, `synra-plugin-cli`.
 
 A version on crates.io is immutable, so a published crate is never rewritten. It does not establish
 a compatibility promise: changes still update every actual caller, mirror and test together. Release
@@ -34,8 +33,9 @@ a new version, with a minor bump on the 0.x line for a breaking change, and repu
 in dependency order.
 
 `synra-wit-codegen` sits under tools/ but is released because the host's build script depends on it;
-a build dependency must resolve from the registry. Three libraries stay out of the release:
-`synra-testkit`, `synra-testkit-alloc` and `synra-fetch` are private to development.
+a build dependency must resolve from the registry. The native host uses the published fetch client
+and test fixtures. Install the matching CLI with `cargo install synra-plugin-cli --version '=0.3.0' --locked`.
+New projects pin the same SDK version as the CLI. Local paths are confined to this workspace.
 
 A crate that reads the plugin contract carries its own copy of `wit/synra-plugin.wit`, because
 `cargo package` ships only files inside the crate directory. Edit the interfaces under `wit/source/`

@@ -131,7 +131,7 @@ impl Scaffold {
                 path: "rust-toolchain.toml".to_owned(),
                 contents: format!(
                     "{}\ntargets = [\"wasm32-unknown-unknown\"]\n",
-                    include_str!("../../../../rust-toolchain.toml").trim_end()
+                    include_str!("guest-toolchain.toml").trim_end()
                 ),
                 authored: false,
             },
@@ -156,7 +156,7 @@ crate-type = ["cdylib"]
 
 [dependencies]
 # The SDK supplies the component ABI; all effects go through its capability-gated host imports.
-synra-plugin-sdk = {{ git = "https://github.com/synra-rs/synra-core.git", rev = "64ac5ccf8531d89fa7c6276aad7485c0f1c2c4b7" }}
+synra-plugin-sdk = "={sdk_version}"
 
 # Release builds are what get published, and a plugin is loaded once and called many times.
 [profile.release]
@@ -167,6 +167,7 @@ panic = "abort"
 strip = true
 "#,
             name = slug,
+            sdk_version = env!("CARGO_PKG_VERSION"),
         );
 
         files.push(ScaffoldFile {

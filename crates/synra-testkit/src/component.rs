@@ -106,10 +106,7 @@ fn with_views(source: &str, read: &str) -> Result<Vec<u8>, String> {
 pub fn encode(mut module: Vec<u8>) -> Result<Vec<u8>, String> {
     let mut resolve = wit_parser::Resolve::default();
     let package = resolve
-        .push_str(
-            "synra-plugin.wit",
-            include_str!("../../../wit/synra-plugin.wit"),
-        )
+        .push_str("synra-plugin.wit", include_str!("../wit/synra-plugin.wit"))
         .map_err(|error| error.to_string())?;
     let world = resolve
         .select_world(&[package], Some("plugin"))
