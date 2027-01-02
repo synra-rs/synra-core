@@ -148,6 +148,20 @@ pub enum Request {
         path: String,
     },
 
+    /// Restore a verified package and its consent in one operation.
+    PluginReinstall {
+        /// Original local directory or archive.
+        path: String,
+        /// Expected identity from the backup.
+        plugin_id: String,
+        /// Expected version when known.
+        version: Option<String>,
+        /// Capabilities approved in the backup.
+        granted: Vec<String>,
+        /// Restore the switch only with explicit approval.
+        enabled: bool,
+    },
+
     /// Install a plugin from a registry, by the name the registry spells.
     ///
     /// # Why this is a request of its own rather than a `PluginInstall` with a URL

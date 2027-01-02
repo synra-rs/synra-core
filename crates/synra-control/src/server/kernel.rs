@@ -1,6 +1,9 @@
+#[cfg(doc)]
 use synra_protocol::error::ErrorCode;
 
-use super::Refusal;
+use super::{Refusal, refusal::unsupported};
+
+type Answer = Result<serde_json::Value, Refusal>;
 
 /// What the kernel can be asked.
 ///
@@ -21,7 +24,7 @@ pub trait Kernel {
     ///
     /// A [`Refusal`] when the kernel cannot answer — which is not "the kernel is not running", because a running kernel
     /// is the only thing that could have been asked.
-    fn status(&self) -> Result<serde_json::Value, Refusal>;
+    fn status(&self) -> Answer;
 
     /// The devices the kernel has seen, as one JSON value.
     ///
@@ -31,38 +34,28 @@ pub trait Kernel {
     /// # Errors
     ///
     /// As [`Kernel::status`].
-    fn devices(
-        &self,
-        include_unpaired: bool,
-        scan_ms: Option<u64>,
-    ) -> Result<serde_json::Value, Refusal>;
+    fn devices(&self, include_unpaired: bool, scan_ms: Option<u64>) -> Answer;
 
     /// Sends text to a device.
     ///
     /// # Errors
     ///
     /// [`ErrorCode::DeviceOffline`] and friends: the refusals a send produces are the kernel's, not this channel's.
-    fn send_text(&self, to: &str, text: &str) -> Result<serde_json::Value, Refusal>;
+    fn send_text(&self, to: &str, text: &str) -> Answer;
 
     /// Sends a file to a device.
     ///
     /// # Errors
     ///
     /// As [`Kernel::send_text`], plus [`ErrorCode::InvalidArgument`] for a path that is not a readable file.
-    fn send_file(&self, to: &str, path: &str) -> Result<serde_json::Value, Refusal>;
+    fn send_file(&self, to: &str, path: &str) -> Answer;
 
     /// Sends a plugin bundle to a device, for installation on the other side.
     ///
     /// # Errors
     ///
     /// [`Refusal`] naming what went wrong, or `ErrorCode::Unsupported` for a kernel that does not send bundles.
-    fn send_bundle(
-        &self,
-        _to: &str,
-        _path: &str,
-        _plugin_id: &str,
-        _version: &str,
-    ) -> Result<serde_json::Value, Refusal> {
+    fn send_bundle(&self, _to: &str, _path: &str, _plugin_id: &str, _version: &str) -> Answer {
         Err(unsupported("this kernel does not send plugin bundles"))
     }
 
@@ -71,7 +64,7 @@ pub trait Kernel {
     /// # Errors
     ///
     /// As [`Kernel::status`].
-    fn plugins(&self) -> Result<serde_json::Value, Refusal>;
+    fn plugins(&self) -> Answer;
 
     /// Turns a plugin on or off.
     ///
@@ -79,19 +72,30 @@ pub trait Kernel {
     ///
     /// [`Refusal`] when no plugin has that identifier, which is a different answer from "it was already in that state"
     /// — the second is a success, and a caller that could not tell them apart would report a typo as a no-op.
-    fn plugin_set_enabled(
-        &self,
-        plugin_id: &str,
-        enabled: bool,
-    ) -> Result<serde_json::Value, Refusal>;
+    fn plugin_set_enabled(&self, plugin_id: &str, enabled: bool) -> Answer;
 
     /// Installs a plugin from a directory on this machine.
     ///
     /// # Errors
     ///
     /// [`Refusal`] naming the step that refused the package; [`ErrorCode::Unsupported`] by default.
-    fn plugin_install(&self, _path: &str) -> Result<serde_json::Value, Refusal> {
+    fn plugin_install(&self, _path: &str) -> Answer {
         Err(unsupported("this kernel does not install plugins"))
+    }
+
+    /// Restore one package without a destructive remove/install gap.
+    ///
+    /// # Errors
+    /// Unsupported on kernels without transactional reinstall.
+    fn plugin_reinstall(
+        &self,
+        _path: &str,
+        _id: &str,
+        _version: Option<&str>,
+        _granted: &[String],
+        _enabled: bool,
+    ) -> Answer {
+        Err(unsupported("this kernel does not reinstall plugins"))
     }
 
     /// Installs a plugin the registry names.
@@ -99,11 +103,7 @@ pub trait Kernel {
     /// # Errors
     ///
     /// [`ErrorCode::Unsupported`] by default; the real kernel's refusals are the registry's and the installer's.
-    fn plugin_install_package(
-        &self,
-        _package: &str,
-        _version: Option<&str>,
-    ) -> Result<serde_json::Value, Refusal> {
+    fn plugin_install_package(&self, _package: &str, _version: Option<&str>) -> Answer {
         Err(unsupported(
             "this kernel does not install plugins from a registry",
         ))
@@ -113,7 +113,7 @@ pub trait Kernel {
     ///
     /// # Errors
     /// Unsupported by default, or an implementation's storage error.
-    fn plugin_publishers(&self) -> Result<serde_json::Value, Refusal> {
+    fn plugin_publishers(&self) -> Answer {
         Err(unsupported("this kernel does not list publisher keys"))
     }
 
@@ -126,7 +126,7 @@ pub trait Kernel {
         _publisher_id: &str,
         _fingerprint: &str,
         _trust: &str,
-    ) -> Result<serde_json::Value, Refusal> {
+    ) -> Answer {
         Err(unsupported("this kernel does not decide publisher trust"))
     }
 
@@ -134,7 +134,7 @@ pub trait Kernel {
     ///
     /// # Errors
     /// Unsupported by default; implementations validate sources before writing.
-    fn plugin_registry(&self, _urls: Option<&[String]>) -> Result<serde_json::Value, Refusal> {
+    fn plugin_registry(&self, _urls: Option<&[String]>) -> Answer {
         Err(unsupported(
             "this kernel does not configure plugin registries",
         ))
@@ -144,7 +144,7 @@ pub trait Kernel {
     ///
     /// # Errors
     /// Unsupported by default; invalid policy names must be refused.
-    fn plugin_update_policy(&self, _policy: Option<&str>) -> Result<serde_json::Value, Refusal> {
+    fn plugin_update_policy(&self, _policy: Option<&str>) -> Answer {
         Err(unsupported("this kernel does not configure plugin updates"))
     }
 
@@ -152,7 +152,7 @@ pub trait Kernel {
     ///
     /// # Errors
     /// Unsupported by default, or the implementation's source and target errors.
-    fn plugin_check_updates(&self, _plugin: Option<&str>) -> Result<serde_json::Value, Refusal> {
+    fn plugin_check_updates(&self, _plugin: Option<&str>) -> Answer {
         Err(unsupported("this kernel does not check plugin updates"))
     }
 
@@ -160,11 +160,7 @@ pub trait Kernel {
     ///
     /// # Errors
     /// Unsupported by default, or the implementation's verification and update refusals.
-    fn plugin_update(
-        &self,
-        _plugin: &str,
-        _version: Option<&str>,
-    ) -> Result<serde_json::Value, Refusal> {
+    fn plugin_update(&self, _plugin: &str, _version: Option<&str>) -> Answer {
         Err(unsupported("this kernel does not update plugins"))
     }
 
@@ -174,11 +170,7 @@ pub trait Kernel {
     ///
     /// [`Refusal`] when no plugin has that identifier, or when a granted capability is one the plugin does not declare;
     /// [`ErrorCode::Unsupported`] by default.
-    fn plugin_consent(
-        &self,
-        _plugin_id: &str,
-        _granted: &[String],
-    ) -> Result<serde_json::Value, Refusal> {
+    fn plugin_consent(&self, _plugin_id: &str, _granted: &[String]) -> Answer {
         Err(unsupported("this kernel does not record plugin consent"))
     }
 
@@ -188,11 +180,7 @@ pub trait Kernel {
     ///
     /// [`Refusal`] with [`ErrorCode::PluginNotInstalled`] when no plugin has that identifier, [`ErrorCode::Internal`] when
     /// the row or the files cannot be removed; [`ErrorCode::Unsupported`] by default.
-    fn plugin_remove(
-        &self,
-        _plugin_id: &str,
-        _remove_data: bool,
-    ) -> Result<serde_json::Value, Refusal> {
+    fn plugin_remove(&self, _plugin_id: &str, _remove_data: bool) -> Answer {
         Err(unsupported("this kernel does not remove plugins"))
     }
 
@@ -215,7 +203,7 @@ pub trait Kernel {
     ///
     /// [`Refusal`] with [`ErrorCode::Unsupported`] by default; the daemon's implementation answers
     /// [`ErrorCode::DeviceOffline`] when nothing answered and nothing was cached.
-    fn catalog_search(&self, _package: &str) -> Result<serde_json::Value, Refusal> {
+    fn catalog_search(&self, _package: &str) -> Answer {
         Err(unsupported("this kernel has no plugin catalogue"))
     }
 
@@ -237,14 +225,14 @@ pub trait Kernel {
     /// # Errors
     ///
     /// [`Refusal`] when the item cannot be read into the shape a plugin is asked about.
-    fn intent_dispatch(&self, mime: &str, text: &str) -> Result<serde_json::Value, Refusal>;
+    fn intent_dispatch(&self, mime: &str, text: &str) -> Answer;
 
     /// What has become of an intent.
     ///
     /// # Errors
     ///
     /// [`Refusal`] when the identifier is not one, or names an intent this kernel never raised or has already forgotten.
-    fn intent_snapshot(&self, intent: &str) -> Result<serde_json::Value, Refusal>;
+    fn intent_snapshot(&self, intent: &str) -> Answer;
 
     /// Applies the user's answer to a prompt, and runs what they chose.
     ///
@@ -258,12 +246,7 @@ pub trait Kernel {
     ///
     /// [`Refusal`] when the intent is unknown, is not in a state that can be decided, or names a plugin that was not
     /// among the candidates — a choice that was never offered must not run.
-    fn intent_decide(
-        &self,
-        intent: &str,
-        plugin_id: Option<&str>,
-        target: Option<&str>,
-    ) -> Result<serde_json::Value, Refusal>;
+    fn intent_decide(&self, intent: &str, plugin_id: Option<&str>, target: Option<&str>) -> Answer;
 
     /// The user changed their mind.
     ///
@@ -271,21 +254,12 @@ pub trait Kernel {
     ///
     /// [`Refusal`] when the intent is unknown or has already finished. Cancelling something that is over is not a
     /// failure a user should see, but it is also not a cancellation, and the answer says which happened.
-    fn intent_cancel(&self, intent: &str) -> Result<serde_json::Value, Refusal>;
+    fn intent_cancel(&self, intent: &str) -> Answer;
 
     /// The tail of the kernel's log.
     ///
     /// # Errors
     ///
     /// As [`Kernel::status`].
-    fn logs(
-        &self,
-        lines: usize,
-        verbose: bool,
-        trace: Option<&str>,
-    ) -> Result<serde_json::Value, Refusal>;
-}
-
-fn unsupported(message: &str) -> Refusal {
-    Refusal::new(ErrorCode::Unsupported, message)
+    fn logs(&self, lines: usize, verbose: bool, trace: Option<&str>) -> Answer;
 }

@@ -25,6 +25,10 @@ pub struct Refusal {
     pub message: String,
 }
 
+pub(super) fn unsupported(message: &str) -> Refusal {
+    Refusal::new(ErrorCode::Unsupported, message)
+}
+
 impl Refusal {
     /// A refusal with a sentence.
     #[must_use]

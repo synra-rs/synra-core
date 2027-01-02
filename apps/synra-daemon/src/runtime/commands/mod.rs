@@ -115,6 +115,23 @@ impl Kernel for Runtime {
         self.command_plugin_install(path)
     }
 
+    fn plugin_reinstall(
+        &self,
+        path: &str,
+        id: &str,
+        version: Option<&str>,
+        granted: &[String],
+        enabled: bool,
+    ) -> Result<serde_json::Value, Refusal> {
+        self.command_plugin_reinstall(&synra_store::PluginEntry {
+            plugin_id: id.to_owned(),
+            version: version.map(str::to_owned),
+            enabled,
+            source: Some(path.to_owned()),
+            grants: granted.to_vec(),
+        })
+    }
+
     fn plugin_install_package(
         &self,
         package: &str,

@@ -55,7 +55,7 @@ impl Runtime {
         self.plugins_value()
     }
 
-    fn load_if_enabled(&self, plugin_id: &str) -> Result<(), Refusal> {
+    pub(super) fn load_if_enabled(&self, plugin_id: &str) -> Result<(), Refusal> {
         let mut set = self.plugins.lock();
         // Read the current decision under the runtime lock, in the same order
         // as consent writes. Release the store before running guest code.

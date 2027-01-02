@@ -1,4 +1,7 @@
 //! A native package review owns exactly the bytes that will be installed.
+mod restore;
+pub use restore::reinstall;
+
 use std::path::Path;
 
 use synra_plugin_api::Manifest;

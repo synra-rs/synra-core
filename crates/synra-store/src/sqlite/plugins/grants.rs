@@ -142,6 +142,39 @@ impl SynraDb {
         })
     }
 
+    /// Commit a verified backup version, its exact consent and switch together.
+    ///
+    /// # Errors
+    /// A rejected write rolls back all changes including the active version.
+    pub fn restore_plugin(
+        &self,
+        record: &crate::PluginVersionRecord<'_>,
+        decisions: &[(String, bool)],
+        digest: &str,
+        enabled: bool,
+    ) -> Result<(), DbError> {
+        timed_write!(self, "plugin", {
+            let tx = self
+                .connection
+                .unchecked_transaction()
+                .map_err(|e| statement_error(&e))?;
+            let id = record.plugin_id;
+            let trusted = decisions.iter().any(|(_, allowed)| *allowed);
+            let now = record.installed_ms;
+            if self.plugin_is_installed(id)? {
+                tx.execute("UPDATE plugins SET trusted = ?2, enabled = ?3, updated_at_ms = ?4 WHERE plugin_id = ?1",
+                    params![id, trusted, enabled && trusted, now]).map_err(|e| statement_error(&e))?;
+            } else {
+                self.insert_plugin(id, enabled && trusted, trusted, "installed", now, now)?;
+            }
+            record.activate(&tx).map_err(|e| statement_error(&e))?;
+            tx.execute("DELETE FROM plugin_grants WHERE plugin_id = ?1", [id])
+                .map_err(|e| statement_error(&e))?;
+            write_grants(&tx, id, decisions, now, digest)?;
+            tx.commit().map_err(|e| statement_error(&e))
+        })
+    }
+
     /// Removes a plugin's record: its row and every consent decision recorded against it.
     ///
     /// # Why `&mut self`

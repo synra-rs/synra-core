@@ -178,6 +178,13 @@ impl Server {
                 kernel.plugin_set_enabled(plugin_id, *enabled)
             }
             Request::PluginInstall { path } => kernel.plugin_install(path),
+            Request::PluginReinstall {
+                path,
+                plugin_id,
+                version,
+                granted,
+                enabled,
+            } => kernel.plugin_reinstall(path, plugin_id, version.as_deref(), granted, *enabled),
             Request::PluginInstallPackage { package, version } => {
                 kernel.plugin_install_package(package, version.as_deref())
             }

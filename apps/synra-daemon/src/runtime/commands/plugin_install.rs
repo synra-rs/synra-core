@@ -52,6 +52,34 @@ impl Runtime {
         }
     }
 
+    pub(super) fn command_plugin_reinstall(
+        &self,
+        entry: &synra_store::PluginEntry,
+    ) -> Result<serde_json::Value, Refusal> {
+        let id = synra_protocol::PluginId::parse(&entry.plugin_id)
+            .map_err(|e| Refusal::new(ErrorCode::InvalidArgument, e.to_string()))?;
+        let mut set = self.plugins.lock();
+        let now = now_ms();
+        let installed = synra_core::install::reinstall(
+            &mut self.db.lock(),
+            set.backend(),
+            &self.plugins_dir,
+            entry,
+            i64::try_from(now).unwrap_or(i64::MAX),
+            synra_plugin_host::verify::HostFacts::headless(),
+        )
+        .map_err(|e| Refusal::new(e.code(), e.reason))?;
+        // Do not retire working instances until publication succeeds.
+        synra_core::plugin::deactivate(&mut set, &id, now);
+        drop(set);
+        self.plugin_loads.lock().record_unloaded(&id);
+        if entry.enabled && !entry.grants.is_empty() && self.plugin_loads.lock().safe_mode.is_none()
+        {
+            self.load_if_enabled(&entry.plugin_id)?;
+        }
+        Ok(serde_json::json!({"pluginId": installed.plugin_id, "version": installed.version}))
+    }
+
     /// Installs a plugin the registry names.
     ///
     /// # Why the locks are held the same way as `plugin_install`

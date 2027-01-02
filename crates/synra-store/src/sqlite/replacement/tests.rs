@@ -50,6 +50,31 @@ fn replacement<'a>(capabilities: &'a [String]) -> PluginReplacement<'a> {
 }
 
 #[test]
+fn reinstall_rolls_back_version_switch_and_grants_on_last_write_failure() {
+    let db = database();
+    let id = "@acme/hello";
+    let grants = db.plugin_grants(id).unwrap();
+    db.connection
+        .execute_batch(
+            "CREATE TRIGGER refuse_restore BEFORE INSERT ON plugin_grants
+        BEGIN SELECT RAISE(ABORT, 'disk refuses grants'); END",
+        )
+        .unwrap();
+    assert!(
+        db.restore_plugin(
+            &replacement(&[]).record,
+            &[("log:*".to_owned(), true)],
+            "new",
+            false
+        )
+        .is_err()
+    );
+    assert!(db.plugin_is_allowed(id).unwrap());
+    assert_eq!(db.active_plugin(id).unwrap().unwrap().version, "1.0.0");
+    assert_eq!(db.plugin_grants(id).unwrap(), grants);
+}
+
+#[test]
 fn a_replacement_rebinds_existing_choices_and_removes_obsolete_grants() {
     let db = database();
     db.replace_plugin_version(&replacement(&[

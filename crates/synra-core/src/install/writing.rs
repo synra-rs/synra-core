@@ -18,6 +18,11 @@ pub(super) enum WriteMode<'a> {
     Replace,
     /// A local package review never grants the replacement permission to run.
     ReviewReplacement,
+    Restore {
+        decision: &'a crate::consent::Decision,
+        enabled: bool,
+        replace: bool,
+    },
     Automatic(&'a synra_store::PluginUpdateCheck),
 }
 
@@ -28,7 +33,10 @@ pub(super) fn write(
     prepared: Prepared,
     mode: WriteMode<'_>,
 ) -> Result<Installed, InstallRefusal> {
-    let replace = !matches!(mode, WriteMode::Install);
+    let replace = !matches!(
+        mode,
+        WriteMode::Install | WriteMode::Restore { replace: false, .. }
+    );
     let Prepared {
         manifest,
         manifest_json,
@@ -175,7 +183,12 @@ pub(super) fn write(
     // the consent screen asks again. The version, enabled flag and inherited decisions commit in one transaction.
     let previous_digest = backup
         .as_deref()
-        .filter(|_| !matches!(mode, WriteMode::ReviewReplacement))
+        .filter(|_| {
+            !matches!(
+                mode,
+                WriteMode::ReviewReplacement | WriteMode::Restore { .. }
+            )
+        })
         .and_then(|directory| continued_consent(directory, &manifest, signature.as_deref()));
     let manifest_digest = synra_plugin_api::manifest_digest(&manifest_json);
     let capabilities: Vec<String> = manifest
@@ -200,7 +213,12 @@ pub(super) fn write(
         signer: signed_by.as_ref().map(super::SignedPublisher::as_signer),
         installed_ms: now_ms,
     };
-    let recorded = if replace {
+    let recorded = if let WriteMode::Restore {
+        decision, enabled, ..
+    } = mode
+    {
+        db.restore_plugin(&record, &decision.pairs(), decision.digest(), enabled)
+    } else if replace {
         db.replace_plugin_version(&synra_store::PluginReplacement {
             record,
             manifest_digest: &manifest_digest,
@@ -208,7 +226,7 @@ pub(super) fn write(
             capabilities: &capabilities,
             expected_update: match mode {
                 WriteMode::Automatic(check) => Some(check),
-                WriteMode::Replace | WriteMode::Install | WriteMode::ReviewReplacement => None,
+                _ => None,
             },
         })
     } else {

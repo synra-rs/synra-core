@@ -57,4 +57,5 @@ mod integrity;
 mod packaging;
 mod recovery;
 mod removal;
+mod restore;
 mod review;

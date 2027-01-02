@@ -23,6 +23,7 @@ impl Request {
             Self::CatalogSearch { .. } => "catalogSearch",
             Self::PluginSetEnabled { .. } => "pluginSetEnabled",
             Self::PluginInstall { .. } => "pluginInstall",
+            Self::PluginReinstall { .. } => "pluginReinstall",
             Self::PluginInstallPackage { .. } => "pluginInstallPackage",
             Self::PluginConsent { .. } => "pluginConsent",
             Self::PluginRemove { .. } => "pluginRemove",
