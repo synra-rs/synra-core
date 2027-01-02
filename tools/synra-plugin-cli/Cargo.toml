@@ -60,7 +60,6 @@ flate2 = { version = "1", default-features = false, features = ["rust_backend"] 
 tar = "0.4"
 
 [dev-dependencies]
-rstest.workspace = true
 wasmparser = { version = "=0.247.0", default-features = false, features = ["component-model"] }
 wit-component = { version = "=0.247.0", features = ["dummy-module"] }
 

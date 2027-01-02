@@ -42,7 +42,6 @@ thiserror.workspace = true
 tempfile = "3"
 # Independent SQLite corruption for production recovery tests.
 rusqlite = { version = "0.40", features = ["bundled"] }
-synra-net = { path = "../../crates/synra-net" }
 synra-testkit = { path = "../../crates/synra-testkit", features = ["wasm-fixtures"] }
 # A UI half is a `ui.zip`, so the install test has to be able to make one.
 zip = { version = "2", default-features = false, features = ["deflate"] }

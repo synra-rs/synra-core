@@ -2806,7 +2806,6 @@ dependencies = [
  "serde",
  "serde_json",
  "smallvec",
- "synra-protocol",
  "thiserror",
 ]
 
@@ -2815,11 +2814,9 @@ name = "synra-cli"
 version = "0.2.0"
 dependencies = [
  "clap",
- "rstest",
  "serde",
  "serde_json",
  "synra-control",
- "synra-ipc",
  "synra-observe",
  "synra-protocol",
  "synra-store",
@@ -2845,7 +2842,6 @@ dependencies = [
  "base64 0.22.1",
  "bytes",
  "ed25519-dalek",
- "fs2",
  "if-addrs",
  "mio",
  "parking_lot",
@@ -2872,8 +2868,6 @@ dependencies = [
  "thiserror",
  "time",
  "wat",
- "wit-component",
- "wit-parser 0.247.0",
  "zip",
 ]
 
@@ -2894,7 +2888,6 @@ dependencies = [
  "synra-control",
  "synra-core",
  "synra-fetch",
- "synra-net",
  "synra-observe",
  "synra-platform",
  "synra-plugin-api",
@@ -2932,7 +2925,6 @@ dependencies = [
  "synra-core",
  "synra-plugin-host",
  "synra-protocol",
- "synra-testkit",
  "ureq",
 ]
 
@@ -2941,11 +2933,9 @@ name = "synra-ipc"
 version = "0.2.0"
 dependencies = [
  "proptest",
- "rstest",
  "serde",
  "serde_json",
  "synra-capability",
- "synra-observe",
  "synra-protocol",
  "synra-registry",
  "thiserror",
@@ -2955,14 +2945,8 @@ dependencies = [
 name = "synra-net"
 version = "0.2.0"
 dependencies = [
- "parking_lot",
  "proptest",
- "rstest",
- "serde",
- "serde_json",
- "synra-observe",
  "synra-protocol",
- "thiserror",
 ]
 
 [[package]]
@@ -3026,7 +3010,6 @@ dependencies = [
  "flate2",
  "fs2",
  "rand_core 0.6.4",
- "rstest",
  "serde",
  "serde_json",
  "sha2 0.10.9",
@@ -3058,7 +3041,6 @@ dependencies = [
  "http",
  "parking_lot",
  "proptest",
- "rstest",
  "serde",
  "serde_json",
  "sha2 0.10.9",
@@ -3105,7 +3087,6 @@ dependencies = [
  "bytes",
  "compact_str",
  "proptest",
- "rand_core 0.6.4",
  "rstest",
  "serde",
  "serde_json",
@@ -3133,9 +3114,7 @@ dependencies = [
 name = "synra-store"
 version = "0.2.0"
 dependencies = [
- "parking_lot",
  "proptest",
- "rstest",
  "rusqlite",
  "serde",
  "serde_json",
@@ -3152,12 +3131,8 @@ dependencies = [
  "bytes",
  "parking_lot",
  "proptest",
- "rstest",
- "serde",
  "serde_json",
  "sha2 0.10.9",
- "synra-capability",
- "synra-net",
  "synra-protocol",
  "synra-store",
  "synra-testkit-alloc",

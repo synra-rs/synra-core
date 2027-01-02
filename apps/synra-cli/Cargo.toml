@@ -14,15 +14,11 @@ synra-protocol = { path = "../../crates/synra-protocol" }
 synra-store = { path = "../../crates/synra-store" }
 synra-observe = { path = "../../crates/synra-observe" }
 synra-control = { path = "../../crates/synra-control" }
-synra-ipc = { path = "../../crates/synra-ipc" }
 
 clap = { workspace = true }
 serde.workspace = true
 serde_json.workspace = true
 thiserror.workspace = true
-
-[dev-dependencies]
-rstest.workspace = true
 
 [lints]
 workspace = true

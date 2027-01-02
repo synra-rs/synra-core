@@ -40,8 +40,6 @@ bytes.workspace = true
 # arrived, so which hash computes it is a decision rather than an implementation detail.
 sha2.workspace = true
 snow.workspace = true
-# Cross-process exclusion for identity secret writers without holding SQLite across backend IO.
-fs2 = "=0.4.3"
 tempfile = "3"
 base64.workspace = true
 
@@ -49,9 +47,6 @@ base64.workspace = true
 time.workspace = true
 
 [dev-dependencies]
-# Encode intent result fixtures against the production WIT contract.
-wit-component = "0.247"
-wit-parser = "0.247"
 # Fault injection removes metadata through a second real SQLite connection.
 rusqlite = { version = "0.40", features = ["bundled"] }
 synra-testkit = { path = "../synra-testkit", features = ["wasm-fixtures"] }
