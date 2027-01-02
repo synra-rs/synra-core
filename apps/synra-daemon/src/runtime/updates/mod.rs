@@ -2,7 +2,9 @@
 
 use std::sync::Arc;
 
-use synra_core::plugin_updates::{POLL_INTERVAL, configured_policy, due_plugins, record_failure};
+use synra_core::plugin_updates::{
+    MetadataBackoff, POLL_INTERVAL, configured_policy, record_failure,
+};
 use synra_core::supervisor::{Cancellation, Supervisor, TaskId, TaskSpec};
 use synra_plugin_api::update::UpdatePolicy;
 use synra_store::PluginUpdateCheck;
@@ -27,8 +29,14 @@ pub(crate) fn start(
     supervisor.register(TaskSpec::service("plugins.updates"))?;
     let runtime = Arc::clone(runtime);
     synra_core::supervisor::run_task(supervisor, &TaskId::new("plugins.updates"), move |cancel| {
+        let mut schedule = MetadataBackoff::default();
         while !cancel.is_cancelled() {
-            for check in check_all(&runtime, synra_store::sqlite::now_ms(), cancel) {
+            for check in poll(
+                &runtime,
+                synra_store::sqlite::now_ms(),
+                cancel,
+                &mut schedule,
+            ) {
                 tracing::info!(plugin = %check.plugin_id, version = ?check.available_version, "plugin update available");
             }
             if cancel.wait(POLL_INTERVAL) {
@@ -40,14 +48,20 @@ pub(crate) fn start(
 }
 
 /// Checks due installed versions without holding database or guest locks across network requests.
-pub(crate) fn check_all(
+#[cfg(test)]
+fn check_all(runtime: &Runtime, now_ms: i64, cancel: &Cancellation) -> Vec<PluginUpdateCheck> {
+    poll(runtime, now_ms, cancel, &mut MetadataBackoff::default())
+}
+
+fn poll(
     runtime: &Runtime,
     now_ms: i64,
     cancel: &Cancellation,
+    schedule: &mut MetadataBackoff,
 ) -> Vec<PluginUpdateCheck> {
     let plugins = {
         let db = runtime.db();
-        match due_plugins(&db, now_ms) {
+        match schedule.due(&db, now_ms) {
             Ok(plugins) => plugins,
             Err(error) => {
                 tracing::warn!(%error, "plugin update schedule could not be read");
@@ -61,9 +75,14 @@ pub(crate) fn check_all(
             break;
         }
         match check_one(runtime, &plugin, now_ms, cancel, true) {
-            Ok(Some(check)) => available.push(check),
-            Ok(None) => {}
+            Ok(result) => {
+                schedule.succeeded(&plugin);
+                available.extend(result);
+            }
             Err(error) => {
+                if !cancel.is_cancelled() {
+                    schedule.failed(&plugin, now_ms);
+                }
                 tracing::warn!(%plugin, %error, "plugin update check failed")
             }
         }

@@ -1,5 +1,8 @@
 //! The background update policy and schedule shared by windowed and headless hosts.
 
+mod backoff;
+pub use backoff::MetadataBackoff;
+
 use std::time::Duration;
 
 use synra_plugin_api::update::UpdatePolicy;
@@ -78,6 +81,19 @@ pub const fn due(last_ms: Option<i64>, retry_at_ms: Option<i64>, now_ms: i64) ->
 ///
 /// [`DbError`] when installed plugins or saved checks cannot be read.
 pub fn due_plugins(db: &SynraDb, now_ms: i64) -> Result<Vec<String>, DbError> {
+    Ok(due_rows(db, now_ms)?
+        .into_iter()
+        .map(|row| row.id)
+        .collect())
+}
+
+struct Due {
+    id: String,
+    updated: i64,
+    order: Option<synra_store::PluginUpdateOrder>,
+}
+
+fn due_rows(db: &SynraDb, now_ms: i64) -> Result<Vec<Due>, DbError> {
     if configured_policy(db).is_none() {
         return Ok(Vec::new());
     }
@@ -96,7 +112,11 @@ pub fn due_plugins(db: &SynraDb, now_ms: i64) -> Result<Vec<String>, DbError> {
                 check.and_then(|check| check.retry_at_ms),
                 now_ms,
             )
-            .then_some(row.plugin_id)
+            .then_some(Due {
+                id: row.plugin_id,
+                updated: row.updated_at_ms,
+                order: check.map(|c| c.request_order),
+            })
         })
         .collect())
 }
