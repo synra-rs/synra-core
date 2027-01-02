@@ -32,7 +32,6 @@ jobs:
       - name: Verify the tag and public package set before obtaining credentials
         run: |
           cargo install harbor --version '=0.1.4' --locked
-          cargo harbor plan
           cargo metadata --locked --format-version 1 --no-deps > "$RUNNER_TEMP/workspace.json"
           jq -e --arg tag "$GITHUB_REF_NAME" '
             [.packages[] | select(.publish != [])] |
@@ -42,6 +41,33 @@ jobs:
         run: |
           mapfile -t packages < <(jq -r '.packages[] | select(.publish != []) | "--package=" + .name' "$RUNNER_TEMP/workspace.json")
           cargo package --locked --all-features "${packages[@]}"
+      - name: Include versioned dev dependencies in the Harbor plan
+        shell: bash
+        run: |
+          # Harbor 0.1.4 skips dev dependencies, but Cargo resolves the ones
+          # retained in each published manifest (notably synra-ipc -> synra-registry).
+          python3 - "$RUNNER_TEMP/workspace.json" > "$RUNNER_TEMP/order" <<'PY'
+          import graphlib, json, pathlib, sys, tarfile, tomllib
+
+          workspace = json.loads(pathlib.Path(sys.argv[1]).read_bytes())
+          public = {p["name"]: p["version"] for p in workspace["packages"] if p["publish"] != []}
+          graph = graphlib.TopologicalSorter()
+          for name, version in sorted(public.items()):
+              package = f"{name}-{version}"
+              with tarfile.open(f"target/package/{package}.crate") as archive:
+                  manifest = tomllib.load(archive.extractfile(f"{package}/Cargo.toml"))
+              graph.add(name)
+              for table in [manifest, *manifest.get("target", {}).values()]:
+                  for kind in ("dependencies", "build-dependencies", "dev-dependencies"):
+                      for alias, dep in table.get(kind, {}).items():
+                          dependency = dep.get("package", alias)
+                          if dependency in public:
+                              graph.add(name, dependency)
+          print(",".join(graph.static_order()))
+          PY
+          order="$(cat "$RUNNER_TEMP/order")"
+          echo "order=$order"
+          cargo harbor plan --order "$order"
       - uses: actions/upload-artifact@v4
         with:
           name: synra-crates
@@ -68,5 +94,6 @@ jobs:
           ./node_modules/.bin/ix -y env setup synra-core-release --config initx-env.config.ts
       - name: Publish in dependency order
         run: |
-          cargo harbor check "$GITHUB_REF_NAME" --plan
-          cargo harbor publish
+          order="$(cat "$RUNNER_TEMP/order")"
+          cargo harbor check "$GITHUB_REF_NAME" --plan --order "$order"
+          cargo harbor publish --order "$order"

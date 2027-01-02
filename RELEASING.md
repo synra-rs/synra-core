@@ -16,7 +16,9 @@ cargo build --locked --manifest-path crates/synra-plugin-sdk/tests/guest/Cargo.t
 
 同步 README.md、CRATES.md 和 STABILITY.md 中的当前版本，核对差异和发布计划。签名提交后为同一提交创建签名标签 `v{version}`，将分支与标签一起推送。只推送分支会运行 [CI](./.github/workflows/ci.yml)，不生成发布包。
 
-19 个公开包统一发版。保留默认的非递归模式，让与工作区同版本的本地依赖跟随升级，私有工具的独立版本保持不变。用 `cargo harbor publish --dry-run` 检查发布顺序。
+19 个公开包统一发版。保留默认的非递归模式，让与工作区同版本的本地依赖跟随升级，私有工具的独立版本保持不变。
+
+Harbor 0.1.4 的默认计划忽略开发依赖。Cargo 上传单个包时仍会解析打包后保留的开发依赖，例如 `synra-ipc` 需要先发布 `synra-registry`。标签工作流从每个归档内的 Cargo.toml 计算完整顺序，在获取令牌前交给 Harbor 校验。手动预演时使用该步骤输出的顺序运行 `cargo harbor publish --dry-run --order "$order"`。
 
 ## 发布配置
 
