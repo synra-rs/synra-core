@@ -1343,6 +1343,8 @@ version = "0.3.2"
 dependencies = [
  "doc-claims",
  "doc-links",
+ "serde",
+ "serde_json",
 ]
 
 [[package]]
