@@ -66,9 +66,10 @@ fn an_export_lists_the_four_entries_and_an_import_brings_the_data_back() {
     .expect("grants recorded");
     // The note an install writes beside the artifact; the container is supposed to carry it.
     let plugins_dir = scratch.0.join("plugins");
-    std::fs::create_dir_all(plugins_dir.join("@acme/hello")).expect("a plugin directory");
+    let installed = plugins_dir.join(crate::sanitise_component("@acme/hello"));
+    std::fs::create_dir_all(&installed).expect("a plugin directory");
     std::fs::write(
-        plugins_dir.join("@acme/hello").join("source.json"),
+        installed.join("source.json"),
         br#"{"path":"/tmp/packages/hello","installedAtMs":1}"#,
     )
     .expect("the source note");

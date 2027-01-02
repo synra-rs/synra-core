@@ -140,7 +140,8 @@ fn write_container(
 /// A note that cannot be read is `None` rather than an error: the plugin is installed either way, and a backup that refused
 /// to be written because one metadata file was damaged would be turning a diagnostic into a blocker.
 fn source_of(plugins_dir: &Path, plugin_id: &str) -> Option<String> {
-    let text = std::fs::read_to_string(plugins_dir.join(plugin_id).join("source.json")).ok()?;
+    let component = crate::sanitise_component(plugin_id);
+    let text = std::fs::read_to_string(plugins_dir.join(component).join("source.json")).ok()?;
     let value: serde_json::Value = serde_json::from_str(&text).ok()?;
     value
         .get("path")
