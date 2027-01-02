@@ -1,6 +1,36 @@
 use super::*;
 
 #[test]
+fn single_block_acks_preserve_holes_and_never_count_duplicates() {
+    use super::super::{acknowledgements::Acknowledgements, control::BlockAck};
+
+    let root = tempfile::tempdir().unwrap();
+    let mut sender = sender(&root, 2049);
+    let transfer_id = sender.transfer_id();
+    let mut acks = Acknowledgements::new(3);
+    let ack = |block| BlockAck { transfer_id, block };
+    sender.mark_sent(0);
+    sender.mark_sent(1);
+    assert!(acks.block(&sender, &ack(2)).is_err());
+    assert!(acks.block(&sender, &ack(u32::MAX)).is_err());
+    acks.block(&sender, &ack(1)).unwrap();
+    acks.block(&sender, &ack(1)).unwrap();
+    assert_eq!(acks.count, 1);
+    assert!(!acks.bitmap.contains(0));
+    assert_eq!(acks.highest, Some(1));
+    let regressed = TransferProgress {
+        transfer_id,
+        received: vec![1],
+        total_blocks: 3,
+        bytes_received: 1024,
+    };
+    assert!(acks.snapshot(&sender, regressed).is_err());
+    acks.block(&sender, &ack(0)).unwrap();
+    assert_eq!(acks.highest, Some(1));
+    assert_eq!(acks.count, 2);
+}
+
+#[test]
 fn backpressure_and_a_dropped_block_do_not_break_the_bounded_window() {
     let root = tempfile::tempdir().unwrap();
     let length = 100 * 1024 + 7;

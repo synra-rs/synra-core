@@ -14,6 +14,7 @@
 //! | `awaiting` | file and bundle preparation entry points |
 //! | `prepared` | complete workflow, cancellation, deadlines and confirmation |
 
+mod acknowledgements;
 mod awaiting;
 mod blocks;
 mod control;
@@ -23,6 +24,7 @@ mod transfer;
 pub use awaiting::{describe, send_bundle, send_file};
 pub use blocks::{WINDOW_BLOCKS, propose, send_blocks};
 pub use prepared::{SendOptions, send_prepared};
+pub(crate) use transfer::report_block;
 pub use transfer::{abort, complete, report_progress};
 
 #[cfg(test)]

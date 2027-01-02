@@ -180,6 +180,10 @@ pub struct TransferRequest {
     /// Until that acknowledgement it can only withdraw the proposal or disconnect.
     #[serde(default)]
     pub wait_for_approval: bool,
+    /// The sender accepts individual block acknowledgements as well as full snapshots.
+    /// Older senders omit this flag and must receive snapshots.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub block_acks: bool,
     /// Identifies this transfer across both devices.
     pub transfer_id: TransferId,
     /// What kind of thing is being sent.

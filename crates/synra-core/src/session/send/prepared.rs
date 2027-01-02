@@ -141,6 +141,12 @@ fn run(
                 }
                 break;
             }
+            Some(Control::Block(ack)) => {
+                check_transfer(ack.transfer_id, sender.transfer_id())?;
+                if !sender.has_sent(ack.block) {
+                    return Err(SessionError::BadProgress("unsent block".into()));
+                }
+            }
             Some(Control::Progress(progress)) => {
                 check_transfer(progress.transfer_id, sender.transfer_id())?;
             }

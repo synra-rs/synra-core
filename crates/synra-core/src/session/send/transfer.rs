@@ -39,6 +39,19 @@ pub fn complete(
     })
 }
 
+pub(crate) fn report_block(
+    link: &mut PeerLink,
+    transfer_id: TransferId,
+    block: u32,
+    trace_id: TraceId,
+    sent_at_ms: i64,
+) -> Result<(), SessionError> {
+    let ack = super::control::BlockAck { transfer_id, block };
+    let envelope = envelope_for(Message::Progress, link.local(), link.peer(), trace_id, sent_at_ms, &ack)?;
+    link.send(&envelope)?;
+    Ok(())
+}
+
 /// Reports which blocks have arrived.
 ///
 /// Only the sender knows which absent blocks have actually been sent. It

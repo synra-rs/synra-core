@@ -1,7 +1,7 @@
 //! Proposal and bounded block window, driven by receiver acknowledgements.
 
 use synra_protocol::ids::TraceId;
-use synra_protocol::session::ProgressBitmap;
+use super::acknowledgements::Acknowledgements;
 
 use crate::link::PeerLink;
 use crate::transfer::{AcknowledgedProgress, TransferSender};
@@ -36,6 +36,7 @@ pub(super) fn propose_with_approval(
 ) -> Result<SessionEvent, SessionError> {
     let mut request = sender.request();
     request.wait_for_approval |= wait_for_approval;
+    request.block_acks = true;
     let envelope = envelope_for(
         Message::Request,
         link.local(),
@@ -82,8 +83,7 @@ pub(super) fn send_observed(
     // Only the bounded active window needs repair bookkeeping.
     let mut in_flight: Vec<(u32, bool)> = Vec::with_capacity(WINDOW_BLOCKS);
     let mut events = Vec::new();
-    let mut done = 0;
-    let mut previous = ProgressBitmap::empty(total);
+    let mut acks = Acknowledgements::new(total);
     loop {
         while in_flight.len() < WINDOW_BLOCKS {
             let Some(index) = pending.next() else { break };
@@ -99,8 +99,10 @@ pub(super) fn send_observed(
         let Some(control) = context.read(link)? else {
             continue;
         };
-        let progress = match control {
-            Control::Progress(progress) => progress,
+        let previous = acks.count;
+        match control {
+            Control::Block(ack) => acks.block(sender, &ack)?,
+            Control::Progress(progress) => acks.snapshot(sender, progress)?,
             Control::Abort(notice) => {
                 check_transfer(notice.transfer_id, sender.transfer_id())?;
                 return Err(SessionError::Aborted {
@@ -115,36 +117,11 @@ pub(super) fn send_observed(
                 });
             }
         };
-        check_transfer(progress.transfer_id, sender.transfer_id())?;
-        if progress.total_blocks != total {
-            return Err(SessionError::BadProgress(
-                "block count differs from the proposal".to_owned(),
-            ));
+        if acks.count > previous {
+            context.advanced(sender.acknowledged_progress(&acks.bitmap, acks.count));
         }
-        let bitmap = ProgressBitmap::from_bytes(progress.received, total)
-            .map_err(|why| SessionError::BadProgress(why.to_owned()))?;
-        if !sender.acknowledges_only_sent(&bitmap) {
-            return Err(SessionError::BadProgress(
-                "the peer acknowledged an unsent block".to_owned(),
-            ));
-        }
-        let acknowledged = bitmap.received_count();
-        if previous
-            .as_bytes()
-            .iter()
-            .zip(bitmap.as_bytes())
-            .any(|(old, new)| old & !new != 0)
-        {
-            return Err(SessionError::BadProgress(
-                "acknowledged block count regressed".to_owned(),
-            ));
-        }
-        if acknowledged > done {
-            done = acknowledged;
-            context.advanced(sender.acknowledged_progress(&bitmap, done));
-        }
-        in_flight.retain(|(index, _)| !bitmap.contains(*index));
-        if let Some(highest) = bitmap.highest() {
+        in_flight.retain(|(index, _)| !acks.bitmap.contains(*index));
+        if let Some(highest) = acks.highest {
             let mut repaired = Vec::new();
             for (index, already_repaired) in &mut in_flight {
                 if *index < highest && !*already_repaired {
@@ -162,6 +139,5 @@ pub(super) fn send_observed(
                 });
             }
         }
-        previous = bitmap;
     }
 }

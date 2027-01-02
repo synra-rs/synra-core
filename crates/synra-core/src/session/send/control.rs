@@ -6,7 +6,24 @@ use super::super::types::SessionError;
 use super::super::wire::{Message, classify, payload_of};
 use crate::link::{Inbound, LinkError, PeerLink};
 
+/// The sender opts in on its proposal. Each index names one stored block,
+/// never a cumulative prefix, so an out-of-order block cannot cover a gap.
+#[derive(serde::Serialize, serde::Deserialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub(super) struct BlockAck {
+    pub transfer_id: synra_protocol::ids::TransferId,
+    pub block: u32,
+}
+
+#[derive(serde::Deserialize)]
+#[serde(untagged)]
+enum Progress {
+    Block(BlockAck),
+    Snapshot(TransferProgress),
+}
+
 pub(super) enum Control {
+    Block(BlockAck),
     Progress(TransferProgress),
     Complete(TransferComplete),
     Abort(TransferAbort),
@@ -34,9 +51,10 @@ pub(super) fn read_control(
             })
         }
         Ok(Inbound::Envelope(envelope)) => match classify(&envelope) {
-            Some(Message::Progress) => {
-                Ok(Some(Control::Progress(payload_of(&envelope, "progress")?)))
-            }
+            Some(Message::Progress) => Ok(Some(match payload_of(&envelope, "progress")? {
+                Progress::Block(ack) => Control::Block(ack),
+                Progress::Snapshot(progress) => Control::Progress(progress),
+            })),
             Some(Message::Complete) => {
                 Ok(Some(Control::Complete(payload_of(&envelope, "complete")?)))
             }

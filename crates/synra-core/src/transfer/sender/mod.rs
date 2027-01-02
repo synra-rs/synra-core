@@ -161,6 +161,7 @@ impl TransferSender {
     pub fn request(&self) -> TransferRequest {
         TransferRequest {
             wait_for_approval: self.requires_approval(),
+            block_acks: false,
             transfer_id: self.transfer_id,
             kind: self.kind,
             byte_length: self.byte_length,

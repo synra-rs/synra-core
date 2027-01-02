@@ -256,8 +256,14 @@ impl IncomingTransfer {
                 return Err(SessionError::TimedOut);
             }
             match receiving.absorb_staged(&mut self.link, deadline)? {
-                Received::Block { duplicate, .. } => {
-                    crate::report_progress(&mut self.link, receiving.receiver(), trace, clock())?;
+                Received::Block { index, duplicate } => {
+                    if self.request.block_acks {
+                        crate::session::send::report_block(
+                            &mut self.link, self.request.transfer_id, index, trace, clock(),
+                        )?;
+                    } else {
+                        crate::report_progress(&mut self.link, receiving.receiver(), trace, clock())?;
+                    }
                     if !duplicate {
                         deadline = Instant::now() + IDLE;
                         progress(receiving.receiver().bytes_received());
@@ -283,17 +289,4 @@ impl IncomingTransfer {
 mod publication;
 
 #[cfg(test)]
-mod tests {
-    use super::valid_plan;
-    use crate::transfer::MAX_BLOCKS;
-
-    #[test]
-    fn reject_expensive_plans_before_prompting_or_sizing_a_file() {
-        assert!(valid_plan(0, 256));
-        assert!(valid_plan(MAX_BLOCKS * 1024, 1024));
-        assert!(!valid_plan(MAX_BLOCKS * 1024 + 1, 1024));
-        assert!(!valid_plan(u64::MAX, 1));
-        assert!(!valid_plan(1, 0));
-        assert!(!valid_plan(1, u32::MAX));
-    }
-}
+mod tests;
