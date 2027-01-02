@@ -1,8 +1,6 @@
 //! Reading an event name out of a frame, and a kernel paired with its clock.
 
-
 use synra_protocol::frame::Frame;
-
 
 use super::record::Side;
 use synra_protocol::frame::{FrameBody, FrameKind};
@@ -39,7 +37,11 @@ impl PairedKernel {
     /// A side before anything has happened.
     #[must_use]
     pub const fn new(side: Side) -> Self {
-        Self { side, peer_device_id: None, handshake_complete: false }
+        Self {
+            side,
+            peer_device_id: None,
+            handshake_complete: false,
+        }
     }
 
     /// Records that the handshake completed with a peer.

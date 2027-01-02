@@ -225,7 +225,8 @@ fn a_ui_only_plugin_is_refused_rather_than_loaded_because_it_has_no_headless_hal
     assert!(summary.is_empty());
     assert_eq!(summary.refused.len(), 1);
     assert!(
-        summary.refused[0].reason.contains("unknown field") && summary.refused[0].reason.contains("ui"),
+        summary.refused[0].reason.contains("unknown field")
+            && summary.refused[0].reason.contains("ui"),
         "{}",
         summary.refused[0].reason
     );

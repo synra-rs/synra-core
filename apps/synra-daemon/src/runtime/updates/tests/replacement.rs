@@ -1,12 +1,12 @@
-use std::sync::Arc;
-use parking_lot::Mutex;
-use synra_core::plugin_updates::CHECK_EVERY_MS;
-use synra_protocol::PluginId;
-use synra_plugin_api::update::UpdatePolicy;
-use synra_core::supervisor::Cancellation;
-use super::{Registry, configure, installed, signed_source};
 use super::super::{apply, check_all, registry_setting, source};
+use super::{Registry, configure, installed, signed_source};
+use parking_lot::Mutex;
+use std::sync::Arc;
 use synra_control::Kernel as _;
+use synra_core::plugin_updates::CHECK_EVERY_MS;
+use synra_core::supervisor::Cancellation;
+use synra_plugin_api::update::UpdatePolicy;
+use synra_protocol::PluginId;
 use synra_store::PluginUpdateCheck;
 
 fn saved_check(runtime: &crate::runtime::Runtime, version: &str) -> PluginUpdateCheck {
@@ -115,16 +115,7 @@ fn cancellation_and_changed_policy_registry_or_target_do_not_stop_the_old_instan
         if cancelled {
             cancel.cancel();
         }
-        assert!(
-            apply::directory(
-                &runtime,
-                &check,
-                &next,
-                UpdatePolicy::AutoAll,
-                &cancel
-            )
-            .is_err()
-        );
+        assert!(apply::directory(&runtime, &check, &next, UpdatePolicy::AutoAll, &cancel).is_err());
         assert_eq!(
             runtime
                 .plugins

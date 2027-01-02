@@ -13,7 +13,6 @@ fn kernel() -> Kernel {
     Kernel::in_memory(&KernelConfig::headless()).expect("a kernel")
 }
 
-
 /// A path of this process's own, which the caller removes.
 fn temp_path(name: &str) -> std::path::PathBuf {
     std::env::temp_dir().join(format!("synra-kernel-{name}-{}", std::process::id()))

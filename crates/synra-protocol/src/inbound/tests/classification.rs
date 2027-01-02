@@ -1,8 +1,8 @@
-use crate::error::ErrorCode;
-use crate::event::{builtin, events, DataPlaneEvent, EventName};
-use crate::ids::DeviceId;
 use super::super::{Inbound, UnknownReason, inbound_error_to_synra};
-use super::{slug, envelope};
+use super::{envelope, slug};
+use crate::error::ErrorCode;
+use crate::event::{DataPlaneEvent, EventName, builtin, events};
+use crate::ids::DeviceId;
 
 #[test]
 fn transport_events_are_never_plugin_visible() {
@@ -96,8 +96,14 @@ fn an_unknown_builtin_is_recorded_and_ignored() {
         }
         other => panic!("expected an unknown event, got {other:?}"),
     }
-    assert!(inbound.is_ignorable(), "an unknown built-in must not break the link");
-    assert!(!inbound.is_plugin_visible(), "nobody can have subscribed to it");
+    assert!(
+        inbound.is_ignorable(),
+        "an unknown built-in must not break the link"
+    );
+    assert!(
+        !inbound.is_plugin_visible(),
+        "nobody can have subscribed to it"
+    );
 }
 
 #[test]

@@ -49,9 +49,9 @@ impl SettingKind {
             Self::Integer => value.is_i64() || value.is_u64(),
             Self::Number => value.is_number(),
             Self::Text | Self::Choice => value.is_string(),
-            Self::TextList => {
-                value.as_array().is_some_and(|items| items.iter().all(Value::is_string))
-            }
+            Self::TextList => value
+                .as_array()
+                .is_some_and(|items| items.iter().all(Value::is_string)),
         }
     }
 }

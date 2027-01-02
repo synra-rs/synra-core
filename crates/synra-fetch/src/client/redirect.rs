@@ -10,8 +10,13 @@ use super::{BodyMode, Client, Fetched, Request};
 
 impl BodyMode<'_> {
     fn check_cancelled(self) -> Result<(), Refusal> {
-        if let Self::Bytes(cancelled) = self && cancelled() {
-            return Err(Refusal::new(ErrorCode::TransportNotOpen, "download cancelled"));
+        if let Self::Bytes(cancelled) = self
+            && cancelled()
+        {
+            return Err(Refusal::new(
+                ErrorCode::TransportNotOpen,
+                "download cancelled",
+            ));
         }
         Ok(())
     }
@@ -48,12 +53,19 @@ impl Client {
             let mut response = self.one_request(&agent, request, body, &target)?;
 
             let status = response.status().as_u16();
-            let status_text = response.status().canonical_reason().unwrap_or_default().to_owned();
+            let status_text = response
+                .status()
+                .canonical_reason()
+                .unwrap_or_default()
+                .to_owned();
             let headers: std::collections::BTreeMap<String, String> = response
                 .headers()
                 .iter()
                 .map(|(name, value)| {
-                    (name.as_str().to_ascii_lowercase(), value.to_str().unwrap_or_default().to_owned())
+                    (
+                        name.as_str().to_ascii_lowercase(),
+                        value.to_str().unwrap_or_default().to_owned(),
+                    )
                 })
                 .collect();
 
@@ -65,7 +77,9 @@ impl Client {
                 let Some(location) = headers.get("location") else {
                     return Err(Refusal::new(
                         ErrorCode::ProtocolViolation,
-                        format!("{status} without a `location` header, so there is nowhere to follow"),
+                        format!(
+                            "{status} without a `location` header, so there is nowhere to follow"
+                        ),
                     ));
                 };
                 self.guard.check_redirect_limit(hop)?;
@@ -90,7 +104,9 @@ impl Client {
                         .with_config()
                         .limit(ceiling)
                         .read_to_string()
-                        .map_err(|error| body_refusal(&url, self.limits.max_response_bytes, &error))?;
+                        .map_err(|error| {
+                            body_refusal(&url, self.limits.max_response_bytes, &error)
+                        })?;
                     (Some(text), None)
                 }
                 BodyMode::Bytes(_) => {
@@ -103,13 +119,22 @@ impl Client {
                             Ok(0) => break,
                             Ok(count) => {
                                 let part = chunk.get(..count).ok_or_else(|| {
-                                    Refusal::new(ErrorCode::Internal, "invalid response read length")
+                                    Refusal::new(
+                                        ErrorCode::Internal,
+                                        "invalid response read length",
+                                    )
                                 })?;
                                 bytes.extend_from_slice(part);
                             }
-                            Err(error) if error.kind() == std::io::ErrorKind::Interrupted => continue,
+                            Err(error) if error.kind() == std::io::ErrorKind::Interrupted => {
+                                continue;
+                            }
                             Err(error) => {
-                                return Err(body_refusal(&url, self.limits.max_response_bytes, &error.into()));
+                                return Err(body_refusal(
+                                    &url,
+                                    self.limits.max_response_bytes,
+                                    &error.into(),
+                                ));
                             }
                         }
                     }
@@ -119,7 +144,15 @@ impl Client {
             };
 
             let redirected = url != request.url;
-            return Ok(Fetched { status, status_text, headers, url, redirected, text, bytes });
+            return Ok(Fetched {
+                status,
+                status_text,
+                headers,
+                url,
+                redirected,
+                text,
+                bytes,
+            });
         }
 
         // The caller's redirect limit can be tighter than the guard's.
@@ -138,17 +171,16 @@ impl Client {
         let Some(grants) = grants else {
             return Ok((Cow::Borrowed(url), self.guard.check_url(url)?));
         };
-        let target = synra_plugin_host::host_calls::network_scope::authorize_request(
-            grants, url, method,
-        )
-        .map_err(|error| {
-            let code = if error.code == synra_plugin_host::CallError::CAPABILITY_DENIED {
-                ErrorCode::CapabilityDenied
-            } else {
-                ErrorCode::InvalidArgument
-            };
-            Refusal::new(code, error.message)
-        })?;
+        let target =
+            synra_plugin_host::host_calls::network_scope::authorize_request(grants, url, method)
+                .map_err(|error| {
+                    let code = if error.code == synra_plugin_host::CallError::CAPABILITY_DENIED {
+                        ErrorCode::CapabilityDenied
+                    } else {
+                        ErrorCode::InvalidArgument
+                    };
+                    Refusal::new(code, error.message)
+                })?;
         let checked = self.guard.parse(target.as_str())?;
         Ok((Cow::Owned(target.into()), checked))
     }

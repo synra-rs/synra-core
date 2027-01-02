@@ -1,8 +1,8 @@
+use super::super::{AdmissionContext, AdmissionStep, check};
+use super::{capability, permissive};
 use synra_capability::CapabilitySet;
 use synra_platform::PlatformAction;
 use synra_protocol::ErrorCode;
-use super::super::{AdmissionContext, AdmissionStep, check};
-use super::{capability, permissive};
 
 #[test]
 fn a_request_that_satisfies_every_check_is_accepted() {
@@ -188,9 +188,7 @@ fn each_step_is_reported_in_turn_as_the_earlier_ones_are_satisfied() {
             AdmissionStep::PluginActive => context.plugin_active = true,
             AdmissionStep::ActionDeclared => context.action_declared = true,
             AdmissionStep::PluginGrant => context.granted = permissive().granted,
-            AdmissionStep::HostCapability => {
-                context.host_actions = vec![PlatformAction::OpenUrl]
-            }
+            AdmissionStep::HostCapability => context.host_actions = vec![PlatformAction::OpenUrl],
         }
     }
     assert_eq!(seen.len(), 5, "a step was skipped");

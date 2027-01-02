@@ -20,7 +20,9 @@ fn the_base_rate_is_produced_exactly_over_a_full_cycle() {
     // A counter rather than a random draw, so the configured proportion is what happens rather than
     // what happens on average.
     let sampler = Sampler::with_rate_ppm(10_000);
-    let sampled = (0..1_000_000).filter(|_| sampler.should_sample(true)).count();
+    let sampled = (0..1_000_000)
+        .filter(|_| sampler.should_sample(true))
+        .count();
     assert_eq!(sampled, 10_000);
 }
 

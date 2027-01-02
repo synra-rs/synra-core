@@ -111,7 +111,9 @@ pub(crate) struct Worker {
 impl Worker {
     /// A cloneable handle that can wait for the queue without owning the worker.
     pub(crate) fn flusher(&self) -> FlushHandle {
-        FlushHandle { sender: self.sender.clone() }
+        FlushHandle {
+            sender: self.sender.clone(),
+        }
     }
 
     /// Starts a thread that writes queued lines to `sink`.
@@ -132,7 +134,10 @@ impl Worker {
             .spawn(move || run(receiver, sink, &worker_stats))?;
         Ok((
             QueueWriter { sender, stats },
-            Self { sender: control, handle: Some(handle) },
+            Self {
+                sender: control,
+                handle: Some(handle),
+            },
         ))
     }
 }

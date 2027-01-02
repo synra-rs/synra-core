@@ -1,4 +1,7 @@
-use super::super::{ALGORITHM, BASE64, Engine, Fingerprint, SIGNATURE_VERSION, SignatureError, SignatureFile, VerifyOutcome};
+use super::super::{
+    ALGORITHM, BASE64, Engine, Fingerprint, SIGNATURE_VERSION, SignatureError, SignatureFile,
+    VerifyOutcome,
+};
 use super::{key, signed, subject};
 
 #[test]
@@ -15,7 +18,11 @@ fn a_good_signature_verifies_and_names_the_key() {
     // The fingerprint is what a user compares, so it is stable for a key and different for another.
     assert_eq!(fingerprint, Fingerprint::of(&key(7).verifying_key()));
     assert_ne!(fingerprint, Fingerprint::of(&key(8).verifying_key()));
-    assert_eq!(fingerprint.as_str().len(), 19, "16 hex digits in four groups of four");
+    assert_eq!(
+        fingerprint.as_str().len(),
+        19,
+        "16 hex digits in four groups of four"
+    );
 }
 
 #[test]
@@ -24,9 +31,15 @@ fn a_tampered_subject_does_not_verify() {
     // something else, and there is no third explanation.
     let text = signed(&subject(), "acme", 7);
     let mut document = SignatureFile::parse(&text).expect("a document");
-    document.subject.artifacts.insert("plugin.wasm", "sha256-tampered");
+    document
+        .subject
+        .artifacts
+        .insert("plugin.wasm", "sha256-tampered");
 
-    assert_eq!(document.verify().expect("a verdict"), VerifyOutcome::BadSignature);
+    assert_eq!(
+        document.verify().expect("a verdict"),
+        VerifyOutcome::BadSignature
+    );
 }
 
 #[test]
@@ -36,7 +49,10 @@ fn a_signature_from_another_key_does_not_verify() {
     let stranger = key(9);
     document.pubkey = BASE64.encode(stranger.verifying_key().as_bytes());
 
-    assert_eq!(document.verify().expect("a verdict"), VerifyOutcome::BadSignature);
+    assert_eq!(
+        document.verify().expect("a verdict"),
+        VerifyOutcome::BadSignature
+    );
 }
 
 #[test]
@@ -71,7 +87,10 @@ fn an_unknown_algorithm_is_refused_rather_than_skipped() {
 fn a_key_that_is_not_a_key_is_refused() {
     let mut document = SignatureFile::parse(&signed(&subject(), "acme", 7)).expect("a document");
     document.pubkey = BASE64.encode([0_u8; 7]);
-    assert!(matches!(document.verifying_key(), Err(SignatureError::PublicKey { .. })));
+    assert!(matches!(
+        document.verifying_key(),
+        Err(SignatureError::PublicKey { .. })
+    ));
 
     // And thirty-two bytes whose high bit would make them a non-canonical encoding of a point. `ed25519-dalek`
     // rejects exactly that, and it is the one shape of "thirty-two bytes that are not a key" the curve refuses — a
@@ -79,19 +98,31 @@ fn a_key_that_is_not_a_key_is_refused() {
     let mut non_canonical = [0_u8; 32];
     non_canonical[31] = 0xff;
     document.pubkey = BASE64.encode(non_canonical);
-    assert!(matches!(document.verifying_key(), Err(SignatureError::PublicKey { .. })));
+    assert!(matches!(
+        document.verifying_key(),
+        Err(SignatureError::PublicKey { .. })
+    ));
 }
 
 #[test]
 fn a_signature_that_is_not_a_signature_is_refused() {
     let mut document = SignatureFile::parse(&signed(&subject(), "acme", 7)).expect("a document");
     document.signature = BASE64.encode([0_u8; 3]);
-    assert!(matches!(document.verify(), Err(SignatureError::Signature { .. })));
+    assert!(matches!(
+        document.verify(),
+        Err(SignatureError::Signature { .. })
+    ));
 }
 
 #[test]
 fn a_document_that_is_not_json_is_refused_with_the_parsers_reason() {
     for text in ["", "not json", "{}", r#"{"version":1}"#] {
-        assert!(matches!(SignatureFile::parse(text), Err(SignatureError::Unreadable { .. })), "{text}");
+        assert!(
+            matches!(
+                SignatureFile::parse(text),
+                Err(SignatureError::Unreadable { .. })
+            ),
+            "{text}"
+        );
     }
 }

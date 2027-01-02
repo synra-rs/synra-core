@@ -1,6 +1,6 @@
-use clap::CommandFactory as _;
 use super::super::{Cli, OutputFormat};
 use super::{parse, parsed};
+use clap::CommandFactory as _;
 
 #[test]
 fn the_parser_is_internally_consistent() {

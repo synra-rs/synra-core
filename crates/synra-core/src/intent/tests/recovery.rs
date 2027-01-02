@@ -1,6 +1,6 @@
-use synra_protocol::ids::{DeviceId, IntentId, RequestId};
 use super::super::types::{Choice, IntentState};
-use super::{NOW, share, candidate, board};
+use super::{NOW, board, candidate, share};
+use synra_protocol::ids::{DeviceId, IntentId, RequestId};
 
 #[test]
 fn a_restored_intent_keeps_the_identifier_and_trace_it_had() {
@@ -11,7 +11,13 @@ fn a_restored_intent_keeps_the_identifier_and_trace_it_had() {
     // the exact failure the idempotency rule exists to prevent — and every log line about it would carry a trace that
     // matches nothing.
     let mut live = board();
-    let (id, trace, ..) = live.raise(share(), Choice::Automatic, Some(DeviceId::new()), Some(RequestId::new()), NOW);
+    let (id, trace, ..) = live.raise(
+        share(),
+        Choice::Automatic,
+        Some(DeviceId::new()),
+        Some(RequestId::new()),
+        NOW,
+    );
     let original = live.get(id).expect("raised").clone();
 
     let mut restored = board();
@@ -36,7 +42,13 @@ fn a_restored_board_answers_the_same_request_with_the_same_intent() {
 
     let mut after = board();
     assert!(after.restore(saved));
-    let (again, ..) = after.raise(share(), Choice::Automatic, Some(origin), Some(request), NOW + 5_000);
+    let (again, ..) = after.raise(
+        share(),
+        Choice::Automatic,
+        Some(origin),
+        Some(request),
+        NOW + 5_000,
+    );
 
     assert_eq!(again, id, "the request finds the intent it already raised");
     assert_eq!(after.len(), 1, "and no second intent was created");
@@ -58,7 +70,11 @@ fn restoring_the_same_intent_twice_changes_nothing() {
     let moved_on = restored.get(id).expect("offered").clone();
 
     assert!(!restored.restore(saved), "the stale copy is refused");
-    assert_eq!(*restored.get(id).expect("still there"), moved_on, "and nothing was rolled back");
+    assert_eq!(
+        *restored.get(id).expect("still there"),
+        moved_on,
+        "and nothing was rolled back"
+    );
     assert_eq!(restored.len(), 1);
 }
 
@@ -78,8 +94,16 @@ fn a_restored_board_lists_its_intents_including_the_ended_ones() {
     }
 
     let ids: Vec<IntentId> = restored.all().iter().map(|intent| intent.id).collect();
-    assert_eq!(ids, vec![ended, still_live], "in the order they were raised");
-    assert_eq!(restored.live().len(), 1, "and only one of them is still live");
+    assert_eq!(
+        ids,
+        vec![ended, still_live],
+        "in the order they were raised"
+    );
+    assert_eq!(
+        restored.live().len(),
+        1,
+        "and only one of them is still live"
+    );
     assert!(matches!(
         restored.get(ended).expect("restored").state,
         IntentState::Succeeded { .. }
@@ -104,5 +128,9 @@ fn the_board_keeps_the_order_it_was_given_rather_than_sorting_by_a_timestamp() {
     }
 
     let order: Vec<IntentId> = restored.all().iter().map(|intent| intent.id).collect();
-    assert_eq!(order, vec![second, first], "the board holds the order it was handed");
+    assert_eq!(
+        order,
+        vec![second, first],
+        "the board holds the order it was handed"
+    );
 }

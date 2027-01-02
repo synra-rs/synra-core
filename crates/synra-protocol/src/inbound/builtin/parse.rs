@@ -1,5 +1,5 @@
 use crate::error::SynraError;
-use crate::event::{builtin, EventName};
+use crate::event::{EventName, builtin};
 use crate::ids::PluginId;
 
 use super::{BuiltinEvent, NetworkChangeKind, ShareItem};
@@ -21,21 +21,27 @@ impl BuiltinEvent {
     /// A payload that cannot be read is **not** a reason to close the link. The caller logs it and
     /// carries on, because the stream is still framed correctly — the same distinction the module
     /// docs draw between structure and content. What it must not do is deliver a half-built event.
-    pub fn parse(name: &EventName, payload: Option<&serde_json::value::RawValue>) -> Result<Self, BuiltinParseError> {
+    pub fn parse(
+        name: &EventName,
+        payload: Option<&serde_json::value::RawValue>,
+    ) -> Result<Self, BuiltinParseError> {
         // The payload is opaque to this crate for now: the kernel's event producers own the concrete
         // request/response types, and inventing them here would put two definitions of the same
         // shape in the tree. What this function guarantees today is the *name* mapping, which is what
         // routing needs and what a plugin's `handles` is matched against.
         let _ = payload;
-        let event = Self::name_of(name.as_str())
-            .ok_or_else(|| BuiltinParseError::UnknownName { name: name.to_string() })?;
+        let event = Self::name_of(name.as_str()).ok_or_else(|| BuiltinParseError::UnknownName {
+            name: name.to_string(),
+        })?;
         Ok(event)
     }
 
     /// The event for a built-in name, with no payload.
     fn name_of(name: &str) -> Option<Self> {
         Some(match name {
-            builtin::DEVICE_CHANGED => Self::DeviceChanged { devices: Vec::new() },
+            builtin::DEVICE_CHANGED => Self::DeviceChanged {
+                devices: Vec::new(),
+            },
             builtin::DEVICE_OFFLINE => Self::DeviceOffline {
                 device: crate::ids::DeviceId::new(),
                 last_seen_at_ms: 0,
@@ -43,7 +49,8 @@ impl BuiltinEvent {
             builtin::DEVICE_RENAMED => Self::DeviceRenamed {
                 device: crate::ids::DeviceId::new(),
                 display_name: String::new(),
-            },builtin::SHARE_RECEIVED => Self::ShareReceived {
+            },
+            builtin::SHARE_RECEIVED => Self::ShareReceived {
                 item: ShareItem {
                     from: crate::ids::DeviceId::new(),
                     mime: String::new(),
@@ -71,14 +78,14 @@ impl BuiltinEvent {
                 transfer: crate::ids::TransferId::new(),
                 reason: crate::session::TransferAbortReason::IoError,
             },
-            builtin::TRANSFER_PROGRESS => Self::TransferProgress(
-                crate::session::TransferProgress {
+            builtin::TRANSFER_PROGRESS => {
+                Self::TransferProgress(crate::session::TransferProgress {
                     transfer_id: crate::ids::TransferId::new(),
                     received: Vec::new(),
                     total_blocks: 0,
                     bytes_received: 0,
-                },
-            ),
+                })
+            }
             builtin::CLIPBOARD_RECEIVED => Self::ClipboardReceived {
                 text: None,
                 mime: String::new(),
@@ -102,7 +109,9 @@ impl BuiltinEvent {
             },
             builtin::HOST_FOREGROUND => Self::HostForeground,
             builtin::HOST_BACKGROUND => Self::HostBackground,
-            builtin::NETWORK_CHANGED => Self::NetworkChanged { kind: NetworkChangeKind::Up },
+            builtin::NETWORK_CHANGED => Self::NetworkChanged {
+                kind: NetworkChangeKind::Up,
+            },
             _ => return None,
         })
     }
@@ -137,7 +146,10 @@ impl BuiltinEvent {
     /// plugin invocation per frame to say something the plugin already knows.
     #[must_use]
     pub const fn is_coalescable(&self) -> bool {
-        matches!(self, Self::TransferProgress(_) | Self::NetworkChanged { .. })
+        matches!(
+            self,
+            Self::TransferProgress(_) | Self::NetworkChanged { .. }
+        )
     }
 }
 

@@ -18,8 +18,10 @@ pub(super) fn dial_with_retries(
     let (config, flags) = host.lock().dialling_parts();
     synra_core::retry::with_retries(
         synra_core::retry::ATTEMPTS,
-        |_| synra_core::dial_peer(&config, flags, address, peer, handshake_now)
-            .map_err(|error| refusal_of(&error)),
+        |_| {
+            synra_core::dial_peer(&config, flags, address, peer, handshake_now)
+                .map_err(|error| refusal_of(&error))
+        },
         |attempt| {
             std::thread::sleep(std::time::Duration::from_millis(
                 100 * (u64::try_from(attempt).unwrap_or(0) + 1),

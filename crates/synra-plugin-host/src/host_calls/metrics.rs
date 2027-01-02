@@ -3,11 +3,11 @@ use synra_observe::audit::AuditOutcome;
 
 use crate::host_surface;
 
-use super::{AuditEntry, HostCalls};
 use super::helpers::clock_ms;
+use super::{AuditEntry, HostCalls};
 
 impl HostCalls<'_> {
-/// Adds one to a counter, when there is anywhere to add it to.
+    /// Adds one to a counter, when there is anywhere to add it to.
     ///
     /// # Why the labels are sorted here rather than by the caller
     ///
@@ -73,7 +73,12 @@ impl HostCalls<'_> {
     }
 
     /// Writes one audit record.
-    pub(super) fn record(&mut self, import_name: &str, outcome: AuditOutcome, elapsed_ms: Option<u64>) {
+    pub(super) fn record(
+        &mut self,
+        import_name: &str,
+        outcome: AuditOutcome,
+        elapsed_ms: Option<u64>,
+    ) {
         // ★ Recorded before anything can return: a call that is refused still took as long as it took, and a
         // distribution built only from the calls that succeeded would answer "how slow is this plugin" with the times
         // of the calls that were allowed to run.

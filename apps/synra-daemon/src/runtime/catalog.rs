@@ -14,9 +14,9 @@
 //! seven-day-old one would be showing a catalogue it cannot vouch for — and `synra plugin search` on a train would look
 //! exactly like one on a desk.
 
+use synra_control::Refusal;
 use synra_plugin_host::catalog::{CatalogCache, CatalogClient, CatalogError, Fetches, Origin};
 use synra_protocol::error::ErrorCode;
-use synra_control::Refusal;
 
 use super::state::Runtime;
 
@@ -69,7 +69,11 @@ pub fn search(runtime: &Runtime, package: &str) -> Result<serde_json::Value, Ref
     let config = synra_plugin_host::registry::RegistryConfig::new();
     // The guard is built for the hosts this configuration resolves to, so a registry is reachable **because it is a
     // registry** rather than because the guard happens to allow everything.
-    let hosts: Vec<String> = config.resolve(package).into_iter().filter_map(|url| host_of(&url)).collect();
+    let hosts: Vec<String> = config
+        .resolve(package)
+        .into_iter()
+        .filter_map(|url| host_of(&url))
+        .collect();
     let fetcher = RegistryFetcher {
         client: synra_fetch::Client::new(
             synra_core::network::NetworkGuard::for_hosts(&hosts),
@@ -103,12 +107,17 @@ pub fn search(runtime: &Runtime, package: &str) -> Result<serde_json::Value, Ref
 /// Because the two are read together: "1.2.3 is the latest" means one thing from a registry that just answered and another
 /// from a cache that is eight days old, and a caller that had to make two requests to learn both would be able to show one
 /// without the other.
-fn describe(packument: &synra_plugin_host::registry::Packument, origin: &Origin) -> serde_json::Value {
+fn describe(
+    packument: &synra_plugin_host::registry::Packument,
+    origin: &Origin,
+) -> serde_json::Value {
     let latest = packument.tagged("latest");
     let versions: Vec<&str> = packument.versions.names().collect();
 
     let origin = match origin {
-        Origin::Registry { mirror } => serde_json::json!({ "source": "registry", "mirror": mirror }),
+        Origin::Registry { mirror } => {
+            serde_json::json!({ "source": "registry", "mirror": mirror })
+        }
         Origin::Cache { age_ms, stale } => {
             serde_json::json!({ "source": "cache", "ageMs": age_ms, "stale": stale })
         }

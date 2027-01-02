@@ -8,7 +8,11 @@ use synra_control::Refusal;
 use super::super::Runtime;
 
 impl Runtime {
-    pub(super) fn command_send_text(&self, to: &str, text: &str) -> Result<serde_json::Value, Refusal> {
+    pub(super) fn command_send_text(
+        &self,
+        to: &str,
+        text: &str,
+    ) -> Result<serde_json::Value, Refusal> {
         let now = synra_store::sqlite::now_ms();
         let trace_id = synra_protocol::ids::TraceId::new();
 

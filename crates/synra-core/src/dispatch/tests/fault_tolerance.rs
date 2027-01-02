@@ -1,6 +1,6 @@
-use synra_plugin_host::{Backend, Scripted, ScriptedBackend, Work};
 use super::super::{Matcher, PluginSet, PluginSetError};
-use super::{host, id, load, share_json, raised_board, candidates};
+use super::{candidates, host, id, load, raised_board, share_json};
+use synra_plugin_host::{Backend, Scripted, ScriptedBackend, Work};
 
 #[test]
 fn every_way_a_plugin_can_misbehave_leaves_the_others_working() {
@@ -36,7 +36,12 @@ fn every_way_a_plugin_can_misbehave_leaves_the_others_working() {
         ("an exhausted instruction budget", Scripted::FuelExhausted),
         ("a memory ceiling", Scripted::MemoryExceeded),
         ("a timeout", Scripted::Timeout),
-        ("a panic in the host", Scripted::Panic { message: "unwrap on None".to_owned() }),
+        (
+            "a panic in the host",
+            Scripted::Panic {
+                message: "unwrap on None".to_owned(),
+            },
+        ),
     ];
 
     for (index, (what, answer)) in cases.into_iter().enumerate() {
@@ -70,8 +75,12 @@ fn every_way_a_plugin_can_misbehave_leaves_the_others_working() {
         // """ + S + """ And the kernel is still usable **afterwards**, which is the half a per-dispatch assertion misses: a
         // dispatch that recovered but left the set poisoned would pass everything above and fail the next share.
         let (mut second_board, second_intent) = raised_board();
-        let second =
-            Matcher::new(&mut set).match_share(&mut second_board, second_intent, share_json(), 2_000);
+        let second = Matcher::new(&mut set).match_share(
+            &mut second_board,
+            second_intent,
+            share_json(),
+            2_000,
+        );
         assert_eq!(
             second.offered, 1,
             "{what}: the next share is served by the plugin that works"
@@ -119,7 +128,10 @@ fn a_plugin_that_panics_the_host_does_not_stop_the_kernel() {
     let report = Matcher::new(&mut set).match_share(&mut board, intent_id, share_json(), 1_000);
 
     // Both were asked, so the panic did not stop the dispatch loop.
-    assert_eq!(report.asked, 2, "the panicking plugin ended the round early");
+    assert_eq!(
+        report.asked, 2,
+        "the panicking plugin ended the round early"
+    );
     // The good plugin's answer still arrived, which is the user-visible half of the guarantee.
     assert_eq!(
         report.offered, 1,
@@ -153,12 +165,22 @@ fn a_plugin_at_the_bottom_of_the_ladder_is_faulted_and_refused() {
     let reported = std::sync::Arc::new(parking_lot::Mutex::new(Vec::new()));
     let sink = std::sync::Arc::clone(&reported);
     set = set.with_health_sink(std::sync::Arc::new(move |id, health, explanation| {
-        sink.lock().push((id.to_string(), health.to_owned(), explanation.to_owned()));
+        sink.lock()
+            .push((id.to_string(), health.to_owned(), explanation.to_owned()));
     }));
     let name = "@synra/aaa-faults";
-    load(&mut set, &backend, name, Scripted::Trap { detail: "boom".to_owned() });
+    load(
+        &mut set,
+        &backend,
+        name,
+        Scripted::Trap {
+            detail: "boom".to_owned(),
+        },
+    );
     let plugin = id(name);
-    let work = Work::CanHandle { item_json: share_json().to_owned() };
+    let work = Work::CanHandle {
+        item_json: share_json().to_owned(),
+    };
     let budget = Matcher::new(&mut set).budget();
 
     // Twenty bad calls in one window is what makes a window persistently bad; the ladder then moves one rung per
@@ -189,18 +211,32 @@ fn a_plugin_at_the_bottom_of_the_ladder_is_faulted_and_refused() {
     );
     let events = reported.lock();
     assert!(
-        events.iter().any(|(id, health, _)| id == name && health == "faulted"),
+        events
+            .iter()
+            .any(|(id, health, _)| id == name && health == "faulted"),
         "the window was never told about the fault: {events:?}"
     );
     drop(events);
 
     // ★ A retry is not a reload. Clearing the fault resets the ladder and returns the lifecycle to `Granted`, so
     // `activate` can run against the artifact that is already compiled.
-    assert!(set.clear_fault(&plugin, 100_000).expect("a cleared fault"), "it was faulted");
     assert!(
-        matches!(set.lifecycle(&plugin).expect("still loaded").state(), synra_plugin_host::State::Granted { .. }),
+        set.clear_fault(&plugin, 100_000).expect("a cleared fault"),
+        "it was faulted"
+    );
+    assert!(
+        matches!(
+            set.lifecycle(&plugin).expect("still loaded").state(),
+            synra_plugin_host::State::Granted { .. }
+        ),
         "clearing the fault must leave it ready to activate, not active on its own"
     );
-    assert_eq!(set.health_of(plugin.as_str()), Some(synra_plugin_host::quota::Health::Good));
-    assert!(!set.clear_fault(&plugin, 100_000).expect("a second clear"), "it is not faulted any more");
+    assert_eq!(
+        set.health_of(plugin.as_str()),
+        Some(synra_plugin_host::quota::Health::Good)
+    );
+    assert!(
+        !set.clear_fault(&plugin, 100_000).expect("a second clear"),
+        "it is not faulted any more"
+    );
 }

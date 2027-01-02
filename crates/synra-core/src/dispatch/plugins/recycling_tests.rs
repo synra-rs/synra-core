@@ -6,7 +6,12 @@ fn fixture(policy: InstancePolicy) -> (PluginSet, PluginId, Work) {
     let work = Work::CanHandle {
         item_json: "{}".to_owned(),
     };
-    backend.script(&Work::Event { event_json: "{}".into() }, Scripted::Ok("yes".into()));
+    backend.script(
+        &Work::Event {
+            event_json: "{}".into(),
+        },
+        Scripted::Ok("yes".into()),
+    );
     backend.script(&work, Scripted::Ok("yes".to_owned()));
     let mut set = PluginSet::new(Backend::new(Arc::new(backend)), super::super::tests::host());
     let id = PluginId::parse("@acme/recycling").expect("id");
@@ -44,7 +49,8 @@ fn shared_execution_releases_the_registry_but_keeps_its_own_instance_serial() {
         policy: InstancePolicy::Stateful,
         limit: 1,
         quota: Quota::default(),
-    }).unwrap();
+    })
+    .unwrap();
     let (entered, ready) = sync_channel(1);
     let (release, wait) = sync_channel(1);
     let wait = Mutex::new(wait);
@@ -58,16 +64,29 @@ fn shared_execution_releases_the_registry_but_keeps_its_own_instance_serial() {
         scope.spawn(|| {
             let guard = PluginSet::ready(&shared, &first);
             let _ = PluginSet::call_shared(
-                guard, &first, &Work::Event { event_json: "{}".into() },
-                CallBudget::from_quota(&Quota::default()), 1, None,
+                guard,
+                &first,
+                &Work::Event {
+                    event_json: "{}".into(),
+                },
+                CallBudget::from_quota(&Quota::default()),
+                1,
+                None,
             );
         });
         ready.recv_timeout(timeout).unwrap();
         let outcome = {
             let guard = shared.try_lock().expect("registry must be available");
             assert!(guard.loaded.get(&first).unwrap().guest.try_lock().is_none());
-            PluginSet::call_shared(guard, &other, &work,
-                CallBudget::from_quota(&Quota::default()), 1, None).unwrap()
+            PluginSet::call_shared(
+                guard,
+                &other,
+                &work,
+                CallBudget::from_quota(&Quota::default()),
+                1,
+                None,
+            )
+            .unwrap()
         };
         assert!(matches!(outcome, CallOutcome::Ok(_)));
         release.send(()).unwrap();
@@ -75,7 +94,13 @@ fn shared_execution_releases_the_registry_but_keeps_its_own_instance_serial() {
 }
 
 fn instances(set: &PluginSet, id: &PluginId) -> usize {
-    set.loaded.get(id).expect("still loaded").guest.lock().live.len()
+    set.loaded
+        .get(id)
+        .expect("still loaded")
+        .guest
+        .lock()
+        .live
+        .len()
 }
 
 #[test]
@@ -115,11 +140,7 @@ fn an_idle_stateful_session_keeps_its_original_guest() {
     assert_eq!(loaded.live.len(), 1);
     let memory = loaded.live.values().next().expect("guest").memory_bytes();
     drop(loaded);
-    assert_eq!(
-        memory,
-        8192,
-        "both calls used the same guest"
-    );
+    assert_eq!(memory, 8192, "both calls used the same guest");
 }
 
 /// Compare fresh, reused and recreated Wasmtime guests, excluding engine construction.

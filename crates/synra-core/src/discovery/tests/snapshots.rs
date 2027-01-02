@@ -1,7 +1,7 @@
-use std::net::IpAddr;
-use synra_protocol::ids::DeviceId;
 use super::super::{CANDIDATE_TTL, announced_address};
 use super::{LOCAL, OTHER, PEER, address, announcement, device, short_table, table};
+use std::net::IpAddr;
+use synra_protocol::ids::DeviceId;
 
 #[test]
 fn the_current_list_excludes_the_expired_and_the_displayable_list_excludes_the_rest() {

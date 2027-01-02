@@ -12,7 +12,10 @@ fn the_counter_counts_an_allocation_that_definitely_happens() {
     warm_the_counter();
     let (built, count) = CounterGuard::counted(|| format!("{}", 1_234u32));
 
-    assert_eq!(built, "1234", "the sample allocation must produce what it should");
+    assert_eq!(
+        built, "1234",
+        "the sample allocation must produce what it should"
+    );
     assert!(
         count.allocations > 0,
         "building a String allocated, and the counter reported {} — so every zero in this file proves nothing",

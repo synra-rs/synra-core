@@ -10,7 +10,11 @@ fn a_guard_of_nothing_allocating_counts_nothing() {
     // The property the hot paths are specified with, as a test that can actually be written.
     let (value, count) = CounterGuard::counted(|| 1 + 1);
     assert_eq!(value, 2);
-    assert_eq!(count, AllocationCount::ZERO, "an addition allocated: {count}");
+    assert_eq!(
+        count,
+        AllocationCount::ZERO,
+        "an addition allocated: {count}"
+    );
 }
 
 #[test]
@@ -23,7 +27,10 @@ fn allocating_is_counted_when_the_counter_is_installed() {
     std::hint::black_box(&v);
 
     let count = guard.read();
-    assert!(count.allocated_anything(), "a Vec::with_capacity was not counted");
+    assert!(
+        count.allocated_anything(),
+        "a Vec::with_capacity was not counted"
+    );
     assert!(count.bytes >= 64, "the byte count is too small: {count}");
 }
 
@@ -59,7 +66,10 @@ fn nested_guards_each_report_their_own_scope() {
 
     // The outer guard is still counting after the inner one finishes.
     drop(inner);
-    assert!(CounterGuard::is_active(), "the inner guard turned counting off");
+    assert!(
+        CounterGuard::is_active(),
+        "the inner guard turned counting off"
+    );
     assert!(outer.read().allocations >= inner_count.allocations);
 }
 
@@ -72,8 +82,14 @@ fn freeing_is_counted() {
         std::hint::black_box(&v);
     }
     let count = guard.read();
-    assert!(count.frees > 0, "a dropped Vec was not counted as a free: {count}");
-    assert!(count.net() < count.allocations as i64, "the net did not fall: {count}");
+    assert!(
+        count.frees > 0,
+        "a dropped Vec was not counted as a free: {count}"
+    );
+    assert!(
+        count.net() < count.allocations as i64,
+        "the net did not fall: {count}"
+    );
 }
 
 #[test]
@@ -89,14 +105,22 @@ fn the_outermost_guard_turns_counting_off() {
 fn a_net_count_can_be_negative() {
     // Freeing memory allocated before the measurement is ordinary, and a `u64` subtraction would wrap to an
     // enormous positive number — the direction that hides a leak.
-    let count = AllocationCount { allocations: 1, frees: 3, bytes: 10 };
+    let count = AllocationCount {
+        allocations: 1,
+        frees: 3,
+        bytes: 10,
+    };
     assert_eq!(count.net(), -2);
     assert_eq!(AllocationCount::ZERO.net(), 0);
 }
 
 #[test]
 fn a_count_displays_itself() {
-    let count = AllocationCount { allocations: 2, frees: 1, bytes: 128 };
+    let count = AllocationCount {
+        allocations: 2,
+        frees: 1,
+        bytes: 128,
+    };
     let text = count.to_string();
     assert!(text.contains("2 allocation(s)"), "{text}");
     assert!(text.contains("128 bytes"), "{text}");
@@ -105,8 +129,16 @@ fn a_count_displays_itself() {
 #[test]
 fn a_zero_budget_allows_only_nothing() {
     assert!(AllocationBudget::NONE.allows(AllocationCount::ZERO));
-    assert!(!AllocationBudget::NONE.allows(AllocationCount { allocations: 1, frees: 0, bytes: 0 }));
-    assert!(!AllocationBudget::NONE.allows(AllocationCount { allocations: 0, frees: 0, bytes: 1 }));
+    assert!(!AllocationBudget::NONE.allows(AllocationCount {
+        allocations: 1,
+        frees: 0,
+        bytes: 0
+    }));
+    assert!(!AllocationBudget::NONE.allows(AllocationCount {
+        allocations: 0,
+        frees: 0,
+        bytes: 1
+    }));
 }
 
 #[test]
@@ -114,11 +146,19 @@ fn a_budget_explains_a_failure() {
     // The message is what an assertion prints, so it has to say what was measured rather than only that it was
     // too much.
     let budget = AllocationBudget::new(0, 0);
-    let count = AllocationCount { allocations: 3, frees: 3, bytes: 96 };
+    let count = AllocationCount {
+        allocations: 3,
+        frees: 3,
+        bytes: 96,
+    };
     let message = budget.explain(count);
     assert!(message.contains("over budget"), "{message}");
     assert!(message.contains("3 allocation(s)"), "{message}");
-    assert!(budget.explain(AllocationCount::ZERO).contains("within budget"));
+    assert!(
+        budget
+            .explain(AllocationCount::ZERO)
+            .contains("within budget")
+    );
 }
 
 #[test]

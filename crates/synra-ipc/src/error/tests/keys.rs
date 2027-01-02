@@ -2,8 +2,17 @@ use super::super::{MAX_MESSAGE_KEY_LEN, MessageKey, MessageKeyError};
 
 #[test]
 fn a_key_is_accepted() {
-    for text in ["error.capability_denied", "error.not_paired", "warn.slow", "info.a-b.c_1"] {
-        assert_eq!(MessageKey::parse(text).expect("parses").as_str(), text, "{text}");
+    for text in [
+        "error.capability_denied",
+        "error.not_paired",
+        "warn.slow",
+        "info.a-b.c_1",
+    ] {
+        assert_eq!(
+            MessageKey::parse(text).expect("parses").as_str(),
+            text,
+            "{text}"
+        );
     }
 }
 
@@ -12,7 +21,9 @@ fn a_sentence_is_refused() {
     // The mistake this prevents: writing the sentence where the key goes. It compiles, it reads correctly in
     // English, and it is untranslatable.
     match MessageKey::parse("the plugin was not found") {
-        Err(MessageKeyError::LooksLikeASentence { text }) => assert_eq!(text, "the plugin was not found"),
+        Err(MessageKeyError::LooksLikeASentence { text }) => {
+            assert_eq!(text, "the plugin was not found")
+        }
         other => panic!("expected a sentence refusal, got {other:?}"),
     }
 }
@@ -35,7 +46,10 @@ fn an_over_long_key_is_refused() {
 #[test]
 fn a_key_with_an_unexpected_character_is_refused() {
     for text in ["error.capability/denied", "error.a:b", "错误", "error.a b"] {
-        assert!(MessageKey::parse(text).is_err(), "{text:?} should be refused");
+        assert!(
+            MessageKey::parse(text).is_err(),
+            "{text:?} should be refused"
+        );
     }
 }
 
@@ -52,7 +66,12 @@ fn a_key_is_transparent_on_the_wire() {
 
 #[test]
 fn a_key_displays_itself() {
-    assert_eq!(MessageKey::parse("error.timeout").expect("parses").to_string(), "error.timeout");
+    assert_eq!(
+        MessageKey::parse("error.timeout")
+            .expect("parses")
+            .to_string(),
+        "error.timeout"
+    );
 }
 
 // ── Errors ────────────────────────────────────────────────────────────────────────────────────
@@ -62,8 +81,12 @@ fn message_key_errors_explain_themselves() {
     let errors = [
         MessageKeyError::Empty,
         MessageKeyError::TooLong { len: 200, max: 96 },
-        MessageKeyError::LooksLikeASentence { text: "a b".to_owned() },
-        MessageKeyError::BadCharacter { text: "a:b".to_owned() },
+        MessageKeyError::LooksLikeASentence {
+            text: "a b".to_owned(),
+        },
+        MessageKeyError::BadCharacter {
+            text: "a:b".to_owned(),
+        },
     ];
     for error in errors {
         let text = error.to_string();

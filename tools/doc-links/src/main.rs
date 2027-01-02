@@ -27,5 +27,9 @@ fn main() -> ExitCode {
         println!("{}", problem.render());
     }
     println!("doc-links: {files} file(s), {} problem(s)", problems.len());
-    if problems.is_empty() { ExitCode::SUCCESS } else { ExitCode::FAILURE }
+    if problems.is_empty() {
+        ExitCode::SUCCESS
+    } else {
+        ExitCode::FAILURE
+    }
 }

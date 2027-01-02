@@ -65,9 +65,11 @@ impl SubscriberReport {
                 self.delivered + self.dropped,
                 self.queued,
             )
-        }
-        else {
-            format!("delivered {} event(s), none dropped, {} waiting", self.delivered, self.queued)
+        } else {
+            format!(
+                "delivered {} event(s), none dropped, {} waiting",
+                self.delivered, self.queued
+            )
         }
     }
 }

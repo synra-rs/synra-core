@@ -17,13 +17,21 @@ impl Lifecycle {
     /// A lifecycle for a plugin whose artifact has just been unpacked.
     #[must_use]
     pub fn installed(version: impl Into<String>) -> Self {
-        Self { state: State::Installed { version: version.into() }, granted_digest: None }
+        Self {
+            state: State::Installed {
+                version: version.into(),
+            },
+            granted_digest: None,
+        }
     }
 
     /// A lifecycle for a plugin with nothing loaded.
     #[must_use]
     pub const fn parked() -> Self {
-        Self { state: State::Parked { version: None }, granted_digest: None }
+        Self {
+            state: State::Parked { version: None },
+            granted_digest: None,
+        }
     }
 
     /// The current state.
@@ -53,23 +61,45 @@ impl Lifecycle {
         // The name is bound before the match rather than read inside a closure, because the match *moves* the
         // transition's payloads — a closure borrowing `transition` would keep them borrowed for the whole body.
         let name = transition.as_str();
-        let wrong = |state: &'static str| TransitionError::WrongState { state, transition: name };
+        let wrong = |state: &'static str| TransitionError::WrongState {
+            state,
+            transition: name,
+        };
 
         match transition {
             Transition::Validate { manifest_digest } => {
-                let Some(version) = self.state.version().filter(|_| matches!(self.state, State::Installed { .. })) else {
+                let Some(version) = self
+                    .state
+                    .version()
+                    .filter(|_| matches!(self.state, State::Installed { .. }))
+                else {
                     return Err(wrong(self.state.as_str()));
                 };
-                self.state = State::Validated { version: version.to_owned(), manifest_digest };
+                self.state = State::Validated {
+                    version: version.to_owned(),
+                    manifest_digest,
+                };
             }
 
             Transition::Grant { partially_denied } => {
-                let State::Validated { version, manifest_digest } = &self.state else {
+                let State::Validated {
+                    version,
+                    manifest_digest,
+                } = &self.state
+                else {
                     return Err(match &self.state {
                         // Granting twice is not a mistake worth a distinct error: the caller re-decided.
-                        State::Granted { version, manifest_digest, .. } => {
+                        State::Granted {
+                            version,
+                            manifest_digest,
+                            ..
+                        } => {
                             let (version, digest) = (version.clone(), manifest_digest.clone());
-                            self.state = State::Granted { version, manifest_digest: digest, partially_denied };
+                            self.state = State::Granted {
+                                version,
+                                manifest_digest: digest,
+                                partially_denied,
+                            };
                             return Ok(&self.state);
                         }
                         _ => wrong(self.state.as_str()),
@@ -85,22 +115,33 @@ impl Lifecycle {
 
             Transition::Activate => {
                 if let State::Faulted { reason, .. } = &self.state {
-                    return Err(TransitionError::Faulted { reason: reason.clone() });
+                    return Err(TransitionError::Faulted {
+                        reason: reason.clone(),
+                    });
                 }
                 let (version, partially_denied) = match &self.state {
-                    State::Granted { version, partially_denied, .. } => (version.clone(), *partially_denied),
+                    State::Granted {
+                        version,
+                        partially_denied,
+                        ..
+                    } => (version.clone(), *partially_denied),
                     // A deactivated plugin keeps its grants, so restarting it does not re-run the consent screen.
                     State::Deactivated { version } => (version.clone(), false),
                     _ => return Err(wrong(self.state.as_str())),
                 };
-                self.state = State::Active { version, partially_denied };
+                self.state = State::Active {
+                    version,
+                    partially_denied,
+                };
             }
 
             Transition::Deactivate => {
                 let State::Active { version, .. } = &self.state else {
                     return Err(wrong(self.state.as_str()));
                 };
-                self.state = State::Deactivated { version: version.clone() };
+                self.state = State::Deactivated {
+                    version: version.clone(),
+                };
             }
 
             Transition::Fault { reason } => {
@@ -108,7 +149,10 @@ impl Lifecycle {
                 let Some(version) = self.state.version() else {
                     return Err(wrong(self.state.as_str()));
                 };
-                self.state = State::Faulted { version: version.to_owned(), reason };
+                self.state = State::Faulted {
+                    version: version.to_owned(),
+                    reason,
+                };
             }
 
             Transition::ClearFault => {
@@ -139,7 +183,9 @@ impl Lifecycle {
                     // The distinction that matters: a caller with a step to perform is told so, rather than being
                     // told it made a mistake.
                     if self.state.holds_loaded_code() {
-                        return Err(TransitionError::NeedsParking { transition: "uninstalled" });
+                        return Err(TransitionError::NeedsParking {
+                            transition: "uninstalled",
+                        });
                     }
                     return Err(wrong(self.state.as_str()));
                 }
@@ -150,7 +196,9 @@ impl Lifecycle {
             Transition::Upgrade { version } => {
                 if !self.state.can_uninstall() {
                     if self.state.holds_loaded_code() {
-                        return Err(TransitionError::NeedsParking { transition: "upgraded" });
+                        return Err(TransitionError::NeedsParking {
+                            transition: "upgraded",
+                        });
                     }
                     return Err(wrong(self.state.as_str()));
                 }

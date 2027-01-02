@@ -1,11 +1,11 @@
+use super::super::run_recording;
+use super::{A, B, announcement, device, host, service};
+use crate::discovery::Absorbed;
+use crate::supervisor::Cancellation;
+use parking_lot::Mutex;
 use std::sync::Arc;
 use std::sync::atomic::AtomicI64;
 use std::time::{Duration, Instant};
-use parking_lot::Mutex;
-use crate::discovery::Absorbed;
-use crate::supervisor::Cancellation;
-use super::super::run_recording;
-use super::{A, B, announcement, device, host, service};
 
 #[test]
 fn the_worker_returns_when_it_is_cancelled() {

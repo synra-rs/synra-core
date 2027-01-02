@@ -52,9 +52,9 @@ fn within(count: synra_testkit_alloc::AllocationCount, budget: u64) -> bool {
     count.allocations <= budget
 }
 
+mod capabilities;
 mod counter;
 mod decoding;
-mod capabilities;
 mod host_calls;
 mod packaging;
 mod routing;

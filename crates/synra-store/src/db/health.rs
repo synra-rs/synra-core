@@ -38,9 +38,9 @@ impl Health {
     pub fn explain(&self) -> String {
         match self {
             Self::Sound => "the database passed its integrity check".to_owned(),
-            Self::Corrupt { detail } => format!(
-                "the database is damaged and has to be restored from a backup: {detail}"
-            ),
+            Self::Corrupt { detail } => {
+                format!("the database is damaged and has to be restored from a backup: {detail}")
+            }
             Self::Unknown { detail } => {
                 format!("the database's integrity could not be checked: {detail}")
             }
@@ -56,7 +56,9 @@ impl Health {
 pub fn interpret_integrity(rows: &[String]) -> Health {
     match rows.first().map(String::as_str) {
         Some("ok") => Health::Sound,
-        Some(other) => Health::Corrupt { detail: other.to_owned() },
+        Some(other) => Health::Corrupt {
+            detail: other.to_owned(),
+        },
         None => Health::Unknown {
             detail: "the check returned no rows".to_owned(),
         },

@@ -6,8 +6,7 @@ fn a_packed_plugin_is_the_archive_the_installer_reads() {
     // ★ The property that matters is not "a file appeared": it is that `extract_tgz` — the code the registry install
     // runs — finds the three files at the depths it expects.
     let root = scratch("ok");
-    std::fs::write(root.join("manifest.json"), manifest("1.2.3", &["log:*"]))
-        .expect("a manifest");
+    std::fs::write(root.join("manifest.json"), manifest("1.2.3", &["log:*"])).expect("a manifest");
     std::fs::write(root.join("plugin.wasm"), crate::test_component::component())
         .expect("an artifact");
     sign(&root);
@@ -20,7 +19,14 @@ fn a_packed_plugin_is_the_archive_the_installer_reads() {
         dry_run: false,
     })
     .expect("it packs");
-    let crate::run::Outcome::Archive { target, manifest, artifacts, signature, .. } = &outcome else {
+    let crate::run::Outcome::Archive {
+        target,
+        manifest,
+        artifacts,
+        signature,
+        ..
+    } = &outcome
+    else {
         panic!("expected an archive outcome");
     };
     write_archive(target, manifest, artifacts, signature.as_deref()).expect("it writes");
@@ -46,8 +52,7 @@ fn packing_twice_produces_the_same_bytes() {
     // ★ A registry's digest is of the bytes it received. A pack that embedded the clock would make the same version
     // different on every machine, and every republish a new digest for unchanged content.
     let root = scratch("stable");
-    std::fs::write(root.join("manifest.json"), manifest("1.2.3", &["log:*"]))
-        .expect("a manifest");
+    std::fs::write(root.join("manifest.json"), manifest("1.2.3", &["log:*"])).expect("a manifest");
     std::fs::write(root.join("plugin.wasm"), crate::test_component::component())
         .expect("an artifact");
 
@@ -57,11 +62,17 @@ fn packing_twice_produces_the_same_bytes() {
             dir: root.clone(),
             out: Some(target.clone()),
             index: None,
-        registry: None,
-        dry_run: false,
+            registry: None,
+            dry_run: false,
         })
         .expect("it packs");
-        let crate::run::Outcome::Archive { manifest, artifacts, signature, .. } = &outcome else {
+        let crate::run::Outcome::Archive {
+            manifest,
+            artifacts,
+            signature,
+            ..
+        } = &outcome
+        else {
             panic!("expected an archive outcome");
         };
         write_archive(&target, manifest, artifacts, signature.as_deref()).expect("it writes");
@@ -76,19 +87,24 @@ fn a_missing_artifact_is_named_rather_than_packed_around() {
     let root = scratch("missing");
     std::fs::write(root.join("manifest.json"), manifest("1.2.3", &["log:*"])).expect("a manifest");
 
-    let crate::run::Outcome::Reported { lines, failure, .. } = pack_plugin(&crate::args::PackArgs {
-        dir: root.clone(),
-        out: None,
-        index: None,
-        registry: None,
-        dry_run: false,
-    })
-    .expect("a report") else {
+    let crate::run::Outcome::Reported { lines, failure, .. } =
+        pack_plugin(&crate::args::PackArgs {
+            dir: root.clone(),
+            out: None,
+            index: None,
+            registry: None,
+            dry_run: false,
+        })
+        .expect("a report")
+    else {
         panic!("expected a report");
     };
 
     assert!(failure);
-    assert!(lines.iter().any(|line| line.contains("plugin.wasm")), "{lines:?}");
+    assert!(
+        lines.iter().any(|line| line.contains("plugin.wasm")),
+        "{lines:?}"
+    );
     let _ = std::fs::remove_dir_all(&root);
 }
 
@@ -110,7 +126,10 @@ fn the_archive_is_named_after_the_id_and_version() {
     let crate::run::Outcome::Archive { target, .. } = outcome else {
         panic!("expected an archive outcome");
     };
-    assert_eq!(target.file_name().and_then(|name| name.to_str()), Some("@acme-hello-2.0.0.tgz"));
+    assert_eq!(
+        target.file_name().and_then(|name| name.to_str()),
+        Some("@acme-hello-2.0.0.tgz")
+    );
     let _ = std::fs::remove_dir_all(&root);
 }
 
@@ -131,7 +150,12 @@ fn a_package_that_fails_verification_is_not_packed() {
     })
     .expect("the decision is a report, not an error");
 
-    let crate::run::Outcome::Reported { lines, code, failure } = outcome else {
+    let crate::run::Outcome::Reported {
+        lines,
+        code,
+        failure,
+    } = outcome
+    else {
         panic!("expected a report");
     };
     assert_eq!(code, 1);
@@ -142,6 +166,7 @@ fn a_package_that_fails_verification_is_not_packed() {
 
 #[test]
 fn the_artifact_list_is_the_manifests() {
-    let manifest = synra_plugin_api::Manifest::from_json(&manifest("1.0.0", &[])).expect("a manifest");
+    let manifest =
+        synra_plugin_api::Manifest::from_json(&manifest("1.0.0", &[])).expect("a manifest");
     assert_eq!(artifact_names(&manifest), ["plugin.wasm"]);
 }

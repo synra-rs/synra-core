@@ -1,6 +1,6 @@
-use crate::paths::PathError;
 use super::super::{FILES, SUBDIRECTORIES};
 use super::Fixture;
+use crate::paths::PathError;
 
 #[test]
 fn ensuring_creates_both_subdirectories() {

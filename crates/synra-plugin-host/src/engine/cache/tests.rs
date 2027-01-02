@@ -1,5 +1,5 @@
-use std::{fs, path::PathBuf};
 use super::{BackendKind, CACHED_EXTENSION, CacheError, CompileCache};
+use std::{fs, path::PathBuf};
 
 /// A directory that removes itself, per the repository's rule for temporary paths.
 struct TempDir(PathBuf);
@@ -9,7 +9,9 @@ impl TempDir {
         let unique = format!(
             "synra-cache-{}-{:?}",
             std::process::id(),
-            std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_nanos())
+            std::time::SystemTime::now()
+                .duration_since(std::time::UNIX_EPOCH)
+                .map(|d| d.as_nanos())
         );
         let path = std::env::temp_dir().join(unique.replace(['\\', ':', '.', ' '], "-"));
         let _ = fs::create_dir_all(&path);
@@ -38,7 +40,12 @@ fn a_key_names_every_input_that_changes_the_bytes() {
     let cache = cache(&directory);
     let key = cache.key(digest('a'), BackendKind::WasmtimeCranelift, "48.0.0");
     let name = key.file_name();
-    for part in [digest('a'), "wasmtime-cranelift".to_owned(), "48.0.0".to_owned(), cache.target().to_owned()] {
+    for part in [
+        digest('a'),
+        "wasmtime-cranelift".to_owned(),
+        "48.0.0".to_owned(),
+        cache.target().to_owned(),
+    ] {
         assert!(name.contains(&part), "{part} is not in {name}");
     }
     assert!(name.ends_with(CACHED_EXTENSION));
@@ -79,8 +86,12 @@ fn a_different_target_is_a_different_key() {
     let first = CompileCache::open(&directory.0, "x86_64-pc-windows-msvc").expect("a cache");
     let second = CompileCache::open(&directory.0, "aarch64-linux-android").expect("a cache");
     assert_ne!(
-        first.key(digest('a'), BackendKind::WasmtimeCranelift, "48").file_name(),
-        second.key(digest('a'), BackendKind::WasmtimeCranelift, "48").file_name()
+        first
+            .key(digest('a'), BackendKind::WasmtimeCranelift, "48")
+            .file_name(),
+        second
+            .key(digest('a'), BackendKind::WasmtimeCranelift, "48")
+            .file_name()
     );
 }
 
@@ -98,7 +109,10 @@ fn what_was_stored_comes_back() {
     let cache = cache(&directory);
     let key = cache.key(digest('c'), BackendKind::WasmtimeCranelift, "48");
     cache.store(&key, b"compiled bytes", 1_000).expect("stored");
-    assert_eq!(cache.load(&key).expect("a hit").as_deref(), Some(&b"compiled bytes"[..]));
+    assert_eq!(
+        cache.load(&key).expect("a hit").as_deref(),
+        Some(&b"compiled bytes"[..])
+    );
 }
 
 #[test]
@@ -109,7 +123,12 @@ fn no_partial_file_is_left_behind() {
     let cache = cache(&directory);
     let key = cache.key(digest('d'), BackendKind::Wasmi, "1");
     cache.store(&key, b"x", 0).expect("stored");
-    let names: Vec<String> = cache.entries().expect("readable").into_iter().map(|(name, _)| name).collect();
+    let names: Vec<String> = cache
+        .entries()
+        .expect("readable")
+        .into_iter()
+        .map(|(name, _)| name)
+        .collect();
     assert_eq!(names.len(), 1, "{names:?}");
     assert!(names[0].ends_with(CACHED_EXTENSION), "{names:?}");
 }
@@ -121,11 +140,21 @@ fn a_key_that_is_not_a_file_name_is_refused() {
     // `all` over an empty iterator is true, so the length is what refuses it.
     let directory = TempDir::new();
     let cache = cache(&directory);
-    for digest in ["../../etc/passwd", "a/b", r"a\b", "not hex at all", "aa bb", ""] {
+    for digest in [
+        "../../etc/passwd",
+        "a/b",
+        r"a\b",
+        "not hex at all",
+        "aa bb",
+        "",
+    ] {
         let key = cache.key(digest, BackendKind::Wasmi, "1");
         assert!(!key.is_safe(), "{digest:?} was accepted as a key");
         assert!(matches!(cache.load(&key), Err(CacheError::BadKey { .. })));
-        assert!(matches!(cache.store(&key, b"x", 0), Err(CacheError::BadKey { .. })));
+        assert!(matches!(
+            cache.store(&key, b"x", 0),
+            Err(CacheError::BadKey { .. })
+        ));
     }
     // And a digest of exactly the right shape is accepted, so the check is not one that refuses everything.
     assert!(cache.key(digest('a'), BackendKind::Wasmi, "1").is_safe());
@@ -141,7 +170,10 @@ fn clearing_removes_only_our_files() {
     fs::write(&stranger, "not ours").expect("wrote");
 
     assert_eq!(cache.clear().expect("cleared"), 1);
-    assert!(stranger.exists(), "a file that is not a cache entry was removed");
+    assert!(
+        stranger.exists(),
+        "a file that is not a cache entry was removed"
+    );
     assert_eq!(cache.load(&key).expect("cold"), None);
 }
 
@@ -149,9 +181,15 @@ fn clearing_removes_only_our_files() {
 fn the_report_lists_what_is_held() {
     let directory = TempDir::new();
     let cache = cache(&directory);
-    cache.store(&cache.key(digest('f'), BackendKind::Wasmi, "1"), b"1234", 0).expect("stored");
     cache
-        .store(&cache.key(digest('0'), BackendKind::Wasmi, "1"), b"123456", 0)
+        .store(&cache.key(digest('f'), BackendKind::Wasmi, "1"), b"1234", 0)
+        .expect("stored");
+    cache
+        .store(
+            &cache.key(digest('0'), BackendKind::Wasmi, "1"),
+            b"123456",
+            0,
+        )
         .expect("stored");
     let entries = cache.entries().expect("readable");
     assert_eq!(entries.len(), 2);

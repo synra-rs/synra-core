@@ -90,11 +90,16 @@ impl TokenBucket {
         // zero. A caller showing this says "not for a very long time" rather than hanging on an arithmetic error.
         let wait_ms = if self.refill_per_sec == 0 {
             u64::MAX
-        }
-        else {
-            shortfall.saturating_mul(1_000).div_ceil(self.refill_per_sec)
+        } else {
+            shortfall
+                .saturating_mul(1_000)
+                .div_ceil(self.refill_per_sec)
         };
-        Err(RateLimited { kind: None, retry_after_ms: wait_ms, shortfall })
+        Err(RateLimited {
+            kind: None,
+            retry_after_ms: wait_ms,
+            shortfall,
+        })
     }
 
     /// Resets to full, for a plugin that has been re-enabled.

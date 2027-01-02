@@ -15,7 +15,8 @@ pub(super) fn check_version(
 ) -> Result<String, String> {
     let local = local_tarball(directory, base, &entry.dist.tarball)
         .map_err(|reason| format!("  {version}  {reason}"))?;
-    let bytes = std::fs::read(&local).map_err(|error| format!("  {version}  {}: {error}", local.display()))?;
+    let bytes = std::fs::read(&local)
+        .map_err(|error| format!("  {version}  {}: {error}", local.display()))?;
 
     let extracted = extract_for_check(&bytes)
         .map_err(|reason| format!("  {version}  {}: {reason}", local.display()))?;
@@ -24,15 +25,15 @@ pub(super) fn check_version(
         let document = std::fs::read_to_string(&signature)
             .map_err(|error| format!("  {version}  signature.json: {error}"))?;
         let trust = synra_plugin_api::publisher::PublisherTrustStore::new();
-        let verified = crate::sign::verify(&document, &extracted.dir, &trust)
-            .map_err(|error| format!("  {version}  the signature does not cover this tarball: {error}"));
+        let verified = crate::sign::verify(&document, &extracted.dir, &trust).map_err(|error| {
+            format!("  {version}  the signature does not cover this tarball: {error}")
+        });
         if let Err(line) = verified {
             cleanup(&extracted);
             return Err(line);
         }
         true
-    }
-    else {
+    } else {
         false
     };
 
@@ -61,10 +62,9 @@ pub(super) fn check_version(
 
 /// The index's inline manifest, as text, or a refusal naming the version.
 fn entry_text(entry: &synra_registry::Version) -> Result<String, String> {
-    let manifest = entry
-        .synra
-        .as_ref()
-        .ok_or_else(|| "the index carries no inline manifest, so the tarball cannot be checked".to_owned())?;
+    let manifest = entry.synra.as_ref().ok_or_else(|| {
+        "the index carries no inline manifest, so the tarball cannot be checked".to_owned()
+    })?;
     serde_json::to_string(manifest).map_err(|error| error.to_string())
 }
 

@@ -30,7 +30,10 @@ fn a_counter_accumulates() {
     recorder.counter_inc(&frames);
     recorder.counter_add(&frames, 4);
 
-    assert_eq!(recorder.snapshot().get("frames_sent_total"), Some(&Value::Counter(5)));
+    assert_eq!(
+        recorder.snapshot().get("frames_sent_total"),
+        Some(&Value::Counter(5))
+    );
     assert_eq!(recorder.len(), 1, "a counter is one series");
 }
 
@@ -41,7 +44,10 @@ fn a_gauge_takes_its_last_value() {
     recorder.gauge_set(&links, 3);
     recorder.gauge_set(&links, 1);
 
-    assert_eq!(recorder.snapshot().get("links_open"), Some(&Value::Gauge(1)));
+    assert_eq!(
+        recorder.snapshot().get("links_open"),
+        Some(&Value::Gauge(1))
+    );
 }
 
 #[test]

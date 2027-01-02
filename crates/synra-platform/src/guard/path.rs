@@ -16,8 +16,8 @@ use crate::error::{PathRefusal, PlatformError};
 /// console — so the check is not about tidiness, it is about the kernel and the file system disagreeing on what a name
 /// means.
 const RESERVED_NAMES: &[&str] = &[
-    "CON", "PRN", "AUX", "NUL", "COM1", "COM2", "COM3", "COM4", "COM5", "COM6", "COM7", "COM8", "COM9",
-    "LPT1", "LPT2", "LPT3", "LPT4", "LPT5", "LPT6", "LPT7", "LPT8", "LPT9",
+    "CON", "PRN", "AUX", "NUL", "COM1", "COM2", "COM3", "COM4", "COM5", "COM6", "COM7", "COM8",
+    "COM9", "LPT1", "LPT2", "LPT3", "LPT4", "LPT5", "LPT6", "LPT7", "LPT8", "LPT9",
 ];
 
 /// Whether one path component names a Windows device rather than a file.
@@ -39,7 +39,9 @@ pub fn is_reserved_name(component: &str) -> bool {
     let stem = trimmed.split('.').next().unwrap_or(trimmed);
     // `eq_ignore_ascii_case` rather than `to_ascii_uppercase` into a `String`: this runs per component on every path a
     // plugin touches, and the comparison allocates nothing.
-    RESERVED_NAMES.iter().any(|reserved| stem.eq_ignore_ascii_case(reserved))
+    RESERVED_NAMES
+        .iter()
+        .any(|reserved| stem.eq_ignore_ascii_case(reserved))
 }
 
 /// Whether a path begins in the Windows device namespace.
@@ -86,7 +88,10 @@ pub fn check_path(
     sandbox_root: Option<&Path>,
 ) -> Result<(), PlatformError> {
     let text = path.to_string_lossy();
-    let refuse = |reason: PathRefusal| PlatformError::BadPath { path: text.to_string(), reason };
+    let refuse = |reason: PathRefusal| PlatformError::BadPath {
+        path: text.to_string(),
+        reason,
+    };
 
     if text.is_empty() {
         return Err(refuse(PathRefusal::Empty));

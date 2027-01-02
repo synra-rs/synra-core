@@ -23,7 +23,12 @@ impl SettingKey {
     ///
     /// [`ConfigError::BadKey`], which names the rule that failed.
     pub fn parse(text: &str) -> Result<Self, ConfigError> {
-        let bad = |why: &str| Err(ConfigError::BadKey { key: text.to_owned(), why: why.to_owned() });
+        let bad = |why: &str| {
+            Err(ConfigError::BadKey {
+                key: text.to_owned(),
+                why: why.to_owned(),
+            })
+        };
 
         if text.is_empty() {
             return bad("it is empty");

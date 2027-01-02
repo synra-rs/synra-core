@@ -1,6 +1,6 @@
-use synra_plugin_api::publisher::{Digests, Fingerprint, PublisherTrustStore};
 use super::super::{Candidate, PluginTrust, Stage, VerifyError, verify};
 use super::{Fixture, key, signed, subject};
+use synra_plugin_api::publisher::{Digests, Fingerprint, PublisherTrustStore};
 
 #[test]
 fn an_unsigned_package_is_refused_when_the_host_requires_one() {
@@ -15,11 +15,15 @@ fn an_unsigned_package_is_refused_when_the_host_requires_one() {
 fn a_tampered_subject_stops_at_the_signature() {
     // The document is valid JSON and the key is a key; what does not hold is the signature over the bytes.
     let fixture = Fixture::new();
-    let mut document: serde_json::Value = serde_json::from_str(&signed(&subject(), "acme", 7)).expect("valid JSON");
+    let mut document: serde_json::Value =
+        serde_json::from_str(&signed(&subject(), "acme", 7)).expect("valid JSON");
     document["subject"]["artifacts"]["plugin.wasm"] = serde_json::json!("sha256-tampered");
     let text = document.to_string();
 
-    match verify(&fixture.candidate(Some(&text), true), &PublisherTrustStore::new()) {
+    match verify(
+        &fixture.candidate(Some(&text), true),
+        &PublisherTrustStore::new(),
+    ) {
         Err((stage, VerifyError::BadSignature { .. })) => assert_eq!(stage, Stage::Signature),
         other => panic!("expected a signature refusal, got {other:?}"),
     }
@@ -34,7 +38,10 @@ fn a_genuine_signature_over_other_bytes_stops_at_the_signature() {
     let text = signed(&subject(), "acme", 7);
     let mut swapped = Digests::new();
     swapped.insert("plugin.wasm", "sha256-something-else");
-    let candidate = Candidate { artifacts: &swapped, ..fixture.candidate(Some(&text), true) };
+    let candidate = Candidate {
+        artifacts: &swapped,
+        ..fixture.candidate(Some(&text), true)
+    };
 
     match verify(&candidate, &PublisherTrustStore::new()) {
         Err((stage, VerifyError::SignatureCoversOtherBytes { detail })) => {
@@ -52,7 +59,10 @@ fn a_manifest_edited_after_signing_stops_at_the_signature() {
     // capability gets added to a package whose signature nobody will look at again.
     let fixture = Fixture::new();
     let text = signed(&subject(), "acme", 7);
-    let candidate = Candidate { manifest_digest: "sha256-edited", ..fixture.candidate(Some(&text), true) };
+    let candidate = Candidate {
+        manifest_digest: "sha256-edited",
+        ..fixture.candidate(Some(&text), true)
+    };
 
     match verify(&candidate, &PublisherTrustStore::new()) {
         Err((stage, VerifyError::SignatureCoversOtherBytes { detail })) => {
@@ -71,7 +81,10 @@ fn an_extra_artifact_the_signature_does_not_cover_is_refused() {
     let text = signed(&subject(), "acme", 7);
     let mut widened = fixture.artifacts.clone();
     widened.insert("ui.zip", "sha256-unsigned");
-    let candidate = Candidate { artifacts: &widened, ..fixture.candidate(Some(&text), true) };
+    let candidate = Candidate {
+        artifacts: &widened,
+        ..fixture.candidate(Some(&text), true)
+    };
 
     match verify(&candidate, &PublisherTrustStore::new()) {
         Err((stage, VerifyError::SignatureCoversOtherBytes { detail })) => {
@@ -81,7 +94,6 @@ fn an_extra_artifact_the_signature_does_not_cover_is_refused() {
         other => panic!("expected a coverage refusal, got {other:?}"),
     }
 }
-
 
 #[test]
 fn a_revoked_publisher_stops_at_the_trust_step_with_the_reason() {
@@ -106,11 +118,18 @@ fn an_unknown_publisher_passes_and_is_reported_so_the_interface_can_ask() {
     // make the first install from anybody impossible.
     let fixture = Fixture::new();
     let text = signed(&subject(), "acme", 7);
-    let report = verify(&fixture.candidate(Some(&text), true), &PublisherTrustStore::new()).expect("a report");
+    let report = verify(
+        &fixture.candidate(Some(&text), true),
+        &PublisherTrustStore::new(),
+    )
+    .expect("a report");
 
     assert!(report.is_acceptable());
     assert_eq!(report.trust, Some(PluginTrust::UnknownPublisher));
-    assert_eq!(report.fingerprint, Some(Fingerprint::of(&key(7).verifying_key())));
+    assert_eq!(
+        report.fingerprint,
+        Some(Fingerprint::of(&key(7).verifying_key()))
+    );
     let trust_step = report
         .steps
         .iter()
@@ -135,7 +154,10 @@ fn a_publisher_this_device_trusts_is_reported_as_trusted() {
 fn a_signature_document_that_is_not_one_stops_at_the_signature() {
     let fixture = Fixture::new();
     for text in ["", "not json", "{}"] {
-        match verify(&fixture.candidate(Some(text), true), &PublisherTrustStore::new()) {
+        match verify(
+            &fixture.candidate(Some(text), true),
+            &PublisherTrustStore::new(),
+        ) {
             Err((stage, VerifyError::BadSignature { .. })) => assert_eq!(stage, Stage::Signature),
             other => panic!("{text} -> {other:?}"),
         }

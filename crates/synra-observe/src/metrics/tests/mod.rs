@@ -15,6 +15,6 @@ fn labelled(name: &str, pairs: &[(&str, &str)]) -> SeriesKey {
     )
 }
 
-mod series;
 mod histograms;
+mod series;
 mod snapshots;

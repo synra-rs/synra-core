@@ -9,7 +9,12 @@
 
 // The reader is a fixture-free module, but its tests need a directory and a file, and a test that cannot unwrap a
 // temporary directory reports its own bug as a mystery.
-#![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic, clippy::indexing_slicing)]
+#![allow(
+    clippy::unwrap_used,
+    clippy::expect_used,
+    clippy::panic,
+    clippy::indexing_slicing
+)]
 
 use std::path::PathBuf;
 
@@ -95,8 +100,15 @@ fn the_tail_counts_what_matched_and_returns_only_what_was_asked_for() {
     std::fs::write(dir.path().join("synra.log"), body).expect("a log");
 
     let read = tail(dir.path(), 2, false, None);
-    assert_eq!(read.matched, 5, "five lines matched before the tail was taken");
-    assert_eq!(read.lines, ["INFO line 4", "INFO line 5"], "the tail is the newest, oldest first");
+    assert_eq!(
+        read.matched, 5,
+        "five lines matched before the tail was taken"
+    );
+    assert_eq!(
+        read.lines,
+        ["INFO line 4", "INFO line 5"],
+        "the tail is the newest, oldest first"
+    );
 }
 
 #[test]

@@ -251,5 +251,3 @@ const fn available(section: BundleSection, sources: &BundleSources) -> bool {
         BundleSection::AuditTrail => sources.audit.is_some(),
     }
 }
-
-

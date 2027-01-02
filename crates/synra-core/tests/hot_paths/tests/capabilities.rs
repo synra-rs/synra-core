@@ -5,15 +5,22 @@ fn matching_a_capability_allocates_nothing() {
     // ★ Hot path #2. The gate runs before every plugin call, and a capability is a string the kernel compares.
     let mut grants = CapabilitySet::new();
     grants.insert_str("log:*").expect("a valid capability");
-    grants.insert_str("storage:local:read").expect("a valid capability");
-    grants.insert_str("device:send:dev_a").expect("a valid capability");
+    grants
+        .insert_str("storage:local:read")
+        .expect("a valid capability");
+    grants
+        .insert_str("device:send:dev_a")
+        .expect("a valid capability");
 
     let wanted = Capability::parse("log:write").expect("a valid capability");
 
     warm_the_counter();
     let (verdict, count) = CounterGuard::counted(|| grants.contains(&wanted));
     assert!(verdict, "the grant did not match");
-    assert!(AllocationBudget::NONE.allows(count), "matching a capability allocated: {count}");
+    assert!(
+        AllocationBudget::NONE.allows(count),
+        "matching a capability allocated: {count}"
+    );
 }
 
 #[test]
@@ -28,7 +35,10 @@ fn matching_a_capability_that_is_absent_allocates_nothing() {
     warm_the_counter();
     let (verdict, count) = CounterGuard::counted(|| grants.contains(&wanted));
     assert!(!verdict, "the grant matched something it should not");
-    assert!(AllocationBudget::NONE.allows(count), "a refused match allocated: {count}");
+    assert!(
+        AllocationBudget::NONE.allows(count),
+        "a refused match allocated: {count}"
+    );
 }
 
 #[test]

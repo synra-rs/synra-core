@@ -54,7 +54,9 @@ impl SynraDb {
                         if row.gave_up { 1_i64 } else { 0_i64 },
                     ],
                 )
-                .map_err(|error| DbError::Statement { why: error.to_string() })?;
+                .map_err(|error| DbError::Statement {
+                    why: error.to_string(),
+                })?;
             Ok(())
         })
     }
@@ -78,9 +80,13 @@ impl SynraDb {
                     row.get::<_, i64>(3)?,
                 ))
             })
-            .map_err(|error| DbError::Statement { why: error.to_string() })?
+            .map_err(|error| DbError::Statement {
+                why: error.to_string(),
+            })?
             .collect::<Result<Vec<_>, _>>()
-            .map_err(|error| DbError::Statement { why: error.to_string() })?;
+            .map_err(|error| DbError::Statement {
+                why: error.to_string(),
+            })?;
 
         rows.into_iter()
             .map(|(intent_id, attempts, next_at_ms, gave_up)| {
@@ -101,8 +107,13 @@ impl SynraDb {
     pub fn forget_intent_retry(&self, intent_id: &str) -> Result<(), DbError> {
         timed_write!(self, "intent", {
             self.connection
-                .execute("DELETE FROM intent_retries WHERE intent_id = ?1", params![intent_id])
-                .map_err(|error| DbError::Statement { why: error.to_string() })?;
+                .execute(
+                    "DELETE FROM intent_retries WHERE intent_id = ?1",
+                    params![intent_id],
+                )
+                .map_err(|error| DbError::Statement {
+                    why: error.to_string(),
+                })?;
             Ok(())
         })
     }
@@ -168,7 +179,8 @@ mod tests {
     #[test]
     fn forgetting_a_schedule_that_is_not_there_is_not_an_error() {
         let db = database();
-        db.forget_intent_retry("ghost").expect("nothing to delete is the asked-for state");
+        db.forget_intent_retry("ghost")
+            .expect("nothing to delete is the asked-for state");
         assert!(db.load_intent_retries().expect("readable").is_empty());
     }
 
@@ -183,7 +195,9 @@ mod tests {
         })
         .expect("stored");
 
-        db.connection.execute("DELETE FROM intents WHERE intent_id = 'intent-a'", []).expect("deleted");
+        db.connection
+            .execute("DELETE FROM intents WHERE intent_id = 'intent-a'", [])
+            .expect("deleted");
         assert!(
             db.load_intent_retries().expect("readable").is_empty(),
             "the schedule went with the intent"

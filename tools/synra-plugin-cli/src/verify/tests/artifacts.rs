@@ -98,7 +98,12 @@ fn old_bundle_paths_are_rejected_before_reading_any_files() {
         let mut source: serde_json::Value = serde_json::from_str(HEADLESS).unwrap();
         source["runtime"]["ui"] = serde_json::json!({"artifact":path,"entry":"index.html"});
         let report = verify(&target(&source.to_string()));
-        assert!(report.findings.iter().any(|f| f.name == "manifest" && f.verdict == Verdict::Fail));
+        assert!(
+            report
+                .findings
+                .iter()
+                .any(|f| f.name == "manifest" && f.verdict == Verdict::Fail)
+        );
         assert!(!report.findings.iter().any(|f| f.name == "ui"));
     }
 }

@@ -26,7 +26,12 @@ impl Enforcement {
     /// Everything a fully featured engine offers.
     #[must_use]
     pub const fn full() -> Self {
-        Self { fuel: true, epoch: true, memory: true, precompile: true }
+        Self {
+            fuel: true,
+            epoch: true,
+            memory: true,
+            precompile: true,
+        }
     }
 
     /// Whether this backend enforces everything a budget asks for.

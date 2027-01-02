@@ -69,8 +69,7 @@ pub use actions::{
 pub use desktop::{CommandPlatform, CommandRunner, Desktop, SystemRunner};
 pub use error::{PathRefusal, PlatformError, UrlRefusal};
 pub use guard::{
-    RateLimiter, check_clipboard_text, check_notification, check_path, check_url,
-    check_url_length,
+    RateLimiter, check_clipboard_text, check_notification, check_path, check_url, check_url_length,
 };
 pub use host::{HeadlessPlatform, Platform};
 pub use keys::{Key, KeyChord, KeyChordError, Modifier};

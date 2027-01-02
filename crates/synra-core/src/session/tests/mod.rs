@@ -33,7 +33,13 @@ fn connected() -> (PeerLink, PeerLink) {
         missing_required: Vec::new(),
     };
     (
-        PeerLink::new(dialer, device(A), device(B), agreed.clone(), Flags::no_timeout()),
+        PeerLink::new(
+            dialer,
+            device(A),
+            device(B),
+            agreed.clone(),
+            Flags::no_timeout(),
+        ),
         PeerLink::new(accepted, device(B), device(A), agreed, Flags::no_timeout()),
     )
 }
@@ -44,12 +50,19 @@ fn later() -> std::time::Instant {
 
 /// An envelope carrying a throwaway payload of the right event.
 fn envelope_of(message: Message) -> Envelope {
-    envelope_for(message, device(A), device(B), TraceId::new(), 0, &serde_json::json!({}))
-        .expect("builds")
+    envelope_for(
+        message,
+        device(A),
+        device(B),
+        TraceId::new(),
+        0,
+        &serde_json::json!({}),
+    )
+    .expect("builds")
 }
 
-mod wire;
 mod exchange;
+mod receiving;
 mod retransmission;
 mod round_trip;
-mod receiving;
+mod wire;

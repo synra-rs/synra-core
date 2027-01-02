@@ -1,8 +1,8 @@
+use super::super::run_steps;
+use super::Cleanup;
 use crate::args::BuildArgs;
 use crate::build::BuildPlan;
 use crate::run::build_plugin;
-use super::super::run_steps;
-use super::Cleanup;
 
 #[test]
 fn a_build_whose_artifact_is_there_succeeds() {

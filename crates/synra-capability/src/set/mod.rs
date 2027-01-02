@@ -13,9 +13,9 @@
 //! | `imports` | what a plugin declares it imports, and what it therefore receives |
 //! | `interface` | whether the imports and the grants agree on a domain |
 
-mod limits;
 mod imports;
 mod interface;
+mod limits;
 
 #[cfg(test)]
 mod tests;

@@ -11,10 +11,16 @@ use super::{ChunkFrame, FrameBody, FrameEncoder, FrameError, FrameKind, MAX_CHUN
 /// grow.
 pub(super) const fn validate_declared(declared: u32, max_frame: u32) -> Result<(), FrameError> {
     if declared < FrameEncoder::MIN_DECLARED {
-        return Err(FrameError::Truncated { len: declared, min: FrameEncoder::MIN_DECLARED });
+        return Err(FrameError::Truncated {
+            len: declared,
+            min: FrameEncoder::MIN_DECLARED,
+        });
     }
     if declared > max_frame {
-        return Err(FrameError::TooLarge { len: declared, max: max_frame });
+        return Err(FrameError::TooLarge {
+            len: declared,
+            max: max_frame,
+        });
     }
     Ok(())
 }
@@ -25,7 +31,10 @@ pub(super) const fn validate_shape(kind: FrameKind, body_len: usize) -> Result<(
         return if body_len == 0 {
             Ok(())
         } else {
-            Err(FrameError::UnexpectedBody { kind, len: body_len })
+            Err(FrameError::UnexpectedBody {
+                kind,
+                len: body_len,
+            })
         };
     }
 
@@ -33,11 +42,17 @@ pub(super) const fn validate_shape(kind: FrameKind, body_len: usize) -> Result<(
         FrameKind::Chunk => {
             // Four bytes of chunk id, then data. Empty data is legal.
             if body_len < 4 {
-                return Err(FrameError::ChunkBodyTooShort { expected: 4, actual: body_len });
+                return Err(FrameError::ChunkBodyTooShort {
+                    expected: 4,
+                    actual: body_len,
+                });
             }
             let data_len = body_len - 4;
             if data_len > MAX_CHUNK_LEN {
-                return Err(FrameError::ChunkTooLarge { len: data_len, max: MAX_CHUNK_LEN });
+                return Err(FrameError::ChunkTooLarge {
+                    len: data_len,
+                    max: MAX_CHUNK_LEN,
+                });
             }
             Ok(())
         }
@@ -62,18 +77,22 @@ pub(super) fn build_body(kind: FrameKind, body: Bytes) -> Result<FrameBody, Fram
             // `validate_shape` guarantees at least four bytes, so `slice` cannot panic.
             let mut id_reader = body.slice(..4);
             let chunk_id = id_reader.get_u32();
-            FrameBody::Chunk(ChunkFrame { chunk_id, data: body.slice(4..) })
+            FrameBody::Chunk(ChunkFrame {
+                chunk_id,
+                data: body.slice(4..),
+            })
         }
         FrameKind::Bye => {
             // `validate_shape` guarantees at least one byte.
             let Some(code) = body.first().copied() else {
-                return Err(FrameError::MissingBody { kind: FrameKind::Bye });
+                return Err(FrameError::MissingBody {
+                    kind: FrameKind::Bye,
+                });
             };
-            FrameBody::Bye { code, reason: body.slice(1..) }
+            FrameBody::Bye {
+                code,
+                reason: body.slice(1..),
+            }
         }
     })
 }
-
-
-
-

@@ -144,7 +144,10 @@ fn check_one(
             .save_plugin_update_check(&check)
             .map_err(|error| error.to_string())?
         {
-            return Err("the installed version, registry or saved check changed during the check".to_owned());
+            return Err(
+                "the installed version, registry or saved check changed during the check"
+                    .to_owned(),
+            );
         }
         let selected = configured_policy(&db);
         drop(db);

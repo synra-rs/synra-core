@@ -30,7 +30,9 @@ impl SynraDb {
                         description = excluded.description",
                     params![plugin_id, name, args_schema, description],
                 )
-                .map_err(|error| DbError::Statement { why: error.to_string() })?;
+                .map_err(|error| DbError::Statement {
+                    why: error.to_string(),
+                })?;
             Ok(())
         })
     }
@@ -45,7 +47,9 @@ impl SynraDb {
         self.connection
             .prepare_cached("SELECT 1 FROM plugin_actions WHERE plugin_id = ?1 AND name = ?2")
             .and_then(|mut query| query.exists(params![plugin_id, name]))
-            .map_err(|error| DbError::Statement { why: error.to_string() })
+            .map_err(|error| DbError::Statement {
+                why: error.to_string(),
+            })
     }
 
     /// The actions a plugin has declared, ordered by name.
@@ -63,7 +67,9 @@ impl SynraDb {
                 "SELECT name, args_schema, description FROM plugin_actions \
                  WHERE plugin_id = ?1 ORDER BY name",
             )
-            .map_err(|error| DbError::Statement { why: error.to_string() })?;
+            .map_err(|error| DbError::Statement {
+                why: error.to_string(),
+            })?;
         let rows = statement
             .query_map(params![plugin_id], |row| {
                 Ok(PluginActionRow {
@@ -72,9 +78,13 @@ impl SynraDb {
                     description: row.get(2)?,
                 })
             })
-            .map_err(|error| DbError::Statement { why: error.to_string() })?
+            .map_err(|error| DbError::Statement {
+                why: error.to_string(),
+            })?
             .collect::<Result<Vec<PluginActionRow>, _>>()
-            .map_err(|error| DbError::Statement { why: error.to_string() })?;
+            .map_err(|error| DbError::Statement {
+                why: error.to_string(),
+            })?;
         Ok(rows)
     }
 }

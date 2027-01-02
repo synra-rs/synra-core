@@ -146,7 +146,11 @@ impl RingRecorder {
 
     /// Adds to a counter.
     pub fn counter_add(&self, key: &SeriesKey, value: u64) {
-        let series = self.series_for(key, |_bounds| Series::Counter(AtomicU64::new(0)), &self.bounds);
+        let series = self.series_for(
+            key,
+            |_bounds| Series::Counter(AtomicU64::new(0)),
+            &self.bounds,
+        );
         if let Series::Counter(counter) = series.as_ref() {
             counter.fetch_add(value, Ordering::Relaxed);
         }
@@ -167,7 +171,11 @@ impl RingRecorder {
 
     /// Records a histogram observation.
     pub fn histogram_observe(&self, key: &SeriesKey, value: f64) {
-        let series = self.series_for(key, |bounds| Series::Histogram(Histogram::new(bounds)), &self.bounds);
+        let series = self.series_for(
+            key,
+            |bounds| Series::Histogram(Histogram::new(bounds)),
+            &self.bounds,
+        );
         if let Series::Histogram(histogram) = series.as_ref() {
             histogram.observe(value);
         }
@@ -185,16 +193,16 @@ impl RingRecorder {
         let mut values: Vec<SeriesValue> = {
             let series = self.series.read();
             series
-            .iter()
-            .map(|(key, series)| SeriesValue {
-                key: key.clone(),
-                value: match series.as_ref() {
-                    Series::Counter(counter) => Value::Counter(counter.load(Ordering::Relaxed)),
-                    Series::Gauge(gauge) => Value::Gauge(gauge.load(Ordering::Relaxed)),
-                    Series::Histogram(histogram) => Value::Histogram(histogram.snapshot()),
-                },
-            })
-            .collect()
+                .iter()
+                .map(|(key, series)| SeriesValue {
+                    key: key.clone(),
+                    value: match series.as_ref() {
+                        Series::Counter(counter) => Value::Counter(counter.load(Ordering::Relaxed)),
+                        Series::Gauge(gauge) => Value::Gauge(gauge.load(Ordering::Relaxed)),
+                        Series::Histogram(histogram) => Value::Histogram(histogram.snapshot()),
+                    },
+                })
+                .collect()
         };
         values.sort_by_key(|series| series.key.render());
 
@@ -243,8 +251,7 @@ impl RingRecorder {
 
         let effective = if self.guard.admit(&key.name) {
             key.clone()
-        }
-        else {
+        } else {
             key.overflowed()
         };
 

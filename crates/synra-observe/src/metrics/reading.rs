@@ -1,6 +1,5 @@
 //! What the interface reads.
 
-
 use super::histogram::HistogramSnapshot;
 use super::series::SeriesKey;
 /// One series' value.
@@ -74,7 +73,7 @@ impl MetricsSnapshot {
 #[must_use]
 pub fn default_histogram_bounds() -> Vec<f64> {
     vec![
-        0.05, 0.1, 0.25, 0.5, 1.0, 2.5, 5.0, 10.0, 25.0, 50.0, 100.0, 250.0, 500.0, 1_000.0, 2_500.0,
-        5_000.0, 10_000.0, 30_000.0,
+        0.05, 0.1, 0.25, 0.5, 1.0, 2.5, 5.0, 10.0, 25.0, 50.0, 100.0, 250.0, 500.0, 1_000.0,
+        2_500.0, 5_000.0, 10_000.0, 30_000.0,
     ]
 }

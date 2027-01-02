@@ -1,13 +1,21 @@
-use synra_protocol::ids::IntentId;
 use super::super::types::{Choice, IntentState};
-use super::{NOW, share, candidate, board, after_window};
+use super::{NOW, after_window, board, candidate, share};
+use synra_protocol::ids::IntentId;
 
 #[test]
 fn a_candidate_is_kept_while_the_window_is_open() {
     let mut board = board();
     let (id, ..) = board.raise(share(), Choice::Automatic, None, None, NOW);
     assert!(board.offer(id, candidate("@acme/browser", "open", None)));
-    assert_eq!(board.get(id).expect("on the board").state.candidates().len(), 1);
+    assert_eq!(
+        board
+            .get(id)
+            .expect("on the board")
+            .state
+            .candidates()
+            .len(),
+        1
+    );
 }
 
 #[test]
@@ -19,7 +27,15 @@ fn a_second_answer_from_one_plugin_supersedes_the_first() {
     assert!(board.offer(id, candidate("@acme/browser", "open", None)));
     assert!(board.offer(id, candidate("@acme/browser", "open", None)));
 
-    assert_eq!(board.get(id).expect("on the board").state.candidates().len(), 1);
+    assert_eq!(
+        board
+            .get(id)
+            .expect("on the board")
+            .state
+            .candidates()
+            .len(),
+        1
+    );
 }
 
 #[test]
@@ -31,7 +47,15 @@ fn two_actions_from_one_plugin_are_two_candidates() {
     assert!(board.offer(id, candidate("@acme/browser", "open", None)));
     assert!(board.offer(id, candidate("@acme/browser", "save", None)));
 
-    assert_eq!(board.get(id).expect("on the board").state.candidates().len(), 2);
+    assert_eq!(
+        board
+            .get(id)
+            .expect("on the board")
+            .state
+            .candidates()
+            .len(),
+        2
+    );
 }
 
 #[test]

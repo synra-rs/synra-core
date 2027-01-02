@@ -36,8 +36,7 @@ mod cache;
 mod client;
 
 pub use cache::{CacheError, Cached, CatalogCache};
-pub use client::{CatalogClient, CatalogError, Fetches, Fetched, Origin, packument_url};
+pub use client::{CatalogClient, CatalogError, Fetched, Fetches, Origin, packument_url};
 
 #[cfg(test)]
 mod tests;
-

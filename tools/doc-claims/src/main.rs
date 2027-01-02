@@ -55,5 +55,9 @@ fn main() -> ExitCode {
         "doc-claims: {} claim(s): {wrong} disagree, {uncheckable} not checkable",
         checked.len()
     );
-    if wrong == 0 { ExitCode::SUCCESS } else { ExitCode::FAILURE }
+    if wrong == 0 {
+        ExitCode::SUCCESS
+    } else {
+        ExitCode::FAILURE
+    }
 }

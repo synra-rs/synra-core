@@ -1,4 +1,4 @@
-use super::super::{Command, SendArgs, Payload, PayloadError};
+use super::super::{Command, Payload, PayloadError, SendArgs};
 use super::{parse, parsed};
 
 #[test]
@@ -17,8 +17,7 @@ fn devices_defaults_to_paired_only_and_no_scan() {
 #[test]
 fn devices_accepts_a_scan_and_a_cache_read_but_not_both() {
     // Scanning and reading the cache are opposite requests. Accepting both would mean one of them silently losing.
-    let Command::Devices(scan) = parsed(&["synra", "devices", "--scan-ms", "2500"]).command
-    else {
+    let Command::Devices(scan) = parsed(&["synra", "devices", "--scan-ms", "2500"]).command else {
         panic!("expected devices");
     };
     assert_eq!(scan.scan_ms, Some(2_500));
@@ -67,8 +66,7 @@ fn send_refuses_both_payloads_at_the_parser() {
 
 #[test]
 fn send_carries_text() {
-    let Command::Send(args) =
-        parsed(&["synra", "send", "--to", "dev_a", "--text", "hi"]).command
+    let Command::Send(args) = parsed(&["synra", "send", "--to", "dev_a", "--text", "hi"]).command
     else {
         panic!("expected send");
     };

@@ -64,7 +64,9 @@ impl Digests {
     /// The order is the type's promise rather than the container's, which is what lets [`SigningSubject::canonical_bytes`]
     /// depend on it.
     pub fn iter(&self) -> impl Iterator<Item = (&str, &str)> {
-        self.0.iter().map(|(name, digest)| (name.as_str(), digest.as_str()))
+        self.0
+            .iter()
+            .map(|(name, digest)| (name.as_str(), digest.as_str()))
     }
 
     /// Every file name, in order.
@@ -150,7 +152,10 @@ impl SigningSubject {
     /// A native view is part of the signed component. Its bindings are covered by the manifest digest.
     #[must_use]
     pub fn covers(&self, manifest: &Manifest) -> Vec<String> {
-        manifest.runtime.headless.iter()
+        manifest
+            .runtime
+            .headless
+            .iter()
             .filter(|component| !self.artifacts.contains(&component.artifact))
             .map(|component| component.artifact.clone())
             .collect()
@@ -187,16 +192,22 @@ impl SigningSubject {
             match artifacts.get(name) {
                 Some(found) if found == signed => {}
                 Some(found) => {
-                    return Some(format!("{name}: the signature covers {signed}, the package has {found}"));
+                    return Some(format!(
+                        "{name}: the signature covers {signed}, the package has {found}"
+                    ));
                 }
                 None => {
-                    return Some(format!("{name}: the signature covers it and the package does not carry it"));
+                    return Some(format!(
+                        "{name}: the signature covers it and the package does not carry it"
+                    ));
                 }
             }
         }
         for name in artifacts.names() {
             if !self.artifacts.contains(name) {
-                return Some(format!("{name}: the package carries it and the signature does not cover it"));
+                return Some(format!(
+                    "{name}: the package carries it and the signature does not cover it"
+                ));
             }
         }
         // Unreachable while `Digests` is a map of the same pairs, and kept rather than `expect`: this crate is
@@ -234,5 +245,3 @@ fn push_json_string(out: &mut String, text: &str) {
     }
     out.push('"');
 }
-
-

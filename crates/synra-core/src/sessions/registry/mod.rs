@@ -12,8 +12,8 @@
 //! | `error` | why an operation on the registry was refused |
 //! | `table` | the registry itself, and the transitions it permits |
 
-mod event;
 mod error;
+mod event;
 mod table;
 
 pub use error::RegistryError;

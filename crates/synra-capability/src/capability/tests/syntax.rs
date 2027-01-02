@@ -48,15 +48,24 @@ fn real_capabilities_parse() {
 #[case("*", CapabilityError::BareWildcard("*".into()))]
 #[case("**", CapabilityError::BareWildcard("**".into()))]
 fn malformed_capabilities_are_refused(#[case] text: &str, #[case] _expected: CapabilityError) {
-    assert!(Capability::parse(text).is_err(), "{text:?} should not parse");
+    assert!(
+        Capability::parse(text).is_err(),
+        "{text:?} should not parse"
+    );
 }
 
 #[test]
 fn a_bare_wildcard_is_refused_by_the_grammar() {
     // Not by convention. A grammar that can express "every capability" will eventually be used
     // to express it, and the user's consent screen would show them a single asterisk.
-    assert!(matches!(Capability::parse("*"), Err(CapabilityError::BareWildcard(_))));
-    assert!(matches!(Capability::parse("**"), Err(CapabilityError::BareWildcard(_))));
+    assert!(matches!(
+        Capability::parse("*"),
+        Err(CapabilityError::BareWildcard(_))
+    ));
+    assert!(matches!(
+        Capability::parse("**"),
+        Err(CapabilityError::BareWildcard(_))
+    ));
     // But a wildcard inside a longer capability is fine.
     assert!(Capability::parse("log:*").is_ok());
     assert!(Capability::parse("network:fetch:**").is_ok());
@@ -84,7 +93,10 @@ fn an_unknown_domain_is_named_in_the_error() {
 #[test]
 fn the_length_and_segment_limits_are_enforced() {
     let long = format!("log:{}", "a".repeat(MAX_LEN));
-    assert!(matches!(Capability::parse(&long), Err(CapabilityError::TooLong { .. })));
+    assert!(matches!(
+        Capability::parse(&long),
+        Err(CapabilityError::TooLong { .. })
+    ));
 
     let many = "log:a:b:c:d:e:f";
     assert!(matches!(
@@ -97,7 +109,13 @@ fn the_length_and_segment_limits_are_enforced() {
 
 #[test]
 fn a_prefix_must_be_lowercase_and_start_with_a_letter() {
-    for bad in ["log:Debug", "log:1read", "log:-read", "log:read_me", "log:re ad"] {
+    for bad in [
+        "log:Debug",
+        "log:1read",
+        "log:-read",
+        "log:read_me",
+        "log:re ad",
+    ] {
         assert!(Capability::parse(bad).is_err(), "{bad:?} should not parse");
     }
     // Digits and hyphens after the first character are fine.
@@ -130,10 +148,23 @@ fn the_segment_ceiling_is_enforced() {
 
     // One past the ceiling. The count is bounded because it decides the cost of matching, and
     // matching runs on every host call.
-    let over = ["network", "fetch", "api.github.com", "POST", "a", "b", "c", "d"].join(":");
+    let over = [
+        "network",
+        "fetch",
+        "api.github.com",
+        "POST",
+        "a",
+        "b",
+        "c",
+        "d",
+    ]
+    .join(":");
     assert!(matches!(
         Capability::parse(&over),
-        Err(CapabilityError::TooManySegments { found: 8, max: MAX_SEGMENTS })
+        Err(CapabilityError::TooManySegments {
+            found: 8,
+            max: MAX_SEGMENTS
+        })
     ));
 }
 
@@ -177,11 +208,19 @@ fn segments_are_split_where_the_domains_expect() {
     let capability = Capability::parse("network:fetch:api.github.com:POST").expect("parses");
     assert_eq!(capability.domain(), Domain::Network);
     assert_eq!(
-        capability.prefixes().iter().map(Segment::as_str).collect::<Vec<_>>(),
+        capability
+            .prefixes()
+            .iter()
+            .map(Segment::as_str)
+            .collect::<Vec<_>>(),
         vec!["fetch"]
     );
     assert_eq!(
-        capability.qualifier().iter().map(Segment::as_str).collect::<Vec<_>>(),
+        capability
+            .qualifier()
+            .iter()
+            .map(Segment::as_str)
+            .collect::<Vec<_>>(),
         vec!["api.github.com", "POST"]
     );
 }

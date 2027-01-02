@@ -20,7 +20,10 @@ fn the_designs_own_example_parses() {
     assert_eq!(list.len(), 2);
     assert_eq!(list.revokes("@bad/plugin", "1.0.0"), Some("malicious code"));
     assert_eq!(list.revokes("@bad/plugin", "1.0.1"), Some("malicious code"));
-    assert_eq!(list.revokes_key(&fingerprint("AAAA BBBB CCCC DDDD")), Some("impersonation"));
+    assert_eq!(
+        list.revokes_key(&fingerprint("AAAA BBBB CCCC DDDD")),
+        Some("impersonation")
+    );
 }
 
 #[test]
@@ -34,7 +37,10 @@ fn a_revoked_publisher_is_reported_by_name_as_well_as_by_key() {
     assert_eq!(list.revokes_key(&key), Some("impersonation"));
     assert_eq!(list.revoked_publisher(&key), Some("evil-actor"));
     // And a key nobody named answers neither question.
-    assert_eq!(list.revoked_publisher(&fingerprint("1111 2222 3333 4444")), None);
+    assert_eq!(
+        list.revoked_publisher(&fingerprint("1111 2222 3333 4444")),
+        None
+    );
 }
 
 #[test]
@@ -59,11 +65,21 @@ fn a_version_spelled_differently_misses_and_the_scan_is_where_that_shows() {
     // and a caller can log what was compared.
     let list = RevocationList::parse(DOCUMENT).expect("a list");
 
-    assert_eq!(list.revokes("@bad/plugin", "v1.0.0"), None, "a leading v is a different string");
+    assert_eq!(
+        list.revokes("@bad/plugin", "v1.0.0"),
+        None,
+        "a leading v is a different string"
+    );
 
     let installed = [
-        Installed { plugin: "@bad/plugin", version: "1.0.0" },
-        Installed { plugin: "@bad/plugin", version: "v1.0.0" },
+        Installed {
+            plugin: "@bad/plugin",
+            version: "1.0.0",
+        },
+        Installed {
+            plugin: "@bad/plugin",
+            version: "v1.0.0",
+        },
     ];
     let disabled = list.must_disable(&installed);
     assert_eq!(disabled.len(), 1, "only the one the list spells exactly");
@@ -74,9 +90,18 @@ fn a_version_spelled_differently_misses_and_the_scan_is_where_that_shows() {
 fn the_scan_names_every_installed_version_that_is_revoked() {
     let list = RevocationList::parse(DOCUMENT).expect("a list");
     let installed = [
-        Installed { plugin: "@bad/plugin", version: "1.0.0" },
-        Installed { plugin: "@fine/plugin", version: "1.0.0" },
-        Installed { plugin: "@bad/plugin", version: "1.0.1" },
+        Installed {
+            plugin: "@bad/plugin",
+            version: "1.0.0",
+        },
+        Installed {
+            plugin: "@fine/plugin",
+            version: "1.0.0",
+        },
+        Installed {
+            plugin: "@bad/plugin",
+            version: "1.0.1",
+        },
     ];
 
     let disabled = list.must_disable(&installed);
@@ -96,18 +121,28 @@ fn an_empty_list_disables_nothing_and_says_it_is_empty() {
 
     assert!(list.is_empty());
     assert_eq!(list.len(), 0);
-    assert!(list.must_disable(&[Installed { plugin: "@any/plugin", version: "1.0.0" }]).is_empty());
+    assert!(
+        list.must_disable(&[Installed {
+            plugin: "@any/plugin",
+            version: "1.0.0"
+        }])
+        .is_empty()
+    );
 
     let parsed = RevocationList::parse(r#"{"revoked":[]}"#).expect("an empty document");
-    assert_eq!(parsed, list, "an empty document and an empty list are the same thing");
+    assert_eq!(
+        parsed, list,
+        "an empty document and an empty list are the same thing"
+    );
 }
 
 #[test]
 fn an_entry_that_names_a_plugin_and_no_versions_is_refused() {
     // ★ A malformed entry must not be skipped. This is the one document where a silently dropped entry is a security
     // decision: a typo in a field name would remove a revocation and leave everything looking healthy.
-    let error = RevocationList::parse(r#"{"revoked":[{"plugin":"@bad/plugin","reason":"malicious"}]}"#)
-        .expect_err("a plugin with no versions revokes nothing");
+    let error =
+        RevocationList::parse(r#"{"revoked":[{"plugin":"@bad/plugin","reason":"malicious"}]}"#)
+            .expect_err("a plugin with no versions revokes nothing");
 
     match error {
         RevocationError::NoVersions { plugin, index } => {
@@ -156,17 +191,24 @@ fn a_fingerprint_that_is_not_one_is_refused() {
 fn a_revocation_with_no_reason_is_still_a_revocation() {
     // ★ Refusing this would leave a plugin running because of a missing field, which inverts the point of the document. The
     // reason is for a person; the revocation is for the plugin.
-    let list = RevocationList::parse(r#"{"revoked":[{"plugin":"@bad/plugin","versions":["1.0.0"]}]}"#)
-        .expect("a reason is not required");
+    let list =
+        RevocationList::parse(r#"{"revoked":[{"plugin":"@bad/plugin","versions":["1.0.0"]}]}"#)
+            .expect("a reason is not required");
 
-    assert_eq!(list.revokes("@bad/plugin", "1.0.0"), Some("revoked with no reason given"));
+    assert_eq!(
+        list.revokes("@bad/plugin", "1.0.0"),
+        Some("revoked with no reason given")
+    );
 }
 
 #[test]
 fn a_document_that_is_not_json_says_so() {
     let error = RevocationList::parse("not json").expect_err("not a document");
 
-    assert!(matches!(error, RevocationError::Malformed { .. }), "{error:?}");
+    assert!(
+        matches!(error, RevocationError::Malformed { .. }),
+        "{error:?}"
+    );
     // And the parser's own words are kept, because the list ships with the application and whoever has to fix it is its
     // author rather than its reader.
     assert!(error.to_string().contains("not readable"), "{error}");

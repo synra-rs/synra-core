@@ -1,6 +1,6 @@
-use synra_plugin_host::{Backend, Scripted, ScriptedBackend};
 use super::super::{MatchReport, Matcher, PluginSet};
-use super::{host, id, load, share_json, raised_board, candidates, titles};
+use super::{candidates, host, id, load, raised_board, share_json, titles};
+use synra_plugin_host::{Backend, Scripted, ScriptedBackend};
 
 #[test]
 fn a_plugin_that_handles_a_share_becomes_a_candidate() {

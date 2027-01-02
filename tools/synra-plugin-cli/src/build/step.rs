@@ -76,5 +76,3 @@ fn needs_quoting(arg: &str) -> bool {
                 )
         })
 }
-
-

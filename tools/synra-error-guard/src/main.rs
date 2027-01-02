@@ -6,9 +6,7 @@ use std::process::ExitCode;
 use synra_error_guard::{CRATES, Source, check};
 
 fn main() -> ExitCode {
-    let root = std::env::args()
-        .nth(1)
-        .unwrap_or_else(|| ".".to_owned());
+    let root = std::env::args().nth(1).unwrap_or_else(|| ".".to_owned());
 
     let mut violations = Vec::new();
     let mut checked = 0usize;
@@ -55,7 +53,8 @@ fn rust_files(directory: &Path) -> Result<Vec<PathBuf>, String> {
     let mut out = Vec::new();
     let mut stack = vec![directory.to_path_buf()];
     while let Some(current) = stack.pop() {
-        let entries = std::fs::read_dir(&current).map_err(|error| format!("{}: {error}", current.display()))?;
+        let entries = std::fs::read_dir(&current)
+            .map_err(|error| format!("{}: {error}", current.display()))?;
         for entry in entries {
             let entry = entry.map_err(|error| format!("{}: {error}", current.display()))?;
             let path = entry.path();

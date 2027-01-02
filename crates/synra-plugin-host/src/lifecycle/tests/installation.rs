@@ -15,10 +15,18 @@ fn the_ordinary_path_runs_through_every_state() {
     let mut lifecycle = Lifecycle::installed("1.0.0");
     assert_eq!(lifecycle.state().as_str(), "installed");
 
-    lifecycle.apply(Transition::Validate { manifest_digest: "d".to_owned() }).expect("validates");
+    lifecycle
+        .apply(Transition::Validate {
+            manifest_digest: "d".to_owned(),
+        })
+        .expect("validates");
     assert_eq!(lifecycle.state().as_str(), "validated");
 
-    lifecycle.apply(Transition::Grant { partially_denied: false }).expect("grants");
+    lifecycle
+        .apply(Transition::Grant {
+            partially_denied: false,
+        })
+        .expect("grants");
     assert_eq!(lifecycle.state().as_str(), "granted");
     assert_eq!(lifecycle.granted_digest(), Some("d"));
 
@@ -26,7 +34,9 @@ fn the_ordinary_path_runs_through_every_state() {
     assert_eq!(lifecycle.state().as_str(), "active");
     assert!(lifecycle.is_running());
 
-    lifecycle.apply(Transition::Deactivate).expect("deactivates");
+    lifecycle
+        .apply(Transition::Deactivate)
+        .expect("deactivates");
     assert_eq!(lifecycle.state().as_str(), "deactivated");
     assert!(!lifecycle.is_running());
 
@@ -47,7 +57,11 @@ fn a_plugin_may_not_run_before_its_grants_are_decided() {
     }
 
     // Nor after validation, before the decision.
-    lifecycle.apply(Transition::Validate { manifest_digest: "d".to_owned() }).expect("validates");
+    lifecycle
+        .apply(Transition::Validate {
+            manifest_digest: "d".to_owned(),
+        })
+        .expect("validates");
     assert!(lifecycle.apply(Transition::Activate).is_err());
 }
 
@@ -63,8 +77,18 @@ fn a_granted_plugin_may_run() {
 fn granting_again_replaces_the_decision_rather_than_failing() {
     // A user who changes their mind is not making a mistake.
     let mut lifecycle = granted();
-    lifecycle.apply(Transition::Grant { partially_denied: true }).expect("re-grants");
-    assert!(matches!(lifecycle.state(), State::Granted { partially_denied: true, .. }));
+    lifecycle
+        .apply(Transition::Grant {
+            partially_denied: true,
+        })
+        .expect("re-grants");
+    assert!(matches!(
+        lifecycle.state(),
+        State::Granted {
+            partially_denied: true,
+            ..
+        }
+    ));
 }
 
 #[test]
@@ -72,9 +96,27 @@ fn a_partially_denied_plugin_records_it() {
     // A plugin running with some capabilities denied behaves differently from one running with all of them, and a
     // bug report that does not say which is a bug report about a different plugin.
     let mut lifecycle = Lifecycle::installed("1.0.0");
-    lifecycle.apply(Transition::Validate { manifest_digest: "d".to_owned() }).expect("validates");
-    lifecycle.apply(Transition::Grant { partially_denied: true }).expect("grants");
+    lifecycle
+        .apply(Transition::Validate {
+            manifest_digest: "d".to_owned(),
+        })
+        .expect("validates");
+    lifecycle
+        .apply(Transition::Grant {
+            partially_denied: true,
+        })
+        .expect("grants");
     lifecycle.apply(Transition::Activate).expect("activates");
-    assert!(matches!(lifecycle.state(), State::Active { partially_denied: true, .. }));
-    assert!(lifecycle.state().describe().contains("fewer permissions"), "{}", lifecycle.state().describe());
+    assert!(matches!(
+        lifecycle.state(),
+        State::Active {
+            partially_denied: true,
+            ..
+        }
+    ));
+    assert!(
+        lifecycle.state().describe().contains("fewer permissions"),
+        "{}",
+        lifecycle.state().describe()
+    );
 }

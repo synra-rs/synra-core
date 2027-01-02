@@ -1,7 +1,7 @@
-use rstest::rstest;
-use super::super::actions::{Policies, MAX_URL_LEN};
+use super::super::actions::{MAX_URL_LEN, Policies};
 use super::super::error::{PlatformError, UrlRefusal};
 use super::super::guard::{check_url, check_url_length};
+use rstest::rstest;
 
 #[test]
 fn an_https_url_is_accepted_by_default() {
@@ -26,7 +26,11 @@ fn a_plain_http_url_is_refused_by_default() {
         other => panic!("expected an insecure refusal, got {other:?}"),
     }
     // And the refusal explains why, in terms of what the user is deciding about.
-    assert!(UrlRefusal::Insecure.explain().contains("changed in transit"));
+    assert!(
+        UrlRefusal::Insecure
+            .explain()
+            .contains("changed in transit")
+    );
 }
 
 #[test]
@@ -47,7 +51,9 @@ fn a_non_web_scheme_is_refused_by_default(#[case] url: &str) {
     // executable check.
     let policies = Policies::new();
     match check_url(url, &policies) {
-        Err(PlatformError::BadUrl { reason, .. }) => assert_eq!(reason, UrlRefusal::LocalScheme, "{url}"),
+        Err(PlatformError::BadUrl { reason, .. }) => {
+            assert_eq!(reason, UrlRefusal::LocalScheme, "{url}")
+        }
         other => panic!("{url} should be refused, got {other:?}"),
     }
 }
@@ -138,6 +144,9 @@ fn the_url_length_helper_refuses_before_the_open() {
     let long = "x".repeat(MAX_URL_LEN + 1);
     assert!(matches!(
         check_url_length(&long),
-        Err(PlatformError::TooLong { field: "address", .. })
+        Err(PlatformError::TooLong {
+            field: "address",
+            ..
+        })
     ));
 }

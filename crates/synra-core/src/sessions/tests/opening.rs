@@ -1,8 +1,10 @@
-use synra_protocol::session::PlatformKind;
 use super::super::identity::SessionKey;
 use super::super::registry::{RegistryEvent, SessionRegistry};
 use super::super::state::LinkState;
-use super::{DEV_A, DEV_B, DEV_C, SESSION_ONE, SESSION_TWO, device, session_id, opened_random, opened_for};
+use super::{
+    DEV_A, DEV_B, DEV_C, SESSION_ONE, SESSION_TWO, device, opened_for, opened_random, session_id,
+};
+use synra_protocol::session::PlatformKind;
 
 #[test]
 fn opening_a_session_starts_it_connecting() {
@@ -52,7 +54,10 @@ fn opening_a_session_for_a_peer_that_has_one_closes_the_old() {
     assert_eq!(replaced, (old, new));
 
     assert!(registry.get(old).expect("old").state().is_over());
-    assert_eq!(registry.get(new).expect("new").state(), LinkState::Connecting);
+    assert_eq!(
+        registry.get(new).expect("new").state(),
+        LinkState::Connecting
+    );
     assert_eq!(registry.live_for(device(DEV_A)).expect("live").key(), new);
 }
 
@@ -75,8 +80,15 @@ fn the_replaced_session_says_why_it_ended() {
     );
 
     let reason = registry.get(old).expect("old").closure().expect("a reason");
-    assert!(!reason.is_unexpected(), "a reconnect is not a network fault: {reason:?}");
-    assert!(reason.explain().contains("new session"), "{}", reason.explain());
+    assert!(
+        !reason.is_unexpected(),
+        "a reconnect is not a network fault: {reason:?}"
+    );
+    assert!(
+        reason.explain().contains("new session"),
+        "{}",
+        reason.explain()
+    );
 }
 
 #[test]

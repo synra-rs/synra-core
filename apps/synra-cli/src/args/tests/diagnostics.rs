@@ -88,8 +88,7 @@ fn db_dump_takes_an_optional_table() {
     };
     assert_eq!(table, None);
 
-    let Command::Db(args) = parsed(&["synra", "db", "dump", "--table", "plugins"]).command
-    else {
+    let Command::Db(args) = parsed(&["synra", "db", "dump", "--table", "plugins"]).command else {
         panic!("expected db");
     };
     let DbAction::Dump { table } = args.action else {

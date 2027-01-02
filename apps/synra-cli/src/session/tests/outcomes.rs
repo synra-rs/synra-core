@@ -6,8 +6,7 @@ fn following_without_a_kernel_says_so_rather_than_waiting_for_lines() {
     // ★ `--follow` used to be refused as unimplemented. It is implemented now, and the failure that remains is the
     // ordinary one: no kernel answers. That must be said **before** the follower starts waiting on a file, or a user
     // with no daemon sees a silent command that looks like it is following a log.
-    let directory =
-        std::env::temp_dir().join(format!("synra-cli-follow-{}", std::process::id()));
+    let directory = std::env::temp_dir().join(format!("synra-cli-follow-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&directory);
     std::fs::create_dir_all(&directory).expect("a data directory");
 
@@ -43,7 +42,10 @@ fn a_command_that_produced_output_succeeded() {
 
 #[test]
 fn the_text_is_what_a_caller_prints() {
-    assert_eq!(CommandOutcome::Lines(vec!["a".to_owned(), "b".to_owned()]).text(), "a\nb");
+    assert_eq!(
+        CommandOutcome::Lines(vec!["a".to_owned(), "b".to_owned()]).text(),
+        "a\nb"
+    );
     assert_eq!(CommandOutcome::json("{}").text(), "{}");
     assert_eq!(CommandOutcome::json_failure("{}").text(), "{}");
     assert_eq!(CommandOutcome::Failed("bad".to_owned()).text(), "bad");
@@ -87,7 +89,10 @@ fn a_script_asking_for_json_gets_json_even_when_it_failed() {
             let value: serde_json::Value = serde_json::from_str(&body).expect("valid JSON");
             assert_eq!(value["code"], "transport_not_open");
             assert!(
-                value["message"].as_str().expect("a message").contains("kernel.sock"),
+                value["message"]
+                    .as_str()
+                    .expect("a message")
+                    .contains("kernel.sock"),
                 "the message should name the path: {body}"
             );
         }

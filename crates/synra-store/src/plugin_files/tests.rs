@@ -1,5 +1,5 @@
-use std::path::Path;
 use super::{Paths, PluginFiles};
+use std::path::Path;
 
 /// A layout under a directory nobody else uses, removed when the test ends.
 struct Scratch(std::path::PathBuf);
@@ -43,8 +43,14 @@ fn artifacts_go_and_data_stays_by_default() {
 
     assert!(removal.leftovers.is_empty(), "nothing was held back");
     assert_eq!(removal.bytes_freed, 4, "the artifact's four bytes");
-    assert!(!paths.plugin_dir("@acme/hello").exists(), "artifacts are gone");
-    assert!(paths.plugin_sandbox_dir("@acme/hello").exists(), "data is kept");
+    assert!(
+        !paths.plugin_dir("@acme/hello").exists(),
+        "artifacts are gone"
+    );
+    assert!(
+        paths.plugin_sandbox_dir("@acme/hello").exists(),
+        "data is kept"
+    );
 }
 
 #[test]
@@ -58,7 +64,11 @@ fn asking_for_the_data_removes_it_too() {
         .remove("@acme/hello", true)
         .expect("removes");
 
-    assert!(removal.leftovers.is_empty(), "nothing was held back: {:?}", removal.leftovers);
+    assert!(
+        removal.leftovers.is_empty(),
+        "nothing was held back: {:?}",
+        removal.leftovers
+    );
     assert_eq!(removal.bytes_freed, 8, "artifact and sandbox");
     assert!(!paths.plugin_dir("@acme/hello").exists());
     assert!(!paths.plugin_sandbox_dir("@acme/hello").exists());
@@ -85,14 +95,26 @@ fn a_locked_file_is_reported_as_a_leftover_rather_than_failing() {
     let removal = PluginFiles::new(paths.clone())
         .remove("@acme/hello", false)
         .expect("the refusal is reported, not thrown");
-    assert_eq!(removal.leftovers, vec![directory.clone()], "the directory that survived");
+    assert_eq!(
+        removal.leftovers,
+        vec![directory.clone()],
+        "the directory that survived"
+    );
     // ★ And the number does not lie: the directory is still on disk, so nothing was freed.
-    assert_eq!(removal.bytes_freed, 0, "a surviving directory frees no space");
+    assert_eq!(
+        removal.bytes_freed, 0,
+        "a surviving directory frees no space"
+    );
     assert!(directory.exists(), "the files are still there, as reported");
 
     drop(held);
-    let removal = PluginFiles::new(paths).remove("@acme/hello", false).expect("removes");
-    assert!(removal.leftovers.is_empty(), "a later attempt finishes the job");
+    let removal = PluginFiles::new(paths)
+        .remove("@acme/hello", false)
+        .expect("removes");
+    assert!(
+        removal.leftovers.is_empty(),
+        "a later attempt finishes the job"
+    );
     assert_eq!(removal.bytes_freed, 4, "the bytes go when the files do");
 }
 
@@ -103,8 +125,12 @@ fn a_second_removal_is_not_an_error() {
     let paths = scratch.paths();
     fill(&paths.plugin_dir("@acme/hello"));
 
-    PluginFiles::new(paths.clone()).remove("@acme/hello", false).expect("first");
-    let second = PluginFiles::new(paths).remove("@acme/hello", false).expect("second");
+    PluginFiles::new(paths.clone())
+        .remove("@acme/hello", false)
+        .expect("first");
+    let second = PluginFiles::new(paths)
+        .remove("@acme/hello", false)
+        .expect("second");
     assert_eq!(second.bytes_freed, 0, "there was nothing left to free");
 }
 
@@ -118,9 +144,21 @@ fn the_size_is_the_artifacts_and_the_data_when_asked() {
     fill(&paths.plugin_sandbox_dir("@acme/hello"));
     let files = PluginFiles::new(paths);
 
-    assert_eq!(files.size_of("@acme/hello", false), 4, "the artifact's four bytes");
-    assert_eq!(files.size_of("@acme/hello", true), 8, "artifact and sandbox");
-    assert_eq!(files.size_of("@acme/absent", true), 0, "a directory that is not there");
+    assert_eq!(
+        files.size_of("@acme/hello", false),
+        4,
+        "the artifact's four bytes"
+    );
+    assert_eq!(
+        files.size_of("@acme/hello", true),
+        8,
+        "artifact and sandbox"
+    );
+    assert_eq!(
+        files.size_of("@acme/absent", true),
+        0,
+        "a directory that is not there"
+    );
 }
 
 #[test]
@@ -140,15 +178,24 @@ fn a_sweep_takes_orphan_artifacts_and_leaves_everything_else() {
         .expect("sweeps");
 
     assert_eq!(sweep.removed, vec![paths.plugin_dir("@acme/orphan")]);
-    assert_eq!(sweep.bytes_freed, 4, "the orphan's artifact bytes, not its data");
+    assert_eq!(
+        sweep.bytes_freed, 4,
+        "the orphan's artifact bytes, not its data"
+    );
     assert!(sweep.leftovers.is_empty());
-    assert!(paths.plugin_dir("@acme/hello").exists(), "an installed plugin is not touched");
+    assert!(
+        paths.plugin_dir("@acme/hello").exists(),
+        "an installed plugin is not touched"
+    );
     assert!(!paths.plugin_dir("@acme/orphan").exists());
     assert!(
         paths.plugin_sandbox_dir("@acme/orphan").exists(),
         "data is kept until the user says otherwise"
     );
-    assert!(paths.plugins_dir().join("README").exists(), "a file is not a directory");
+    assert!(
+        paths.plugins_dir().join("README").exists(),
+        "a file is not a directory"
+    );
 }
 
 #[cfg(windows)]

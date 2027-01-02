@@ -1,9 +1,9 @@
-use std::net::{IpAddr, Ipv4Addr, SocketAddr, TcpListener, UdpSocket};
 use super::super::{
     HostFacts, ProbeStatus, probe_firewall_hint, probe_network_interfaces, probe_port_available,
     probe_udp_port_available,
 };
 use super::hosts;
+use std::net::{IpAddr, Ipv4Addr, SocketAddr, TcpListener, UdpSocket};
 
 #[test]
 fn a_free_port_passes() {

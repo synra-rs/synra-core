@@ -22,7 +22,10 @@ fn an_empty_data_root_falls_back_rather_than_naming_the_current_directory() {
     // the current directory — which would put the kernel's database wherever the user happened to be standing.
     let fallback = data_root_from(None);
     assert!(fallback.ends_with("synra"), "{fallback:?}");
-    assert!(fallback.is_absolute(), "a relative data root depends on the cwd: {fallback:?}");
+    assert!(
+        fallback.is_absolute(),
+        "a relative data root depends on the cwd: {fallback:?}"
+    );
     assert_eq!(data_root_from(Some(std::ffi::OsString::new())), fallback);
 }
 

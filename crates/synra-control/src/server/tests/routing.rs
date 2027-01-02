@@ -36,8 +36,6 @@ fn each_request_reaches_its_own_kernel_method() {
     assert_eq!(asked[1], (false, 25, true), "logs did not get its operands");
 }
 
-
-
 #[test]
 fn a_kernels_refusal_becomes_a_response_with_its_code_and_retryability() {
     // ★ The code and the retryable flag both come from the protocol's `ErrorCode`, so a kernel cannot report a code

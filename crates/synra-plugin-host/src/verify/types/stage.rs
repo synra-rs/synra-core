@@ -82,6 +82,9 @@ impl Stage {
     /// The number of this stage, counting from one, as the design document lists them.
     #[must_use]
     pub fn number(self) -> usize {
-        Self::ALL.iter().position(|stage| *stage == self).map_or(0, |index| index + 1)
+        Self::ALL
+            .iter()
+            .position(|stage| *stage == self)
+            .map_or(0, |index| index + 1)
     }
 }

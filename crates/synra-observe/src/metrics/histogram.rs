@@ -28,7 +28,12 @@ impl Histogram {
         bounds.sort_by(f64::total_cmp);
         bounds.dedup_by(|a, b| (*a - *b).abs() < f64::EPSILON);
         let buckets = (0..=bounds.len()).map(|_| AtomicU64::new(0)).collect();
-        Self { bounds, buckets, sum: AtomicU64::new(0), count: AtomicU64::new(0) }
+        Self {
+            bounds,
+            buckets,
+            sum: AtomicU64::new(0),
+            count: AtomicU64::new(0),
+        }
     }
 
     /// Records one observation.
@@ -58,7 +63,11 @@ impl Histogram {
         let sum = self.sum.load(Ordering::Relaxed) as f64 / 1e9;
         HistogramSnapshot {
             bounds: self.bounds.clone(),
-            buckets: self.buckets.iter().map(|b| b.load(Ordering::Relaxed)).collect(),
+            buckets: self
+                .buckets
+                .iter()
+                .map(|b| b.load(Ordering::Relaxed))
+                .collect(),
             count: self.count.load(Ordering::Relaxed),
             sum,
         }

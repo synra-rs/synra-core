@@ -1,7 +1,7 @@
 //! Registry fetching with cache fallback.
 
-use super::cache::{CacheError, CatalogCache};
 use super::super::registry::{Packument, RegistryConfig};
+use super::cache::{CacheError, CatalogCache};
 
 /// What a catalogue client needs from a fetcher.
 ///
@@ -97,7 +97,11 @@ impl<F: Fetches> CatalogClient<F> {
     /// A client over this configuration, this cache and this fetcher.
     #[must_use]
     pub const fn new(config: RegistryConfig, cache: CatalogCache, fetcher: F) -> Self {
-        Self { config, cache, fetcher }
+        Self {
+            config,
+            cache,
+            fetcher,
+        }
     }
 
     /// The cache it writes to, so a caller can inspect or clear it.
@@ -124,7 +128,9 @@ impl<F: Fetches> CatalogClient<F> {
     pub fn packument(&self, package: &str, now_ms: i64) -> Result<Fetched, CatalogError> {
         let mirrors = self.config.resolve(package);
         if mirrors.is_empty() {
-            return Err(CatalogError::NoRegistry { package: package.to_owned() });
+            return Err(CatalogError::NoRegistry {
+                package: package.to_owned(),
+            });
         }
 
         let mut attempts: Vec<(String, String)> = Vec::new();
@@ -139,7 +145,10 @@ impl<F: Fetches> CatalogClient<F> {
                         if let Ok(text) = std::str::from_utf8(&bytes) {
                             let _ = self.cache.store(package, text, now_ms);
                         }
-                        return Ok(Fetched { packument, origin: Origin::Registry { mirror } });
+                        return Ok(Fetched {
+                            packument,
+                            origin: Origin::Registry { mirror },
+                        });
                     }
                     Err(error) => {
                         // ★ A mirror that answers with something else does **not** end the search: the next mirror may have
@@ -156,15 +165,24 @@ impl<F: Fetches> CatalogClient<F> {
         if let Some(cached) = self.cache.load(package, now_ms)? {
             let text = cached.text().to_owned();
             let packument = Packument::parse(package, text.as_bytes()).map_err(|error| {
-                CatalogError::Unreadable { package: package.to_owned(), detail: error.to_string() }
+                CatalogError::Unreadable {
+                    package: package.to_owned(),
+                    detail: error.to_string(),
+                }
             })?;
             return Ok(Fetched {
                 packument,
-                origin: Origin::Cache { age_ms: cached.age_ms(), stale: cached.is_stale() },
+                origin: Origin::Cache {
+                    age_ms: cached.age_ms(),
+                    stale: cached.is_stale(),
+                },
             });
         }
 
-        Err(CatalogError::Unreachable { package: package.to_owned(), attempts })
+        Err(CatalogError::Unreachable {
+            package: package.to_owned(),
+            attempts,
+        })
     }
 }
 
@@ -178,7 +196,3 @@ pub fn packument_url(mirror: &str, package: &str) -> String {
     let encoded = package.replace('@', "%40");
     format!("{base}/{encoded}")
 }
-
-
-
-

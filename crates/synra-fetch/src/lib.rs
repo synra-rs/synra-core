@@ -63,7 +63,6 @@
 
 #![forbid(unsafe_code)]
 #![warn(missing_docs)]
-
 // Test code is exempt from the no-panic rules; see `synra-protocol` for the reasoning.
 //
 // ★ And this was missing at first, which is why the tests below trip `expect_used` while every other crate's do not. The

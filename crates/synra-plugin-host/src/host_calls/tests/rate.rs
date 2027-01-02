@@ -1,9 +1,9 @@
-use synra_capability::CapabilitySet;
-use synra_observe::audit::AuditOutcome;
 use super::super::{CallError, HostCalls};
+use super::{budget, granted, session};
 use crate::quota::RateKind;
 use crate::test_host::Stub;
-use super::{budget, granted, session};
+use synra_capability::CapabilitySet;
+use synra_observe::audit::AuditOutcome;
 
 #[test]
 fn listing_devices_uses_local_budget_even_when_sends_are_exhausted() {
@@ -20,7 +20,9 @@ fn listing_devices_uses_local_budget_even_when_sends_are_exhausted() {
     let mut audit = Vec::new();
     let mut calls = session(&host, &grants, &budget, &mut audit);
     let send = r#"{"target":"00000000-0000-4000-8000-000000000001","event":"_plugin.@acme/chat.test","payload":"{}"}"#;
-    let refusal = calls.call("synra:plugin/host#device-send", send).expect_err("send quota");
+    let refusal = calls
+        .call("synra:plugin/host#device-send", send)
+        .expect_err("send quota");
     assert_eq!(refusal.code, CallError::RATE_LIMITED);
     calls.device_list().expect("one local read");
     let refusal = calls.device_list().expect_err("local quota");
@@ -72,8 +74,15 @@ fn calling_faster_than_the_limit_allows_is_refused_and_counted() {
         }
     }
     assert!(refusals > 0, "the budget never refused");
-    assert!(refused_after_a_refusal, "the limit refused once and then stopped");
-    assert!(audit.iter().any(|entry| entry.outcome == AuditOutcome::RateLimited));
+    assert!(
+        refused_after_a_refusal,
+        "the limit refused once and then stopped"
+    );
+    assert!(
+        audit
+            .iter()
+            .any(|entry| entry.outcome == AuditOutcome::RateLimited)
+    );
 }
 
 #[test]
@@ -86,21 +95,54 @@ fn the_ungated_calls_are_not_rate_limited() {
     let mut calls = session(&host, &grants, &budget, &mut audit);
 
     for _ in 0..5_000 {
-        assert_eq!(calls.call("synra:plugin/host#plugin-id", ""), Ok("@acme/chat".to_owned()));
+        assert_eq!(
+            calls.call("synra:plugin/host#plugin-id", ""),
+            Ok("@acme/chat".to_owned())
+        );
     }
 }
 
 #[test]
 fn the_rate_kind_is_chosen_by_what_the_call_costs() {
     // A storage write and a storage read are the same kind of thing to the host, and a network call is not.
-    assert_eq!(HostCalls::rate_kind("synra:plugin/host#storage-set"), RateKind::HostCalls);
-    assert_eq!(HostCalls::rate_kind("synra:plugin/host#storage-get"), RateKind::HostCalls);
-    assert_eq!(HostCalls::rate_kind("synra:plugin/host#network-fetch"), RateKind::NetworkRequests);
-    assert_eq!(HostCalls::rate_kind("synra:plugin/host#device-send"), RateKind::DeviceSends);
-    assert_eq!(HostCalls::rate_kind("synra:plugin/host#device-broadcast"), RateKind::DeviceSends);
-    assert_eq!(HostCalls::rate_kind("synra:plugin/host#device-plugin-status"), RateKind::DeviceSends);
-    assert_eq!(HostCalls::rate_kind("synra:plugin/host#device-list"), RateKind::HostCalls);
-    assert_eq!(HostCalls::rate_kind("synra:plugin/host#event-emit"), RateKind::Events);
-    assert_eq!(HostCalls::rate_kind("synra:plugin/host#transfer-send"), RateKind::FsOps);
-    assert_eq!(HostCalls::rate_kind("synra:plugin/host#platform-notify"), RateKind::HostCalls);
+    assert_eq!(
+        HostCalls::rate_kind("synra:plugin/host#storage-set"),
+        RateKind::HostCalls
+    );
+    assert_eq!(
+        HostCalls::rate_kind("synra:plugin/host#storage-get"),
+        RateKind::HostCalls
+    );
+    assert_eq!(
+        HostCalls::rate_kind("synra:plugin/host#network-fetch"),
+        RateKind::NetworkRequests
+    );
+    assert_eq!(
+        HostCalls::rate_kind("synra:plugin/host#device-send"),
+        RateKind::DeviceSends
+    );
+    assert_eq!(
+        HostCalls::rate_kind("synra:plugin/host#device-broadcast"),
+        RateKind::DeviceSends
+    );
+    assert_eq!(
+        HostCalls::rate_kind("synra:plugin/host#device-plugin-status"),
+        RateKind::DeviceSends
+    );
+    assert_eq!(
+        HostCalls::rate_kind("synra:plugin/host#device-list"),
+        RateKind::HostCalls
+    );
+    assert_eq!(
+        HostCalls::rate_kind("synra:plugin/host#event-emit"),
+        RateKind::Events
+    );
+    assert_eq!(
+        HostCalls::rate_kind("synra:plugin/host#transfer-send"),
+        RateKind::FsOps
+    );
+    assert_eq!(
+        HostCalls::rate_kind("synra:plugin/host#platform-notify"),
+        RateKind::HostCalls
+    );
 }

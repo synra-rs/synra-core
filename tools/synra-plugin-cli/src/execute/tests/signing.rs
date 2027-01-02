@@ -1,7 +1,7 @@
-use crate::args::SignArgs;
-use crate::run::sign_plugin;
 use super::super::execute;
 use super::Cleanup;
+use crate::args::SignArgs;
+use crate::run::sign_plugin;
 
 #[test]
 fn a_signature_is_written_beside_the_public_key() {

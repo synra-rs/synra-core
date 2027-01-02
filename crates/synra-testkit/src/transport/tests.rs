@@ -183,7 +183,10 @@ fn the_default_capacity_is_reachable_in_a_test() {
     assert_eq!(MemoryTransportLink::new().capacity, DEFAULT_CAPACITY);
     // Compared through a binding, so the assertion is not a constant expression the compiler folds away.
     let capacity = DEFAULT_CAPACITY;
-    assert!(capacity <= 100, "a capacity this large cannot be filled by a test");
+    assert!(
+        capacity <= 100,
+        "a capacity this large cannot be filled by a test"
+    );
 }
 
 #[test]

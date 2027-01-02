@@ -52,7 +52,10 @@ impl PluginDataRoot {
         // A drive-relative path on Windows, such as `C:foo`, is neither absolute nor relative in the way this
         // function means, and `join` would replace the base with it.
         if relative_path.has_root()
-            || matches!(relative_path.components().next(), Some(Component::Prefix(_)))
+            || matches!(
+                relative_path.components().next(),
+                Some(Component::Prefix(_))
+            )
             || is_windows_namespace(relative_path)
         {
             return Err(PathError::Absolute(relative.to_owned()));

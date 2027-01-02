@@ -65,7 +65,14 @@ pub(super) fn envelope_for<P: serde::Serialize>(
 ) -> Result<Envelope, SessionError> {
     let event = EventName::parse(message.name())?;
     Ok(Envelope::outbound(
-        OutboundSpec { event, target: to, from, trace_id, sent_at_ms, ttl_ms: None },
+        OutboundSpec {
+            event,
+            target: to,
+            from,
+            trace_id,
+            sent_at_ms,
+            ttl_ms: None,
+        },
         Some(payload),
     )?)
 }
@@ -80,10 +87,13 @@ pub(super) fn payload_of<T: for<'de> serde::Deserialize<'de>>(
     envelope: &Envelope,
     message: &'static str,
 ) -> Result<T, SessionError> {
-    let raw = envelope.payload.as_ref().ok_or_else(|| SessionError::Payload {
-        message,
-        why: "the envelope carries no payload".to_owned(),
-    })?;
+    let raw = envelope
+        .payload
+        .as_ref()
+        .ok_or_else(|| SessionError::Payload {
+            message,
+            why: "the envelope carries no payload".to_owned(),
+        })?;
     serde_json::from_str(raw.get()).map_err(|error| SessionError::Payload {
         message,
         why: error.to_string(),

@@ -1,7 +1,7 @@
 use serde::{Deserialize, Serialize};
 
-use synra_protocol::error::SuggestedAction;
 use synra_protocol::ErrorCode;
+use synra_protocol::error::SuggestedAction;
 
 use super::{MessageKey, MessageKeyError};
 

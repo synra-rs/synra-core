@@ -1,7 +1,7 @@
-use std::thread;
-use std::time::Duration;
 use super::super::Cancellation;
 use super::supervisor;
+use std::thread;
+use std::time::Duration;
 
 #[test]
 fn a_cancellation_is_visible_to_everyone_holding_a_clone() {

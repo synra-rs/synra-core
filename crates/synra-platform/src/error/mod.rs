@@ -193,9 +193,9 @@ impl PlatformError {
             Self::RunnerFailed { program, .. } => {
                 Some(serde_json::json!({"kind": "commandFailed", "program": program}))
             }
-            Self::KeyReleaseFailed { input, failures } => {
-                Some(serde_json::json!({"kind": "keyReleaseFailed", "input": input, "releases": failures}))
-            }
+            Self::KeyReleaseFailed { input, failures } => Some(
+                serde_json::json!({"kind": "keyReleaseFailed", "input": input, "releases": failures}),
+            ),
             _ => None,
         }
     }

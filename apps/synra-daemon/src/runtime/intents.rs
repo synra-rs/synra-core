@@ -44,7 +44,10 @@ impl Runtime {
     /// has already dropped is a race with the sweep, not an error.
     pub fn checkpoint_intent(&self, intent: &str) {
         let Ok(id) = intent.parse::<IntentId>() else {
-            tracing::warn!(intent, "an intent id that cannot be parsed was not written down");
+            tracing::warn!(
+                intent,
+                "an intent id that cannot be parsed was not written down"
+            );
             return;
         };
 
@@ -59,7 +62,10 @@ impl Runtime {
             return;
         };
         if record.document.is_empty() {
-            tracing::error!(intent, "an intent could not be serialised, so its row carries no document");
+            tracing::error!(
+                intent,
+                "an intent could not be serialised, so its row carries no document"
+            );
         }
 
         let saved = self.db.lock().save_intent(&record);
@@ -101,7 +107,9 @@ impl Runtime {
         // could not read is not a reason to hold it while `tracing` decides where to write.
         drop(board);
         for (intent, why) in &report.unreadable {
-            tracing::error!("a stored intent could not be read back and is being skipped: {intent}: {why}");
+            tracing::error!(
+                "a stored intent could not be read back and is being skipped: {intent}: {why}"
+            );
         }
         for intent in &report.duplicates {
             // The board already holds this identifier. Not an error, but worth saying: it is also what a duplicate row
@@ -120,7 +128,10 @@ impl Runtime {
             self.checkpoint_intent(&intent.to_string());
         }
         if !expired.is_empty() {
-            tracing::info!(count = expired.len(), "dispatched intents ended without an answer");
+            tracing::info!(
+                count = expired.len(),
+                "dispatched intents ended without an answer"
+            );
         }
         report.restored
     }
@@ -187,7 +198,12 @@ pub(crate) fn sweep(db: &synra_store::SynraDb, retention: Retention) -> GcReport
             0
         }
     };
-    GcReport { intents, devices, audit, failures }
+    GcReport {
+        intents,
+        devices,
+        audit,
+        failures,
+    }
 }
 
 /// How long each kind of record is kept.
@@ -269,6 +285,6 @@ pub(crate) struct GcTask {
 /// A failure comes back as a sentence naming the target, and [`sweep`] puts it in the report. It used to be logged and
 /// turned into zero, which made "could not collect" and "nothing to collect" the same answer — see [`GcReport`].
 pub(crate) fn collect(db: &synra_store::SynraDb, keep_for_ms: i64) -> Result<usize, String> {
-    synra_core::intent::persist::collect(db, keep_for_ms, store_now()).map_err(|error| format!("finished intents: {error}"))
+    synra_core::intent::persist::collect(db, keep_for_ms, store_now())
+        .map_err(|error| format!("finished intents: {error}"))
 }
-

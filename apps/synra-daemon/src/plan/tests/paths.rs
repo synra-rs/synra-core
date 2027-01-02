@@ -1,6 +1,6 @@
+use super::super::{DaemonOptions, DaemonPlan, PlanError, checked_component};
 use std::path::{Path, PathBuf};
 use synra_store::Paths;
-use super::super::{DaemonPlan, DaemonOptions, PlanError, checked_component};
 
 #[test]
 fn a_name_from_outside_is_turned_into_one_component() {

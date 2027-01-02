@@ -47,7 +47,10 @@ pub fn probe_data_dir_writable(data_dir: &Path) -> ProbeResult {
     match std::fs::write(&probe, b"probe") {
         Ok(()) => {
             let _ = std::fs::remove_file(&probe);
-            ProbeResult::ok("data_dir_writable", format!("{} is writable", data_dir.display()))
+            ProbeResult::ok(
+                "data_dir_writable",
+                format!("{} is writable", data_dir.display()),
+            )
         }
         Err(error) => ProbeResult::fail(
             "data_dir_writable",
@@ -99,10 +102,15 @@ pub fn probe_disk_space(data_dir: &Path) -> ProbeResult {
             ProbeResult::ok(
                 "disk_space",
                 match free_space(data_dir) {
-                    Some(bytes) => format!("the data directory accepts writes; {bytes} bytes are free"),
+                    Some(bytes) => {
+                        format!("the data directory accepts writes; {bytes} bytes are free")
+                    }
                     // The figure is still not guaranteed: a mount table with nothing matching the path is a host this
                     // cannot answer for, and saying so is better than printing a number for the wrong volume.
-                    None => "the data directory accepts writes; this host did not report the free space".to_owned(),
+                    None => {
+                        "the data directory accepts writes; this host did not report the free space"
+                            .to_owned()
+                    }
                 },
             )
         }
@@ -172,7 +180,10 @@ pub fn probe_plugin_dir(plugins_dir: &Path) -> ProbeResult {
     if !plugins_dir.exists() {
         return ProbeResult::ok(
             "plugin_dir",
-            format!("{} does not exist yet; no plugins are installed", plugins_dir.display()),
+            format!(
+                "{} does not exist yet; no plugins are installed",
+                plugins_dir.display()
+            ),
         );
     }
     match std::fs::read_dir(plugins_dir) {

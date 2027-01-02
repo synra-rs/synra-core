@@ -219,7 +219,10 @@ mod tests {
             PlatformKind::Android,
         );
         assert_eq!(request.code, "000042");
-        assert_eq!(request.code().expect("six digits"), PairCode::new(42).expect("in range"));
+        assert_eq!(
+            request.code().expect("six digits"),
+            PairCode::new(42).expect("in range")
+        );
     }
 
     #[test]

@@ -16,7 +16,10 @@ pub(super) fn directory(
     policy: UpdatePolicy,
     cancel: &Cancellation,
 ) -> Result<(), String> {
-    let version = check.available_version.as_deref().ok_or("the check offers no update")?;
+    let version = check
+        .available_version
+        .as_deref()
+        .ok_or("the check offers no update")?;
     replace(
         runtime,
         (&check.plugin_id, version),
@@ -184,8 +187,8 @@ pub(super) fn ensure_automatic_check(
     policy: UpdatePolicy,
     cancel: &Cancellation,
 ) -> Result<(), String> {
-    let current = automatic_check_is_current(db, check, policy, cancel)
-        .map_err(|error| error.to_string())?;
+    let current =
+        automatic_check_is_current(db, check, policy, cancel).map_err(|error| error.to_string())?;
     if !current {
         return Err("the automatic update was cancelled or its check or policy changed".to_owned());
     }

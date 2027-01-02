@@ -1,6 +1,8 @@
 use super::{DbError, PluginGrantRow, RowError, SynraDb, params};
 
-pub(super) fn decode(row: &rusqlite::Row<'_>) -> rusqlite::Result<Result<PluginGrantRow, RowError>> {
+pub(super) fn decode(
+    row: &rusqlite::Row<'_>,
+) -> rusqlite::Result<Result<PluginGrantRow, RowError>> {
     Ok(PluginGrantRow::from_columns(
         row.get::<_, Option<String>>(0)?.as_deref(),
         row.get::<_, Option<i64>>(1)?,
@@ -24,12 +26,12 @@ impl SynraDb {
             "SELECT {} FROM plugin_grants WHERE plugin_id = ?1 ORDER BY capability",
             crate::records::columns::PLUGIN_GRANT.join(", ")
         );
-        let mut statement = self
-            .connection
-            .prepare_cached(&sql)
-            .map_err(|error| DbError::Statement {
-                why: error.to_string(),
-            })?;
+        let mut statement =
+            self.connection
+                .prepare_cached(&sql)
+                .map_err(|error| DbError::Statement {
+                    why: error.to_string(),
+                })?;
         let rows = statement
             .query_map(params![plugin_id], decode)
             .map_err(|error| DbError::Statement {

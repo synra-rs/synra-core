@@ -3,7 +3,7 @@ use smallvec::SmallVec;
 use crate::error::{ErrorCode, SynraError};
 use crate::event::EventName;
 
-use super::{HandlePattern, PatternError, UnknownReason, MAX_WILDCARD_RULES};
+use super::{HandlePattern, MAX_WILDCARD_RULES, PatternError, UnknownReason};
 
 /// A plugin's compiled `handles` declaration.
 ///
@@ -31,11 +31,11 @@ impl HandleSet {
     {
         let mut set = Self::default();
         for pattern in patterns {
-            let pattern = HandlePattern::parse(pattern.as_ref()).map_err(HandleSetError::Pattern)?;
+            let pattern =
+                HandlePattern::parse(pattern.as_ref()).map_err(HandleSetError::Pattern)?;
             if pattern.is_exact() {
                 set.exact.push(pattern);
-            }
-            else {
+            } else {
                 if set.wildcards.len() >= MAX_WILDCARD_RULES {
                     return Err(HandleSetError::TooManyWildcards {
                         max: MAX_WILDCARD_RULES,
@@ -106,9 +106,8 @@ pub fn inbound_error_to_synra(reason: UnknownReason, event: &EventName) -> Synra
         // A valid name this build does not implement, or a payload it cannot read. `Unsupported`
         // rather than `ProtocolViolation`: the peer did nothing wrong, and the user-facing reading
         // is "this version cannot do that yet".
-        UnknownReason::NotInCatalogue | UnknownReason::UnreadablePayload => SynraError::new(
-            ErrorCode::Unsupported,
-            format!("unknown event {event}"),
-        ),
+        UnknownReason::NotInCatalogue | UnknownReason::UnreadablePayload => {
+            SynraError::new(ErrorCode::Unsupported, format!("unknown event {event}"))
+        }
     }
 }

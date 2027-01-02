@@ -69,7 +69,10 @@ impl PlatformAction {
     /// foreground interaction — a plugin that types while the user is elsewhere is acting without them.
     #[must_use]
     pub const fn needs_visible_indicator(self) -> bool {
-        matches!(self, Self::SimulateKeys | Self::ReadClipboard | Self::ReadSelection)
+        matches!(
+            self,
+            Self::SimulateKeys | Self::ReadClipboard | Self::ReadSelection
+        )
     }
 
     /// Whether granting this one is the user's decision alone, and off by default.

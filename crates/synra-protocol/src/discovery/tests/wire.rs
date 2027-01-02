@@ -1,12 +1,12 @@
-use core::time::Duration;
-use crate::ids::DeviceId;
-use crate::limits;
 use super::super::{
     DiscoveryDatagram, DiscoveryError, DiscoveryQuery, MAGIC_SEPARATOR, MAX_DATAGRAM_LEN,
     OFFLINE_MAGIC, OfflineAnnouncement, QUERY_MAGIC, encode_offline, encode_query, encode_response,
     offline_interval, offline_repeats,
 };
 use super::device;
+use crate::ids::DeviceId;
+use crate::limits;
+use core::time::Duration;
 
 #[test]
 fn a_query_round_trips() {

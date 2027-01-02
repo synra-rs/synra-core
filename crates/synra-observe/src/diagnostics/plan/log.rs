@@ -131,5 +131,3 @@ fn truncate_at_secret(line: &str) -> &str {
         None => line,
     }
 }
-
-

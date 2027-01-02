@@ -63,7 +63,12 @@ impl ProbeResult {
     /// A passing check.
     #[must_use]
     pub fn ok(name: impl Into<String>, detail: impl Into<String>) -> Self {
-        Self { name: name.into(), status: ProbeStatus::Ok, detail: detail.into(), suggestion: None }
+        Self {
+            name: name.into(),
+            status: ProbeStatus::Ok,
+            detail: detail.into(),
+            suggestion: None,
+        }
     }
 
     /// A check that works but will bite later.
@@ -129,7 +134,9 @@ impl ProbeReport {
     /// An empty report.
     #[must_use]
     pub const fn new() -> Self {
-        Self { results: Vec::new() }
+        Self {
+            results: Vec::new(),
+        }
     }
 
     /// Adds a result.
@@ -152,7 +159,9 @@ impl ProbeReport {
     /// Whether anything needs attention.
     #[must_use]
     pub fn needs_attention(&self) -> bool {
-        self.results.iter().any(|result| result.status.needs_attention())
+        self.results
+            .iter()
+            .any(|result| result.status.needs_attention())
     }
 
     /// How many results have each status.

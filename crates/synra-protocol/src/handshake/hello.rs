@@ -259,5 +259,3 @@ impl HelloAck {
         Ok(())
     }
 }
-
-

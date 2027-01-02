@@ -15,13 +15,23 @@ pub(super) struct Acknowledgements {
 
 impl Acknowledgements {
     pub(super) fn new(total: u32) -> Self {
-        Self { bitmap: ProgressBitmap::empty(total), count: 0, highest: None }
+        Self {
+            bitmap: ProgressBitmap::empty(total),
+            count: 0,
+            highest: None,
+        }
     }
 
-    pub(super) fn block(&mut self, sender: &TransferSender, ack: &BlockAck) -> Result<(), SessionError> {
+    pub(super) fn block(
+        &mut self,
+        sender: &TransferSender,
+        ack: &BlockAck,
+    ) -> Result<(), SessionError> {
         check_transfer(ack.transfer_id, sender.transfer_id())?;
         if !sender.has_sent(ack.block) {
-            return Err(SessionError::BadProgress("the peer acknowledged an unsent block".into()));
+            return Err(SessionError::BadProgress(
+                "the peer acknowledged an unsent block".into(),
+            ));
         }
         if !self.bitmap.contains(ack.block) {
             self.bitmap.set(ack.block);
@@ -31,7 +41,11 @@ impl Acknowledgements {
         Ok(())
     }
 
-    pub(super) fn snapshot(&mut self, sender: &TransferSender, progress: TransferProgress) -> Result<(), SessionError> {
+    pub(super) fn snapshot(
+        &mut self,
+        sender: &TransferSender,
+        progress: TransferProgress,
+    ) -> Result<(), SessionError> {
         let total = self.bitmap.total_blocks();
         check_transfer(progress.transfer_id, sender.transfer_id())?;
         if progress.total_blocks != total {
@@ -47,7 +61,8 @@ impl Acknowledgements {
             ));
         }
         let acknowledged = bitmap.received_count();
-        if self.bitmap
+        if self
+            .bitmap
             .as_bytes()
             .iter()
             .zip(bitmap.as_bytes())

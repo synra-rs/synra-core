@@ -1,6 +1,6 @@
-use synra_protocol::discovery::TrustLevel;
 use super::super::UNUSABLE_NAME;
 use super::{PEER, address, announcement, device, table};
+use synra_protocol::discovery::TrustLevel;
 
 #[test]
 fn a_handshake_raises_the_trust_level() {

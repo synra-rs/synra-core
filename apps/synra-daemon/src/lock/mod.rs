@@ -37,8 +37,8 @@ use serde::{Deserialize, Serialize};
 
 mod file;
 
-pub use file::{ClaimFile, encode_claim, refresh_claim, remove_claim, write_claim};
 pub(crate) use file::write_claim_file;
+pub use file::{ClaimFile, encode_claim, refresh_claim, remove_claim, write_claim};
 
 /// How long a heartbeat is believed, in milliseconds.
 ///
@@ -148,7 +148,10 @@ impl Claim {
     /// Whether this instance may run.
     #[must_use]
     pub const fn may_run(&self) -> bool {
-        matches!(self, Self::Taken | Self::Clean { .. } | Self::Reclaimed { .. })
+        matches!(
+            self,
+            Self::Taken | Self::Clean { .. } | Self::Reclaimed { .. }
+        )
     }
 
     /// What to tell the user, when it may not run.
@@ -231,7 +234,9 @@ pub enum LockError {
     ///
     /// Refused rather than ignored: a newer daemon may have changed what the claim means, and this build deciding
     /// from fields it may be misreading is the shape that produces two instances.
-    #[error("the lock file at {path} was written by a newer version ({found}, and this build writes {expected})")]
+    #[error(
+        "the lock file at {path} was written by a newer version ({found}, and this build writes {expected})"
+    )]
     FromTheFuture {
         /// Where it is.
         path: String,
@@ -253,11 +258,7 @@ pub enum LockError {
 ///
 /// [`LockError`] when an existing file cannot be interpreted. A missing file is [`Claim::Taken`], because nothing
 /// owns the directory.
-pub fn decide(
-    existing: Option<&LockFile>,
-    now_ms: u64,
-    path: &str,
-) -> Result<Claim, LockError> {
+pub fn decide(existing: Option<&LockFile>, now_ms: u64, path: &str) -> Result<Claim, LockError> {
     let Some(file) = existing else {
         return Ok(Claim::Taken);
     };
@@ -274,17 +275,25 @@ pub fn decide(
     // ★ A claim its owner marked clean is one nobody owns. Checked before the heartbeat, because staleness across two
     // processes is not answerable: the reading came from a frame this process does not share.
     if file.owner.clean {
-        return Ok(Claim::Clean { previous: file.owner.clone(), age_ms });
+        return Ok(Claim::Clean {
+            previous: file.owner.clone(),
+            age_ms,
+        });
     }
     if file.owner.is_live(now_ms) {
-        Ok(Claim::Held { owner: file.owner.clone(), age_ms })
-    }
-    else {
-        Ok(Claim::Reclaimed { previous: file.owner.clone(), age_ms })
+        Ok(Claim::Held {
+            owner: file.owner.clone(),
+            age_ms,
+        })
+    } else {
+        Ok(Claim::Reclaimed {
+            previous: file.owner.clone(),
+            age_ms,
+        })
     }
 }
 
 #[cfg(test)]
-mod tests;
-#[cfg(test)]
 mod proptests;
+#[cfg(test)]
+mod tests;

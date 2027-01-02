@@ -1,7 +1,7 @@
-use synra_capability::CapabilitySet;
-use synra_plugin_host::{Backend, InstancePolicy, Work};
 use super::super::{PluginSet, PluginSpec};
 use super::{host, id};
+use synra_capability::CapabilitySet;
+use synra_plugin_host::{Backend, InstancePolicy, Work};
 
 // ── A real malicious guest, through the kernel ────────────────────────────────────────────────────
 
@@ -54,7 +54,9 @@ fn a_plugin_that_exhausts_its_budget_is_not_broken_afterwards() {
         timeout: Some(std::time::Duration::from_millis(250)),
         max_memory_growth: None,
     };
-    let second = set.call(&spins, &Work::Deactivate, generous, 2_000).expect("a call");
+    let second = set
+        .call(&spins, &Work::Deactivate, generous, 2_000)
+        .expect("a call");
     assert!(
         !matches!(second, synra_plugin_host::CallOutcome::Trap { .. }),
         "the plugin was asked again with a workable budget and trapped: {second:?}"

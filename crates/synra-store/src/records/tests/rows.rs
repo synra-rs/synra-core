@@ -81,13 +81,18 @@ fn a_config_value_that_is_a_json_object_round_trips() {
 #[test]
 fn every_row_error_explains_itself() {
     let errors = [
-        RowError::Missing { column: "device_id" },
+        RowError::Missing {
+            column: "device_id",
+        },
         RowError::WrongType {
             column: "features",
             wanted: "a JSON array of strings",
             found: "expected value".to_owned(),
         },
-        RowError::NotABoolean { column: "blocked", found: "2".to_owned() },
+        RowError::NotABoolean {
+            column: "blocked",
+            found: "2".to_owned(),
+        },
     ];
     for error in &errors {
         let text = error.to_string();

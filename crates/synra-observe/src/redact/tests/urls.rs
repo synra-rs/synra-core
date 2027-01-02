@@ -1,18 +1,27 @@
-use rstest::rstest;
 use super::super::{REDACTED, Redaction, Redactor};
+use rstest::rstest;
 
 #[rstest]
-#[case("https://api.github.com/repos?token=ghp_abc", "https://api.github.com/repos")]
-#[case("https://example.com/a/b?access_token=x&y=1", "https://example.com/a/b")]
+#[case(
+    "https://api.github.com/repos?token=ghp_abc",
+    "https://api.github.com/repos"
+)]
+#[case(
+    "https://example.com/a/b?access_token=x&y=1",
+    "https://example.com/a/b"
+)]
 #[case("https://example.com/p#fragment", "https://example.com/p")]
 #[case("http://localhost:8080/x?q=1", "http://localhost:8080/x")]
 fn a_url_loses_its_query_and_fragment(#[case] input: &str, #[case] expected: &str) {
     let redactor = Redactor::new();
     let redacted = redactor.value("url", input);
     assert_eq!(redacted.text, expected);
-    assert_eq!(redacted.decision, Redaction::UrlStripped {
-        removed: input.chars().count() - expected.chars().count(),
-    });
+    assert_eq!(
+        redacted.decision,
+        Redaction::UrlStripped {
+            removed: input.chars().count() - expected.chars().count(),
+        }
+    );
 }
 
 #[test]

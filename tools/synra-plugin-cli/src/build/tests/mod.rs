@@ -8,8 +8,7 @@ struct Cleanup(PathBuf);
 
 impl Cleanup {
     fn new(name: &str) -> Self {
-        let dir =
-            std::env::temp_dir().join(format!("synra-build-{name}-{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("synra-build-{name}-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
         std::fs::create_dir_all(&dir).expect("creates");
         Self(dir)
@@ -73,7 +72,10 @@ impl Cleanup {
 
     /// A `package.json` with a build script.
     fn package_with_build(&self) {
-        self.write("Cargo.toml", "[package.metadata.synra.ui]\nsource = 'ui/dist'\ncommand = ['npm', 'run', 'build']\n");
+        self.write(
+            "Cargo.toml",
+            "[package.metadata.synra.ui]\nsource = 'ui/dist'\ncommand = ['npm', 'run', 'build']\n",
+        );
     }
 }
 

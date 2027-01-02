@@ -1,10 +1,10 @@
+use super::super::wire::{hello_ack_frame, hello_frame, json_payload, read_frame, write_frame};
+use super::super::{Flags, HandshakeError, accept, dial};
+use super::{ACCEPTOR, DIALER, device, listener, peer};
 use std::net::TcpStream;
 use synra_protocol::frame::{Frame, FrameDecoder, FrameKind};
 use synra_protocol::handshake::{Hello, HelloAck, PROTOCOL_VERSION, SessionNonce};
 use synra_protocol::session::PlatformKind;
-use super::super::{Flags, HandshakeError, accept, dial};
-use super::super::wire::{hello_ack_frame, hello_frame, json_payload, read_frame, write_frame};
-use super::{ACCEPTOR, DIALER, device, listener, peer};
 
 #[test]
 fn a_dialer_and_an_acceptor_complete_a_handshake() {
@@ -16,14 +16,14 @@ fn a_dialer_and_an_acceptor_complete_a_handshake() {
     let ours = peer(ACCEPTOR, "Laptop", PlatformKind::Desktop);
     let theirs = peer(DIALER, "Phone", PlatformKind::Android);
 
-    let serving = std::thread::spawn(move || {
-        accept(&listener, &ours, 1, Flags::no_timeout())
-    });
+    let serving = std::thread::spawn(move || accept(&listener, &ours, 1, Flags::no_timeout()));
 
-    let (stream, negotiated) =
-        dial(address, &theirs, 1, Flags::no_timeout()).expect("completes");
+    let (stream, negotiated) = dial(address, &theirs, 1, Flags::no_timeout()).expect("completes");
     drop(stream);
-    let (_, accepted) = serving.join().expect("the thread finished").expect("accepts");
+    let (_, accepted) = serving
+        .join()
+        .expect("the thread finished")
+        .expect("accepts");
 
     // Each side learned the other.
     assert_eq!(negotiated.device_id, device(ACCEPTOR));
@@ -43,9 +43,7 @@ fn both_ends_agree_on_the_same_features() {
     let ours = peer(ACCEPTOR, "Laptop", PlatformKind::Desktop);
     let theirs = peer(DIALER, "Phone", PlatformKind::Android);
 
-    let serving = std::thread::spawn(move || {
-        accept(&listener, &ours, 1, Flags::no_timeout())
-    });
+    let serving = std::thread::spawn(move || accept(&listener, &ours, 1, Flags::no_timeout()));
     let (stream, mine) = dial(address, &theirs, 1, Flags::no_timeout()).expect("completes");
     drop(stream);
     let (_, theirs_side) = serving.join().expect("finished").expect("accepts");
@@ -55,8 +53,6 @@ fn both_ends_agree_on_the_same_features() {
     assert!(!mine.agreed.common.is_empty(), "no features in common");
 }
 
-
-
 #[test]
 fn a_peer_that_hangs_up_before_saying_hello_is_reported_as_closed() {
     // ★ The ordinary shape of a port scan and of a user who closed a laptop. A caller that could not tell it from a
@@ -65,9 +61,7 @@ fn a_peer_that_hangs_up_before_saying_hello_is_reported_as_closed() {
     let address = listener.local_addr().expect("an address");
     let ours = peer(ACCEPTOR, "Laptop", PlatformKind::Desktop);
 
-    let serving = std::thread::spawn(move || {
-        accept(&listener, &ours, 1, Flags::no_timeout())
-    });
+    let serving = std::thread::spawn(move || accept(&listener, &ours, 1, Flags::no_timeout()));
 
     // A connection that sends nothing and closes.
     let probe = TcpStream::connect(address).expect("connects");
@@ -108,9 +102,7 @@ fn a_hello_that_is_not_a_hello_is_refused() {
     let address = listener.local_addr().expect("an address");
     let ours = peer(ACCEPTOR, "Laptop", PlatformKind::Desktop);
 
-    let serving = std::thread::spawn(move || {
-        accept(&listener, &ours, 1, Flags::no_timeout())
-    });
+    let serving = std::thread::spawn(move || accept(&listener, &ours, 1, Flags::no_timeout()));
 
     let mut stream = TcpStream::connect(address).expect("connects");
     write_frame(&mut stream, &Frame::empty(FrameKind::Ping)).expect("writes");
@@ -129,15 +121,14 @@ fn a_hello_carrying_an_unreasonable_endpoint_list_is_refused() {
     let address = listener.local_addr().expect("an address");
     let ours = peer(ACCEPTOR, "Laptop", PlatformKind::Desktop);
 
-    let serving = std::thread::spawn(move || {
-        accept(&listener, &ours, 1, Flags::no_timeout())
-    });
+    let serving = std::thread::spawn(move || accept(&listener, &ours, 1, Flags::no_timeout()));
 
     let mut stream = TcpStream::connect(address).expect("connects");
     let mut hello = peer(DIALER, "Phone", PlatformKind::Android).hello(SessionNonce::random(), 1);
-    hello.endpoints = (0..Hello::MAX_ENDPOINTS + 4).map(|i| format!("10.0.0.{i}:47100")).collect();
-    write_frame(&mut stream, &hello_frame(&hello).expect("encodes"))
-        .expect("writes");
+    hello.endpoints = (0..Hello::MAX_ENDPOINTS + 4)
+        .map(|i| format!("10.0.0.{i}:47100"))
+        .collect();
+    write_frame(&mut stream, &hello_frame(&hello).expect("encodes")).expect("writes");
 
     match serving.join().expect("finished") {
         Err(HandshakeError::Invalid { why }) => assert!(!why.is_empty()),
@@ -165,8 +156,7 @@ fn a_refusal_from_the_acceptor_reaches_the_dialer() {
             SessionNonce::random(),
             synra_protocol::handshake::RefusalReason::Malformed,
         );
-        write_frame(&mut stream, &hello_ack_frame(&ack).expect("encodes"))
-            .expect("writes");
+        write_frame(&mut stream, &hello_ack_frame(&ack).expect("encodes")).expect("writes");
     });
 
     match dial(address, &theirs, 1, Flags::no_timeout()) {
@@ -191,8 +181,7 @@ fn an_ack_echoing_a_different_nonce_is_refused() {
         let _ = read_frame(&mut stream, &mut decoder, Flags::no_timeout()).expect("a hello");
         // A fresh nonce rather than the one that arrived.
         let ack = ours.hello_ack(SessionNonce::random(), 1);
-        write_frame(&mut stream, &hello_ack_frame(&ack).expect("encodes"))
-            .expect("writes");
+        write_frame(&mut stream, &hello_ack_frame(&ack).expect("encodes")).expect("writes");
     });
 
     match dial(address, &theirs, 1, Flags::no_timeout()) {
@@ -214,13 +203,14 @@ fn an_ack_naming_a_different_protocol_is_refused() {
     let serving = std::thread::spawn(move || {
         let (mut stream, _) = listener.accept().expect("accepts");
         let mut decoder = FrameDecoder::new();
-        let hello: Hello =
-            json_payload(&read_frame(&mut stream, &mut decoder, Flags::no_timeout()).expect("a hello"), "Hello")
-                .expect("reads");
+        let hello: Hello = json_payload(
+            &read_frame(&mut stream, &mut decoder, Flags::no_timeout()).expect("a hello"),
+            "Hello",
+        )
+        .expect("reads");
         let mut ack = ours.hello_ack(hello.nonce, 1);
         ack.protocol = PROTOCOL_VERSION + 1;
-        write_frame(&mut stream, &hello_ack_frame(&ack).expect("encodes"))
-            .expect("writes");
+        write_frame(&mut stream, &hello_ack_frame(&ack).expect("encodes")).expect("writes");
     });
 
     match dial(address, &theirs, 1, Flags::no_timeout()) {

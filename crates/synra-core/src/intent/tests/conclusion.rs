@@ -1,15 +1,18 @@
+use super::super::types::{Choice, IntentError, IntentState};
+use super::{NOW, after_window, board, candidate, share};
 use std::time::Duration;
+use synra_protocol::SynraError;
 use synra_protocol::error::ErrorCode;
 use synra_protocol::ids::{DeviceId, IntentId};
-use synra_protocol::SynraError;
-use super::super::types::{Choice, IntentError, IntentState};
-use super::{NOW, share, candidate, board, after_window};
 
 #[test]
 fn a_successful_outcome_is_recorded_with_its_result() {
     let mut board = board();
     let (id, ..) = board.raise(share(), Choice::Automatic, None, None, NOW);
-    let _ = board.offer(id, candidate("@acme/browser", "open", Some(DeviceId::new())));
+    let _ = board.offer(
+        id,
+        candidate("@acme/browser", "open", Some(DeviceId::new())),
+    );
     let _ = board.settle(id, after_window());
     let _ = board.confirm(id);
 
@@ -52,7 +55,10 @@ fn a_failed_outcome_carries_the_devices_own_error_code() {
         .conclude(id, Err(error.clone()), 3)
         .expect("an outcome");
     match ended {
-        IntentState::Failed { error: carried, elapsed_ms } => {
+        IntentState::Failed {
+            error: carried,
+            elapsed_ms,
+        } => {
             assert_eq!(carried, error);
             assert_eq!(elapsed_ms, 3);
         }
@@ -103,7 +109,12 @@ fn cancelling_something_that_already_ended_is_not_an_error() {
         .conclude(id, Ok(serde_json::json!(1)), 1)
         .expect("an outcome");
 
-    assert_eq!(board.cancel(id, "the user closed the window").expect("a no-op"), ended);
+    assert_eq!(
+        board
+            .cancel(id, "the user closed the window")
+            .expect("a no-op"),
+        ended
+    );
 }
 
 #[test]

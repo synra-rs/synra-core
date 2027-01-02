@@ -23,7 +23,12 @@
 
 // A file under `tests/` is its own crate, so the crate root's test exemption does not reach it — and everything here is
 // a test. `expect` on a fixture that is wrong is the right failure: it says which fixture.
-#![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic, clippy::indexing_slicing)]
+#![allow(
+    clippy::unwrap_used,
+    clippy::expect_used,
+    clippy::panic,
+    clippy::indexing_slicing
+)]
 
 #[cfg(test)]
 mod tests;

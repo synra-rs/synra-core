@@ -24,7 +24,6 @@ pub enum Request {
     /// The kernel's state and its links.
     Status,
 
-
     /// The devices the kernel has seen.
     Devices {
         /// Whether to include devices that are not paired.
@@ -283,7 +282,4 @@ pub enum Request {
         /// `None` means "every trace", which is what a caller who did not ask for one gets.
         trace: Option<String>,
     },
-
 }
-
-

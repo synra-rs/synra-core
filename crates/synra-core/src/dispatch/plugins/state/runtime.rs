@@ -40,7 +40,8 @@ impl PluginSet {
             .values()
             .filter_map(|slot| {
                 let loaded = slot.guest.lock();
-                matches!(loaded.lifecycle.state(), State::Active { .. }).then(|| Arc::clone(&loaded.execution))
+                matches!(loaded.lifecycle.state(), State::Active { .. })
+                    .then(|| Arc::clone(&loaded.execution))
             })
             .collect();
         executions.sort_by(|left, right| left.plugin.cmp(&right.plugin));
@@ -102,7 +103,8 @@ impl PluginSet {
                 // Refresh every live session while preserving guest state and shared budgets.
                 loaded.authority.grants = grants;
                 for instance in loaded.live.values_mut() {
-                    instance.set_session(loaded.authority.session_for(&execution.plugin, &set.host));
+                    instance
+                        .set_session(loaded.authority.session_for(&execution.plugin, &set.host));
                 }
             }
         }

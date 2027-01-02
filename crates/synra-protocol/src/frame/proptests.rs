@@ -1,8 +1,8 @@
 use proptest::prelude::*;
 use proptest::test_runner::FileFailurePersistence;
 
-use bytes::{Bytes, BytesMut};
 use super::{ChunkFrame, Frame, FrameBody, FrameDecoder, FrameEncoder, FrameKind};
+use bytes::{Bytes, BytesMut};
 
 fn arbitrary_kind() -> impl Strategy<Value = FrameKind> {
     prop_oneof![
@@ -32,11 +32,17 @@ fn arbitrary_frame() -> impl Strategy<Value = Frame> {
                 .boxed(),
             FrameKind::Chunk => (any::<u32>(), proptest::collection::vec(any::<u8>(), 0..128))
                 .prop_map(|(chunk_id, data)| {
-                    FrameBody::Chunk(ChunkFrame { chunk_id, data: Bytes::from(data) })
+                    FrameBody::Chunk(ChunkFrame {
+                        chunk_id,
+                        data: Bytes::from(data),
+                    })
                 })
                 .boxed(),
             FrameKind::Bye => (any::<u8>(), proptest::collection::vec(any::<u8>(), 0..32))
-                .prop_map(|(code, reason)| FrameBody::Bye { code, reason: Bytes::from(reason) })
+                .prop_map(|(code, reason)| FrameBody::Bye {
+                    code,
+                    reason: Bytes::from(reason),
+                })
                 .boxed(),
         };
         body.prop_map(move |body| Frame { kind, flags, body })

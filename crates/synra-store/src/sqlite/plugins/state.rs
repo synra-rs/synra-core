@@ -44,14 +44,22 @@ impl SynraDb {
         let mut statement = self
             .connection
             .prepare(&sql)
-            .map_err(|error| DbError::Statement { why: error.to_string() })?;
+            .map_err(|error| DbError::Statement {
+                why: error.to_string(),
+            })?;
         let rows = statement
             .query_map([], decode)
-            .map_err(|error| DbError::Statement { why: error.to_string() })?
+            .map_err(|error| DbError::Statement {
+                why: error.to_string(),
+            })?
             .collect::<Result<Vec<Result<PluginRow, RowError>>, _>>()
-            .map_err(|error| DbError::Statement { why: error.to_string() })?;
+            .map_err(|error| DbError::Statement {
+                why: error.to_string(),
+            })?;
 
-        rows.into_iter().collect::<Result<Vec<PluginRow>, RowError>>().map_err(DbError::from)
+        rows.into_iter()
+            .collect::<Result<Vec<PluginRow>, RowError>>()
+            .map_err(DbError::from)
     }
 
     /// Inserts a plugin row.
@@ -119,7 +127,9 @@ impl SynraDb {
                     "UPDATE plugins SET enabled = ?2, updated_at_ms = ?3 WHERE plugin_id = ?1",
                     params![plugin_id, i64::from(enabled), now_ms],
                 )
-                .map_err(|error| DbError::Statement { why: error.to_string() })?;
+                .map_err(|error| DbError::Statement {
+                    why: error.to_string(),
+                })?;
             self.plugin_is_installed(plugin_id)
         })
     }
@@ -136,14 +146,21 @@ impl SynraDb {
     /// # Errors
     ///
     /// [`DbError::Statement`] when the write is refused.
-    pub fn set_plugin_trusted(&self, plugin_id: &str, trusted: bool, now_ms: i64) -> Result<bool, DbError> {
+    pub fn set_plugin_trusted(
+        &self,
+        plugin_id: &str,
+        trusted: bool,
+        now_ms: i64,
+    ) -> Result<bool, DbError> {
         timed_write!(self, "plugin", {
             self.connection
                 .execute(
                     "UPDATE plugins SET trusted = ?2, updated_at_ms = ?3 WHERE plugin_id = ?1",
                     params![plugin_id, i64::from(trusted), now_ms],
                 )
-                .map_err(|error| DbError::Statement { why: error.to_string() })?;
+                .map_err(|error| DbError::Statement {
+                    why: error.to_string(),
+                })?;
             self.plugin_is_installed(plugin_id)
         })
     }
@@ -160,6 +177,8 @@ impl SynraDb {
                 params![plugin_id],
                 |row| row.get(0),
             )
-            .map_err(|error| DbError::Statement { why: error.to_string() })
+            .map_err(|error| DbError::Statement {
+                why: error.to_string(),
+            })
     }
 }

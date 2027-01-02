@@ -6,9 +6,9 @@ use std::time::{Duration, Instant};
 use super::CommandRunner;
 use crate::{MAX_CLIPBOARD_BYTES, PlatformError};
 
+mod gate;
 mod process;
 mod streams;
-mod gate;
 
 use gate::Gate;
 #[cfg(all(
@@ -212,4 +212,3 @@ fn timed_out(program: &str, timeout: Duration, cleanup_pending: bool) -> Platfor
         cleanup_pending,
     }
 }
-

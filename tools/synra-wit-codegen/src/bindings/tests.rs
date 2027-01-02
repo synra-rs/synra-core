@@ -1,6 +1,9 @@
 use crate::parse::Contract;
 
-use super::{BindingError, binding_paths, emit_host_trait, emit_sdk_bindings, rust_const, rust_ident, rust_param};
+use super::{
+    BindingError, binding_paths, emit_host_trait, emit_sdk_bindings, rust_const, rust_ident,
+    rust_param,
+};
 
 const REAL: &str = include_str!("../../wit/synra-plugin.wit");
 
@@ -41,9 +44,8 @@ fn a_method_takes_the_parameters_the_contract_declares() {
         "{trait_text}"
     );
     assert!(
-        trait_text.contains(
-            "fn device_send(target: String, event: String, payload: String) -> Outcome"
-        ),
+        trait_text
+            .contains("fn device_send(target: String, event: String, payload: String) -> Outcome"),
         "{trait_text}"
     );
 }

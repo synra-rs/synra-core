@@ -1,7 +1,7 @@
-use synra_plugin_host::{Backend, Scripted, ScriptedBackend};
-use synra_protocol::ids::PluginId;
 use super::super::PluginSet;
 use super::{host, id, load};
+use synra_plugin_host::{Backend, Scripted, ScriptedBackend};
+use synra_protocol::ids::PluginId;
 
 #[test]
 fn every_audited_call_reaches_the_sink_as_well_as_the_ring() {
@@ -23,13 +23,18 @@ fn every_audited_call_reaches_the_sink_as_well_as_the_ring() {
     let delivered = std::sync::Arc::new(parking_lot::Mutex::new(Vec::new()));
     let collected = std::sync::Arc::clone(&delivered);
 
-    let mut set =
-        PluginSet::new(Backend::new(std::sync::Arc::new(backend.clone())), host()).with_audit_sink(
-            std::sync::Arc::new(move |entry: &synra_observe::audit::AuditEntry| {
+    let mut set = PluginSet::new(Backend::new(std::sync::Arc::new(backend.clone())), host())
+        .with_audit_sink(std::sync::Arc::new(
+            move |entry: &synra_observe::audit::AuditEntry| {
                 collected.lock().push(entry.clone());
-            }),
-        );
-    load(&mut set, &backend, "@synra/aaa-notes", Scripted::Ok(r#"{"handled":true}"#.to_owned()));
+            },
+        ));
+    load(
+        &mut set,
+        &backend,
+        "@synra/aaa-notes",
+        Scripted::Ok(r#"{"handled":true}"#.to_owned()),
+    );
 
     let plugin = id("@synra/aaa-notes");
     let entry = synra_observe::audit::AuditEntry::new(
@@ -45,7 +50,11 @@ fn every_audited_call_reaches_the_sink_as_well_as_the_ring() {
         "the plugin has to be loaded for there to be a buffer to drain"
     );
 
-    assert_eq!(*delivered.lock(), vec![entry.clone()], "the sink saw the record");
+    assert_eq!(
+        *delivered.lock(),
+        vec![entry.clone()],
+        "the sink saw the record"
+    );
     assert_eq!(set.audit(), vec![entry], "and so did the ring");
 }
 
@@ -57,13 +66,18 @@ fn an_actions_trace_reaches_the_audit_entry_it_produced() {
     let backend = ScriptedBackend::new();
     let delivered = std::sync::Arc::new(parking_lot::Mutex::new(Vec::new()));
     let collected = std::sync::Arc::clone(&delivered);
-    let mut set =
-        PluginSet::new(Backend::new(std::sync::Arc::new(backend.clone())), host()).with_audit_sink(
-            std::sync::Arc::new(move |entry: &synra_observe::audit::AuditEntry| {
+    let mut set = PluginSet::new(Backend::new(std::sync::Arc::new(backend.clone())), host())
+        .with_audit_sink(std::sync::Arc::new(
+            move |entry: &synra_observe::audit::AuditEntry| {
                 collected.lock().push(entry.clone());
-            }),
-        );
-    load(&mut set, &backend, "@synra/aaa-notes", Scripted::Ok(r#"{"handled":true}"#.to_owned()));
+            },
+        ));
+    load(
+        &mut set,
+        &backend,
+        "@synra/aaa-notes",
+        Scripted::Ok(r#"{"handled":true}"#.to_owned()),
+    );
     let plugin = id("@synra/aaa-notes");
     let entry = synra_observe::audit::AuditEntry::new(
         1_000,
@@ -75,8 +89,16 @@ fn an_actions_trace_reaches_the_audit_entry_it_produced() {
     let trace = synra_protocol::ids::TraceId::new();
 
     assert!(set.drain_record_with_trace_for_test(&plugin, entry.clone(), Some(trace)));
-    assert_eq!(set.audit()[0].trace, Some(trace), "the ring carries the action's trace");
-    assert_eq!(delivered.lock()[0].trace, Some(trace), "and so does the durable half");
+    assert_eq!(
+        set.audit()[0].trace,
+        Some(trace),
+        "the ring carries the action's trace"
+    );
+    assert_eq!(
+        delivered.lock()[0].trace,
+        Some(trace),
+        "and so does the durable half"
+    );
 
     // ★ And a call with no action behind it stays without. A drain that invented a trace would make every matching pass look
     // like part of one user action.
@@ -120,6 +142,13 @@ fn clearing_one_plugins_history_leaves_the_other() {
 
     set.clear_audit(&cleared);
 
-    assert!(set.audit_for(&cleared).is_empty(), "the cleared plugin has no records left");
-    assert_eq!(set.audit_for(&kept).len(), 1, "another plugin's records are not collateral");
+    assert!(
+        set.audit_for(&cleared).is_empty(),
+        "the cleared plugin has no records left"
+    );
+    assert_eq!(
+        set.audit_for(&kept).len(),
+        1,
+        "another plugin's records are not collateral"
+    );
 }

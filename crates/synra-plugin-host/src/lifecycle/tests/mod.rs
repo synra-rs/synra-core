@@ -5,9 +5,15 @@ use super::{Lifecycle, Transition};
 fn granted() -> Lifecycle {
     let mut lifecycle = Lifecycle::installed("1.0.0");
     lifecycle
-        .apply(Transition::Validate { manifest_digest: "d1".to_owned() })
+        .apply(Transition::Validate {
+            manifest_digest: "d1".to_owned(),
+        })
         .expect("validates");
-    lifecycle.apply(Transition::Grant { partially_denied: false }).expect("grants");
+    lifecycle
+        .apply(Transition::Grant {
+            partially_denied: false,
+        })
+        .expect("grants");
     lifecycle
 }
 
@@ -20,6 +26,6 @@ fn active() -> Lifecycle {
 
 mod installation;
 mod running;
-mod updates;
 mod state;
 mod stops;
+mod updates;

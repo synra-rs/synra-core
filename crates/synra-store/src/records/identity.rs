@@ -2,7 +2,7 @@
 
 use serde::{Deserialize, Serialize};
 
-use super::{required, RowError};
+use super::{RowError, required};
 
 /// One gated call, as the `plugin_audit` table keeps it.
 ///
@@ -98,5 +98,3 @@ impl IdentityRow {
         })
     }
 }
-
-

@@ -10,7 +10,10 @@ fn the_receipt_names_the_size_the_path_and_the_digest() {
     assert!(receipt.contains(&rendered.len().to_string()), "{receipt}");
     assert!(receipt.contains("/tmp/bundle.json"), "{receipt}");
     assert!(receipt.contains("sha256 "), "{receipt}");
-    assert!(receipt.contains(&sha256_hex(rendered.as_bytes())), "{receipt}");
+    assert!(
+        receipt.contains(&sha256_hex(rendered.as_bytes())),
+        "{receipt}"
+    );
 }
 
 #[test]
@@ -40,13 +43,20 @@ fn the_digest_matches_an_independent_implementation() {
 fn a_digest_is_lowercase_hex_of_the_right_length() {
     let digest = sha256_hex(b"anything");
     assert_eq!(digest.len(), 64);
-    assert!(digest.chars().all(|ch| ch.is_ascii_hexdigit() && !ch.is_ascii_uppercase()));
+    assert!(
+        digest
+            .chars()
+            .all(|ch| ch.is_ascii_hexdigit() && !ch.is_ascii_uppercase())
+    );
 }
 
 #[test]
 fn the_bundle_digest_matches_its_rendering() {
     let bundle = plan().build();
-    assert_eq!(bundle.digest().expect("renders"), sha256_hex(bundle.to_json().expect("renders").as_bytes()));
+    assert_eq!(
+        bundle.digest().expect("renders"),
+        sha256_hex(bundle.to_json().expect("renders").as_bytes())
+    );
 }
 
 #[test]

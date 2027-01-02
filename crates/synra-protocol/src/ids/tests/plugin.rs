@@ -50,7 +50,10 @@ fn plugin_id_points_at_the_offending_character() {
 #[test]
 fn plugin_id_enforces_length() {
     let long = format!("@{}", "a".repeat(MAX_PLUGIN_ID_LEN));
-    assert!(matches!(PluginId::parse(&long), Err(IdError::TooLong { .. })));
+    assert!(matches!(
+        PluginId::parse(&long),
+        Err(IdError::TooLong { .. })
+    ));
 }
 
 #[test]

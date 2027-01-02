@@ -25,7 +25,7 @@ mod data;
 mod doctor;
 
 pub use commands::{dispatch, follow, follow_in};
-pub use data::{data_root, data_root_from, CommandOutcome, DATA_DIR_VAR};
+pub use data::{CommandOutcome, DATA_DIR_VAR, data_root, data_root_from};
 pub(crate) use doctor::doctor_outcome;
 
 // `no_kernel` used to live here: every command but `doctor` printed "no kernel is reachable". It is gone because the

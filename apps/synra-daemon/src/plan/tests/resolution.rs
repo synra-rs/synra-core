@@ -1,6 +1,8 @@
-use std::path::Path;
-use super::super::{DaemonPlan, PlanError, DEFAULT_DISCOVERY_PORT, DEFAULT_LISTEN_PORT, LOCK_FILE_NAME};
+use super::super::{
+    DEFAULT_DISCOVERY_PORT, DEFAULT_LISTEN_PORT, DaemonPlan, LOCK_FILE_NAME, PlanError,
+};
 use super::{options, root};
+use std::path::Path;
 
 #[test]
 fn a_plan_resolves_when_everything_is_usable() {

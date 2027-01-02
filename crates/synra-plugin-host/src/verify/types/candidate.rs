@@ -72,7 +72,10 @@ impl HostFacts {
     pub fn desktop() -> Self {
         Self {
             wit: host_world(),
-            actions: host_surface::CAPABILITIES.iter().map(|capability| (*capability).to_owned()).collect(),
+            actions: host_surface::CAPABILITIES
+                .iter()
+                .map(|capability| (*capability).to_owned())
+                .collect(),
             has_network: true,
             platform: "desktop".to_owned(),
         }

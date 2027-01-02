@@ -7,12 +7,17 @@ use super::{absolute, over_recorder};
 
 #[test]
 fn each_desktop_opens_a_url_with_its_own_program() {
-    for (desktop, program) in
-        [(Desktop::Linux, "xdg-open"), (Desktop::MacOs, "open"), (Desktop::Windows, "explorer")]
-    {
+    for (desktop, program) in [
+        (Desktop::Linux, "xdg-open"),
+        (Desktop::MacOs, "open"),
+        (Desktop::Windows, "explorer"),
+    ] {
         let (recorder, platform) = over_recorder(desktop);
         platform.open_url("https://example.com").expect("opened");
-        assert_eq!(recorder.commands(), vec![format!("{program} https://example.com")]);
+        assert_eq!(
+            recorder.commands(),
+            vec![format!("{program} https://example.com")]
+        );
     }
     assert_eq!(Desktop::Linux.as_str(), "linux");
 }
@@ -33,22 +38,37 @@ fn revealing_a_file_highlights_it_rather_than_opening_it() {
 
     let (recorder, platform) = over_recorder(Desktop::MacOs);
     platform.reveal_path(&file, Some(&root)).expect("revealed");
-    assert_eq!(recorder.commands(), vec![format!("open -R {}", file.display())]);
+    assert_eq!(
+        recorder.commands(),
+        vec![format!("open -R {}", file.display())]
+    );
 
     let (recorder, platform) = over_recorder(Desktop::Linux);
     platform.reveal_path(&file, Some(&root)).expect("revealed");
-    assert_eq!(recorder.commands(), vec![format!("xdg-open {}", file.display())]);
+    assert_eq!(
+        recorder.commands(),
+        vec![format!("xdg-open {}", file.display())]
+    );
 }
 
 #[test]
 fn a_url_the_policy_refuses_never_reaches_the_runner() {
     // ★ The order is the point. A check that ran after the launch would be a check that reported a window it had
     // already opened.
-    for url in ["javascript:alert(1)", "data:text/html,<script>", "file:///etc/passwd"] {
+    for url in [
+        "javascript:alert(1)",
+        "data:text/html,<script>",
+        "file:///etc/passwd",
+    ] {
         let (recorder, platform) = over_recorder(Desktop::Linux);
         let refused = platform.open_url(url);
         assert!(refused.is_err(), "{url} was accepted");
-        assert_eq!(recorder.count(), 0, "{url} ran a program anyway: {:?}", recorder.commands());
+        assert_eq!(
+            recorder.count(),
+            0,
+            "{url} ran a program anyway: {:?}",
+            recorder.commands()
+        );
     }
 
     // And a URL that is fine does reach it, so the check is not one that refuses everything.
@@ -64,16 +84,22 @@ fn a_path_the_policy_refuses_never_reaches_the_runner() {
     let sandbox = absolute("sandbox");
     let outside = if cfg!(windows) {
         std::path::PathBuf::from("C:\\Users\\someone\\.ssh\\id_ed25519")
-    }
-    else {
+    } else {
         std::path::PathBuf::from("/home/someone/.ssh/id_ed25519")
     };
     let refused = platform.reveal_path(&outside, Some(&sandbox));
     assert!(refused.is_err(), "{refused:?}");
-    assert_eq!(recorder.count(), 0, "a refused reveal ran a program: {:?}", recorder.commands());
+    assert_eq!(
+        recorder.count(),
+        0,
+        "a refused reveal ran a program: {:?}",
+        recorder.commands()
+    );
 
     let inside = sandbox.join("data").join("file.txt");
-    platform.reveal_path(&inside, Some(&sandbox)).expect("revealed");
+    platform
+        .reveal_path(&inside, Some(&sandbox))
+        .expect("revealed");
     assert_eq!(recorder.count(), 1);
 }
 
@@ -98,7 +124,10 @@ fn simulating_keys_is_refused_by_policy_before_the_rate_limit_or_the_runner() {
             .with_key_chord_interval(std::time::Duration::from_secs(3_600)),
     );
     platform.simulate_keys(&chord).expect("simulated");
-    assert!(matches!(platform.simulate_keys(&chord), Err(PlatformError::RateLimited { .. })));
+    assert!(matches!(
+        platform.simulate_keys(&chord),
+        Err(PlatformError::RateLimited { .. })
+    ));
     assert_eq!(
         recorder.commands(),
         [
@@ -118,7 +147,9 @@ fn a_chord_that_is_not_a_chord_is_refused_before_the_runner() {
     for chord in ["", "   ", "Ctrl+;", "a".repeat(200).as_str()] {
         let (recorder, platform) = over_recorder(Desktop::MacOs);
         let platform = platform.with_policies(Policies::new().with_simulate_keys(true));
-        let refused = chord.parse().and_then(|chord| platform.simulate_keys(&chord));
+        let refused = chord
+            .parse()
+            .and_then(|chord| platform.simulate_keys(&chord));
         assert!(refused.is_err(), "{chord:?} was accepted");
         assert_eq!(recorder.count(), 0, "{chord:?} ran a program");
     }
@@ -143,10 +174,15 @@ fn a_notification_over_the_length_limit_never_reaches_the_runner() {
 fn a_plugins_notification_text_is_an_argument_and_never_part_of_a_script() {
     // The macOS script is fixed; data follows the option terminator as separate argv values.
     let (recorder, platform) = over_recorder(Desktop::MacOs);
-    platform.notify("Title\" & (do shell script \"rm -rf /\") & \"", "Body").expect("notified");
+    platform
+        .notify("Title\" & (do shell script \"rm -rf /\") & \"", "Body")
+        .expect("notified");
     let command = recorder.commands().first().cloned().expect("a command");
     assert!(command.starts_with("osascript -e on run argv"), "{command}");
-    assert!(command.contains("item 1 of argv"), "the script reads its arguments: {command}");
+    assert!(
+        command.contains("item 1 of argv"),
+        "the script reads its arguments: {command}"
+    );
     // The title and the body are the last two arguments; the title carries the injection attempt.
     assert!(command.ends_with("Body"), "{command}");
     // ★ And what `osascript -e` is given as its *script* is three fixed fragments, the last of which ends at `end run`.

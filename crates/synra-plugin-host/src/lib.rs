@@ -45,7 +45,6 @@
 
 #![forbid(unsafe_code)]
 #![warn(missing_docs)]
-
 // Test code is exempt from the no-panic rules; see `synra-protocol` for the reasoning.
 #![cfg_attr(
     test,
@@ -63,17 +62,17 @@ pub mod component;
 pub mod engine;
 pub mod host_calls;
 
+pub mod host_surface;
 /// A [host_calls::Host] that refuses everything, for tests. Public so a crate can build a PluginSet in a test without
 /// copying ~170 lines of named refusals.
 pub mod testing;
-pub mod host_surface;
 
-#[cfg(test)]
-mod test_host;
 pub mod lifecycle;
 pub mod pool;
 pub mod quota;
 pub mod registry;
+#[cfg(test)]
+mod test_host;
 pub mod verify;
 
 /// The implemented host SDK version, independent of a plugin's requested compatibility floor.
@@ -83,17 +82,19 @@ pub use host_calls::{
     CallError, CallResult, Host, HostCalls, PlatformAction, implemented as implemented_calls,
 };
 pub use registry::{
-    DEFAULT_REGISTRY, Dist, FetchFailure, Integrity, MAX_PACKUMENT_BYTES, MAX_VERSIONS, PackagePattern, Packument,
-    RegistryConfig, RegistryMirror, SizeBlock, SynraBlock, VersionEntry, check_integrity,
+    DEFAULT_REGISTRY, Dist, FetchFailure, Integrity, MAX_PACKUMENT_BYTES, MAX_VERSIONS,
+    PackagePattern, Packument, RegistryConfig, RegistryMirror, SizeBlock, SynraBlock, VersionEntry,
+    check_integrity,
 };
 pub use verify::{
-    Candidate, DependencyGraph, HostFacts, Report as VerifyReport, Stage, Step, Verdict as VerifyVerdict, VerifyError,
-    host_world, verify as verify_package,
+    Candidate, DependencyGraph, HostFacts, Report as VerifyReport, Stage, Step,
+    Verdict as VerifyVerdict, VerifyError, host_world, verify as verify_package,
 };
 
 pub use engine::{
-    Backend, BackendError, BackendKind, CallBudget, CallOutcome, CompiledArtifact, CompileCache, Enforcement, Epoch,
-    EpochTicker, ExecutorRefusal, HostKind, PluginInstance, Scripted, ScriptedBackend, WasmBackend, WasmExecutor, Work,
+    Backend, BackendError, BackendKind, CallBudget, CallOutcome, CompileCache, CompiledArtifact,
+    Enforcement, Epoch, EpochTicker, ExecutorRefusal, HostKind, PluginInstance, Scripted,
+    ScriptedBackend, WasmBackend, WasmExecutor, Work,
 };
 /// The compiled form's own import and export tables, and a way to share a built engine.
 ///
@@ -106,13 +107,13 @@ pub use engine::{
 #[cfg(feature = "wasm-runtime")]
 pub use engine::{EngineArtifact, shared};
 pub use host_surface::{
-    HostGate, CAPABILITIES, EXPORTED_INTERFACES, HOST_FUNCTIONS, HOST_INTERFACE, PACKAGE, PACKAGE_VERSION,
-    gate, gated, is_declared_capability, permits, provided, provides, required_capabilities, undeclared_imports,
-    ungated,
+    CAPABILITIES, EXPORTED_INTERFACES, HOST_FUNCTIONS, HOST_INTERFACE, HostGate, PACKAGE,
+    PACKAGE_VERSION, gate, gated, is_declared_capability, permits, provided, provides,
+    required_capabilities, undeclared_imports, ungated,
 };
 pub use lifecycle::{
-    Consent, FailStage, Failed, InstallSource, Lifecycle, Move, MoveError, PluginSlot, Progress, Resolved, State,
-    StopRecord, Transition, TransitionError, UNSTABLE_THRESHOLD, Verified,
+    Consent, FailStage, Failed, InstallSource, Lifecycle, Move, MoveError, PluginSlot, Progress,
+    Resolved, State, StopRecord, Transition, TransitionError, UNSTABLE_THRESHOLD, Verified,
 };
 pub use pool::{
     IDLE_EVICT_AFTER, InstancePolicy, InstancePool, InstanceRecord, PoolRefusal, PoolReport,

@@ -69,7 +69,12 @@ impl SynraDb {
     ///
     /// [`DbError::Statement`] when the query is refused, or [`DbError::Row`] for a row the schema should not have
     /// allowed.
-    pub fn audit_trail_for(&self, plugin_id: &str, offset: u32, limit: u32) -> Result<Vec<AuditRecord>, DbError> {
+    pub fn audit_trail_for(
+        &self,
+        plugin_id: &str,
+        offset: u32,
+        limit: u32,
+    ) -> Result<Vec<AuditRecord>, DbError> {
         let sql = format!(
             "SELECT {} FROM plugin_audit WHERE plugin_id = ?1 ORDER BY at_ms DESC, id DESC LIMIT ?2 OFFSET ?3",
             columns::AUDIT.join(", ")
@@ -92,8 +97,13 @@ impl SynraDb {
     pub fn forget_audit_for(&self, plugin_id: &str) -> Result<usize, DbError> {
         timed_write!(self, "audit", {
             self.connection
-                .execute("DELETE FROM plugin_audit WHERE plugin_id = ?1", params![plugin_id])
-                .map_err(|error| DbError::Statement { why: error.to_string() })
+                .execute(
+                    "DELETE FROM plugin_audit WHERE plugin_id = ?1",
+                    params![plugin_id],
+                )
+                .map_err(|error| DbError::Statement {
+                    why: error.to_string(),
+                })
         })
     }
 
@@ -101,18 +111,30 @@ impl SynraDb {
     ///
     /// One place for the column order and the conversion: the whole trail and one plugin's trail differ only in the SQL,
     /// and two copies of this closure is how one of them starts reading a different column.
-    fn audit_rows(&self, sql: &str, params: &[&dyn rusqlite::ToSql]) -> Result<Vec<AuditRecord>, DbError> {
+    fn audit_rows(
+        &self,
+        sql: &str,
+        params: &[&dyn rusqlite::ToSql],
+    ) -> Result<Vec<AuditRecord>, DbError> {
         let mut statement = self
             .connection
             .prepare(sql)
-            .map_err(|error| DbError::Statement { why: error.to_string() })?;
+            .map_err(|error| DbError::Statement {
+                why: error.to_string(),
+            })?;
         let rows = statement
             .query_map(params, cursor::read_record)
-            .map_err(|error| DbError::Statement { why: error.to_string() })?
+            .map_err(|error| DbError::Statement {
+                why: error.to_string(),
+            })?
             .collect::<Result<Vec<Result<AuditRecord, RowError>>, _>>()
-            .map_err(|error| DbError::Statement { why: error.to_string() })?;
+            .map_err(|error| DbError::Statement {
+                why: error.to_string(),
+            })?;
 
-        rows.into_iter().collect::<Result<Vec<AuditRecord>, RowError>>().map_err(DbError::from)
+        rows.into_iter()
+            .collect::<Result<Vec<AuditRecord>, RowError>>()
+            .map_err(DbError::from)
     }
 
     /// How many calls are recorded.
@@ -124,7 +146,9 @@ impl SynraDb {
         let count: i64 = self
             .connection
             .query_row("SELECT COUNT(*) FROM plugin_audit", [], |row| row.get(0))
-            .map_err(|error| DbError::Statement { why: error.to_string() })?;
+            .map_err(|error| DbError::Statement {
+                why: error.to_string(),
+            })?;
         Ok(usize::try_from(count).unwrap_or(usize::MAX))
     }
 
@@ -146,8 +170,13 @@ impl SynraDb {
     pub fn forget_audit_before(&self, before_ms: i64) -> Result<usize, DbError> {
         timed_write!(self, "audit", {
             self.connection
-                .execute("DELETE FROM plugin_audit WHERE at_ms < ?1", params![before_ms])
-                .map_err(|error| DbError::Statement { why: error.to_string() })
+                .execute(
+                    "DELETE FROM plugin_audit WHERE at_ms < ?1",
+                    params![before_ms],
+                )
+                .map_err(|error| DbError::Statement {
+                    why: error.to_string(),
+                })
         })
     }
 }

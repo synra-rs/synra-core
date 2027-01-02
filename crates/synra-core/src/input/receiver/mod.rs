@@ -1,6 +1,6 @@
 use parking_lot::Mutex;
-use std::sync::atomic::AtomicBool;
 use std::sync::Arc;
+use std::sync::atomic::AtomicBool;
 use synra_platform::pointer::Factory;
 
 use super::Policy;

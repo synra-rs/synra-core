@@ -81,7 +81,9 @@ impl SynraDb {
         let mut statement = self
             .connection
             .prepare(&sql)
-            .map_err(|error| DbError::Statement { why: error.to_string() })?;
+            .map_err(|error| DbError::Statement {
+                why: error.to_string(),
+            })?;
         let rows = statement
             .query_map([], |row| {
                 Ok(IntentRecord::from_columns(
@@ -94,11 +96,17 @@ impl SynraDb {
                     row.get::<_, Option<String>>(6)?.as_deref(),
                 ))
             })
-            .map_err(|error| DbError::Statement { why: error.to_string() })?
+            .map_err(|error| DbError::Statement {
+                why: error.to_string(),
+            })?
             .collect::<Result<Vec<Result<IntentRecord, RowError>>, _>>()
-            .map_err(|error| DbError::Statement { why: error.to_string() })?;
+            .map_err(|error| DbError::Statement {
+                why: error.to_string(),
+            })?;
 
-        rows.into_iter().collect::<Result<Vec<IntentRecord>, RowError>>().map_err(DbError::from)
+        rows.into_iter()
+            .collect::<Result<Vec<IntentRecord>, RowError>>()
+            .map_err(DbError::from)
     }
 
     /// The intent raised under a peer's request, when there is one.
@@ -124,7 +132,9 @@ impl SynraDb {
         let mut statement = self
             .connection
             .prepare(&sql)
-            .map_err(|error| DbError::Statement { why: error.to_string() })?;
+            .map_err(|error| DbError::Statement {
+                why: error.to_string(),
+            })?;
         let mut rows = statement
             .query_map(params![origin_device, request_id], |row| {
                 Ok(IntentRecord::from_columns(
@@ -137,13 +147,17 @@ impl SynraDb {
                     row.get::<_, Option<String>>(6)?.as_deref(),
                 ))
             })
-            .map_err(|error| DbError::Statement { why: error.to_string() })?;
+            .map_err(|error| DbError::Statement {
+                why: error.to_string(),
+            })?;
 
         match rows.next() {
             None => Ok(None),
             Some(row) => {
                 let record = row
-                    .map_err(|error| DbError::Statement { why: error.to_string() })?
+                    .map_err(|error| DbError::Statement {
+                        why: error.to_string(),
+                    })?
                     .map_err(DbError::from)?;
                 Ok(Some(record))
             }
@@ -159,7 +173,9 @@ impl SynraDb {
         let count: i64 = self
             .connection
             .query_row("SELECT COUNT(*) FROM intents", [], |row| row.get(0))
-            .map_err(|error| DbError::Statement { why: error.to_string() })?;
+            .map_err(|error| DbError::Statement {
+                why: error.to_string(),
+            })?;
         Ok(usize::try_from(count).unwrap_or(usize::MAX))
     }
 
@@ -198,9 +214,8 @@ impl SynraDb {
             .map(|position| format!("?{position}"))
             .collect::<Vec<String>>()
             .join(", ");
-        let sql = format!(
-            "DELETE FROM intents WHERE state IN ({placeholders}) AND updated_ms < ?1"
-        );
+        let sql =
+            format!("DELETE FROM intents WHERE state IN ({placeholders}) AND updated_ms < ?1");
 
         let mut values: Vec<&dyn rusqlite::ToSql> = Vec::with_capacity(finished.len() + 1);
         values.push(&before_ms);
@@ -211,7 +226,9 @@ impl SynraDb {
         timed_write!(self, "intent", {
             self.connection
                 .execute(&sql, values.as_slice())
-                .map_err(|error| DbError::Statement { why: error.to_string() })
+                .map_err(|error| DbError::Statement {
+                    why: error.to_string(),
+                })
         })
     }
 }

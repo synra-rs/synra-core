@@ -42,5 +42,3 @@ impl Request {
         matches!(self, Self::Hello { .. })
     }
 }
-
-

@@ -1,6 +1,6 @@
-use core::time::Duration;
-use crate::limits;
 use super::super::ScanBudget;
+use crate::limits;
+use core::time::Duration;
 
 #[test]
 fn the_default_scan_budget_is_self_consistent() {

@@ -22,7 +22,10 @@ pub const MAX_CLOCK_SKEW_SECS: u64 = 60;
 /// internet is exactly the device whose clock is wrong and exactly the one where a diagnosis is needed.
 #[must_use]
 pub fn probe_clock_sanity() -> ProbeResult {
-    let now = SystemTime::now().duration_since(UNIX_EPOCH).map(|d| d.as_secs()).unwrap_or(0);
+    let now = SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .map(|d| d.as_secs())
+        .unwrap_or(0);
 
     if now == 0 {
         return ProbeResult::fail(
@@ -54,7 +57,10 @@ pub fn probe_clock_sanity() -> ProbeResult {
 #[must_use]
 pub fn probe_webview_version(host: &HostFacts) -> ProbeResult {
     let Some(version) = &host.webview_version else {
-        return ProbeResult::unknown("webview_version", "the host did not report a WebView version");
+        return ProbeResult::unknown(
+            "webview_version",
+            "the host did not report a WebView version",
+        );
     };
 
     let major = version
@@ -79,7 +85,6 @@ pub fn probe_webview_version(host: &HostFacts) -> ProbeResult {
         ),
     }
 }
-
 
 /// Whether the Wasm runtime initialised.
 #[must_use]

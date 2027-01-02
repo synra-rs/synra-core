@@ -1,6 +1,8 @@
-use std::path::Path;
-use super::super::{CrashStore, CRASH_DIR, MAX_REPORTS, SAFE_MODE_THRESHOLD, StartupVerdict, now_ms};
+use super::super::{
+    CRASH_DIR, CrashStore, MAX_REPORTS, SAFE_MODE_THRESHOLD, StartupVerdict, now_ms,
+};
 use super::{report, test_suffix};
+use std::path::Path;
 
 #[test]
 fn three_crashes_in_the_same_millisecond_are_three_reports() {
@@ -43,7 +45,10 @@ fn three_crashes_in_the_same_millisecond_are_three_reports() {
     );
 
     // The files are distinct on disk too, so the count is not an artefact of reading one file repeatedly.
-    let files = std::fs::read_dir(&dir).expect("the directory").filter_map(Result::ok).count();
+    let files = std::fs::read_dir(&dir)
+        .expect("the directory")
+        .filter_map(Result::ok)
+        .count();
     assert_eq!(files, SAFE_MODE_THRESHOLD, "one file per report");
 
     let _ = std::fs::remove_dir_all(&dir);
@@ -95,7 +100,9 @@ fn an_unreadable_report_is_skipped_rather_than_failing_the_read() {
     let _ = std::fs::remove_dir_all(&dir);
     std::fs::create_dir_all(&dir).expect("creates");
 
-    store.write(&report(1_000, Some("a.rs:1:1"))).expect("writes");
+    store
+        .write(&report(1_000, Some("a.rs:1:1")))
+        .expect("writes");
     std::fs::write(dir.join("crash-2000.json"), b"{ this is not json").expect("writes a bad file");
 
     let read = store.read_all();
@@ -120,7 +127,10 @@ fn the_store_keeps_only_the_most_recent_reports() {
     let read = store.read_all();
     assert!(read.len() <= MAX_REPORTS, "held {} reports", read.len());
     // The survivors are the newest, because the file names carry the timestamp.
-    assert_eq!(read.last().map(|r| r.at_ms), Some((MAX_REPORTS as i64 + 4) * 1_000));
+    assert_eq!(
+        read.last().map(|r| r.at_ms),
+        Some((MAX_REPORTS as i64 + 4) * 1_000)
+    );
 
     let _ = std::fs::remove_dir_all(&dir);
 }

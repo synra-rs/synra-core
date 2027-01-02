@@ -31,7 +31,10 @@ pub fn sign_plugin(args: &crate::args::SignArgs) -> Result<Outcome, String> {
 
     if let Some(signature_path) = &args.verify {
         let document = std::fs::read_to_string(signature_path).map_err(|error| {
-            format!("the signature at {} could not be read: {error}", signature_path.display())
+            format!(
+                "the signature at {} could not be read: {error}",
+                signature_path.display()
+            )
         })?;
 
         // ★ The trust store is **empty** here, and that is the honest answer for this command: an author checking
@@ -73,7 +76,9 @@ pub fn sign_plugin(args: &crate::args::SignArgs) -> Result<Outcome, String> {
     }
 
     let Some(key_path) = &args.key else {
-        return Err("a signature needs `--key <path>`, or `--generate-key` to make one first".to_owned());
+        return Err(
+            "a signature needs `--key <path>`, or `--generate-key` to make one first".to_owned(),
+        );
     };
     let key = crate::sign::SigningKeyFile::read(key_path).map_err(|error| error.to_string())?;
     let signature = key.sign(&content, &signed_at_now());
@@ -104,5 +109,3 @@ fn signed_at_now() -> String {
         .unwrap_or(0);
     format!("unix-ms:{millis}")
 }
-
-

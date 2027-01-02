@@ -115,17 +115,18 @@ impl SynraDb {
     /// [`DbError::Statement`] if authority cannot be read.
     pub fn plugin_authority(&self, plugin_id: &str) -> Result<Option<PluginAuthority>, DbError> {
         self.connection
-            .prepare_cached("SELECT authority_revision, enabled, trusted FROM plugins WHERE plugin_id = ?1")
-            .and_then(|mut query| query.query_row(
-                params![plugin_id],
-                |row| {
+            .prepare_cached(
+                "SELECT authority_revision, enabled, trusted FROM plugins WHERE plugin_id = ?1",
+            )
+            .and_then(|mut query| {
+                query.query_row(params![plugin_id], |row| {
                     Ok(PluginAuthority {
                         revision: row.get(0)?,
                         enabled: row.get(1)?,
                         trusted: row.get(2)?,
                     })
-                },
-            ))
+                })
+            })
             .optional()
             .map_err(|error| DbError::Statement {
                 why: error.to_string(),

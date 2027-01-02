@@ -2,10 +2,10 @@
 
 use std::collections::{BTreeMap, HashMap, HashSet};
 
-use super::errors::SignatureError;
-use super::file::{Fingerprint, VerifyOutcome, SignatureFile};
-use super::subject::SigningSubject;
 use super::super::manifest::Manifest;
+use super::errors::SignatureError;
+use super::file::{Fingerprint, SignatureFile, VerifyOutcome};
+use super::subject::SigningSubject;
 
 /// How much a device trusts a plugin's publisher.
 ///
@@ -92,7 +92,9 @@ pub enum Untrusted {
 impl std::fmt::Display for Untrusted {
     fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         match self {
-            Self::Revoked { reason } => write!(formatter, "the publisher's key was revoked: {reason}"),
+            Self::Revoked { reason } => {
+                write!(formatter, "the publisher's key was revoked: {reason}")
+            }
             Self::KeyChanged { known, presented } => write!(
                 formatter,
                 "this publisher is known with key {known}, and this package is signed with {presented}"
@@ -246,12 +248,19 @@ impl PublisherTrustStore {
     #[must_use]
     pub fn classify(&self, publisher_id: &str, fingerprint: &Fingerprint) -> PluginTrust {
         if let Some(reason) = self.revocation_reasons.get(fingerprint) {
-            return PluginTrust::Untrusted { why: Untrusted::Revoked { reason: reason.clone() } };
+            return PluginTrust::Untrusted {
+                why: Untrusted::Revoked {
+                    reason: reason.clone(),
+                },
+            };
         }
         match self.trusted.get(publisher_id) {
             Some(known) if known == fingerprint => PluginTrust::TrustedPublisher,
             Some(known) => PluginTrust::Untrusted {
-                why: Untrusted::KeyChanged { known: known.clone(), presented: fingerprint.clone() },
+                why: Untrusted::KeyChanged {
+                    known: known.clone(),
+                    presented: fingerprint.clone(),
+                },
             },
             None => PluginTrust::UnknownPublisher,
         }
@@ -263,5 +272,3 @@ impl PublisherTrustStore {
         PluginTrust::Unsigned
     }
 }
-
-

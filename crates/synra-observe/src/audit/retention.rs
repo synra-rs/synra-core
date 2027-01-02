@@ -15,7 +15,9 @@ pub struct Retention {
 
 impl Default for Retention {
     fn default() -> Self {
-        Self { days: DEFAULT_RETENTION_DAYS }
+        Self {
+            days: DEFAULT_RETENTION_DAYS,
+        }
     }
 }
 

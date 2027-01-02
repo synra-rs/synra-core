@@ -1,5 +1,5 @@
-use crate::ids::{DeviceId, RequestId};
 use super::PlatformKind;
+use crate::ids::{DeviceId, RequestId};
 
 /// How a session ended.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -52,7 +52,11 @@ impl OutstandingRequests {
     /// Tracks up to `capacity` requests within `window_ms`.
     #[must_use]
     pub fn new(capacity: usize, window_ms: i64) -> Self {
-        Self { entries: Vec::new(), capacity: capacity.max(1), window_ms }
+        Self {
+            entries: Vec::new(),
+            capacity: capacity.max(1),
+            window_ms,
+        }
     }
 
     /// Records a request as sent, at `now_ms`.

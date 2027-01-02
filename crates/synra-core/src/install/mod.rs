@@ -33,15 +33,15 @@ mod writing;
 pub use archive::{artifact_names, check_archive_target, package_directory};
 pub use automatic::{PreparedUpdate, prepare_automatic_update};
 pub use directory::{from_directory, update_from_directory};
+pub use local::{PackageSource, review_package};
 pub use package::{
     UnpackedTarball, from_package, package_manifest, unpack_published_tarball, update_from_package,
 };
-pub use replacement::{PreparedReplacement, prepare_replacement};
-pub use local::{PackageSource, review_package};
-pub use review::ReviewedPackage;
+pub(crate) use recovery::initial::install_pending;
 pub use recovery::recover_installations;
 pub use recovery::removal::{Uninstalled, uninstall_disabled};
-pub(crate) use recovery::initial::install_pending;
+pub use replacement::{PreparedReplacement, prepare_replacement};
+pub use review::ReviewedPackage;
 
 pub(crate) use archive::{discard, discard_unpacked, is_artifact_path};
 pub(crate) use directory::{Prepared, prepare};

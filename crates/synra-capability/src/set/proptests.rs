@@ -11,11 +11,17 @@ fn arbitrary_capability_text() -> impl Strategy<Value = String> {
     (
         prop::sample::select(vec!["log", "device", "network", "fs", "ui", "platform"]),
         prop::sample::select(vec![
-            "debug", "info", "list", "send", "fetch", "read", "write", "page", "open-url",
-            "*", "**",
+            "debug", "info", "list", "send", "fetch", "read", "write", "page", "open-url", "*",
+            "**",
         ]),
         proptest::option::of(prop::sample::select(vec![
-            "@a", "@b", "api.x.com", "api.y.com", "/data/**", "/cache/*", "page",
+            "@a",
+            "@b",
+            "api.x.com",
+            "api.y.com",
+            "/data/**",
+            "/cache/*",
+            "page",
         ])),
     )
         .prop_map(|(domain, second, qualifier)| match qualifier {

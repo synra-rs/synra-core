@@ -1,10 +1,10 @@
+use super::super::{DiscoverySocket, SocketError};
+use super::{A, B, loopback};
+use crate::test_support::{announcement, device};
 use std::net::{IpAddr, Ipv4Addr, SocketAddr};
 use std::time::Duration;
 use synra_protocol::discovery::{DiscoveryDatagram, OfflineAnnouncement};
 use synra_protocol::limits;
-use crate::test_support::{announcement, device};
-use super::super::{DiscoverySocket, SocketError};
-use super::{A, B, loopback};
 
 #[test]
 fn a_socket_binds_and_reports_where_it_is() {

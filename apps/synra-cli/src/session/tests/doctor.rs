@@ -18,7 +18,10 @@ fn the_bundle_flag_writes_the_file_it_names() {
 
     match outcome {
         CommandOutcome::Lines(lines) => {
-            assert!(lines[0].contains("wrote"), "the answer says what it did: {lines:?}");
+            assert!(
+                lines[0].contains("wrote"),
+                "the answer says what it did: {lines:?}"
+            );
             assert!(lines[0].contains("bundle.json"), "and where: {lines:?}");
         }
         other => panic!("expected lines, got {other:?}"),
@@ -29,7 +32,9 @@ fn the_bundle_flag_writes_the_file_it_names() {
     // The probes are the section this command has, and they are in it.
     let sections = parsed["sections"].as_array().expect("a section list");
     assert!(
-        sections.iter().any(|section| section.as_str() == Some("probes")),
+        sections
+            .iter()
+            .any(|section| section.as_str() == Some("probes")),
         "the probes went in: {sections:?}"
     );
     assert!(parsed["probes"].is_array(), "with their results");
@@ -37,7 +42,10 @@ fn the_bundle_flag_writes_the_file_it_names() {
     // ★ And the file carries the list of what is never included, so a maintainer reads the same promise the consent
     // screen would have shown rather than having to trust that it said so.
     let excluded = parsed["excluded"].as_array().expect("an exclusion list");
-    assert!(!excluded.is_empty(), "the exclusions are in the file: {excluded:?}");
+    assert!(
+        !excluded.is_empty(),
+        "the exclusions are in the file: {excluded:?}"
+    );
 
     let _ = std::fs::remove_dir_all(&directory);
 }
@@ -73,7 +81,10 @@ fn the_doctor_runs_and_reports() {
     let outcome = dispatch(&cli(&["synra", "doctor"]));
     match outcome {
         CommandOutcome::Lines(lines) => {
-            assert!(lines.len() > 1, "the report should have a header and at least one probe: {lines:?}");
+            assert!(
+                lines.len() > 1,
+                "the report should have a header and at least one probe: {lines:?}"
+            );
             assert!(lines[0].contains("synra"), "{:?}", lines[0]);
             // The header names the directory that was probed, so a user can see that `doctor` looked where the
             // kernel would.
@@ -89,7 +100,11 @@ fn the_doctor_serialises_when_asked() {
     match outcome {
         CommandOutcome::Json { body, .. } => {
             let value: serde_json::Value = serde_json::from_str(&body).expect("valid JSON");
-            assert!(value["probes"].as_array().is_some_and(|probes| !probes.is_empty()));
+            assert!(
+                value["probes"]
+                    .as_array()
+                    .is_some_and(|probes| !probes.is_empty())
+            );
             assert!(value["host"]["kernelVersion"].is_string());
         }
         other => panic!("expected JSON, got {other:?}"),
@@ -109,7 +124,10 @@ fn a_quiet_doctor_shows_only_failures() {
     match outcome {
         CommandOutcome::Lines(lines) => {
             assert!(!lines.is_empty(), "nothing was printed at all");
-            assert!(lines[0].contains("synra"), "the header is missing: {lines:?}");
+            assert!(
+                lines[0].contains("synra"),
+                "the header is missing: {lines:?}"
+            );
             assert!(
                 !lines.iter().any(|line| line.contains(" ok,")),
                 "a tally reached a failures-only report: {lines:?}"
@@ -119,9 +137,7 @@ fn a_quiet_doctor_shows_only_failures() {
                 // healthy machine gets instead of silence — which is the difference between "nothing is wrong"
                 // and "the command did not run".
                 assert!(
-                    line.starts_with("FAIL")
-                        || line.starts_with("      ")
-                        || line == "no failures",
+                    line.starts_with("FAIL") || line.starts_with("      ") || line == "no failures",
                     "a non-failure reached the output: {line:?}"
                 );
             }

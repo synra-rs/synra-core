@@ -33,9 +33,9 @@ fn hosts() -> HostFacts {
     }
 }
 
-mod report;
-mod network;
-mod storage;
 mod host;
+mod network;
 mod plugins;
+mod report;
+mod storage;
 mod suite;

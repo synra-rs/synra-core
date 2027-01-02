@@ -1,6 +1,6 @@
 use synra_protocol::inbound::ShareItem;
-use synra_store::records::IntentRecord;
 use synra_store::SynraDb;
+use synra_store::records::IntentRecord;
 
 use super::*;
 use crate::intent::types::{Choice, IntentSource};
@@ -47,7 +47,10 @@ fn an_intent_survives_a_round_trip_through_the_store() {
 
     let found = after.get(id).expect("the same intent");
     assert_eq!(found.id, before.get(id).expect("still there").id);
-    assert_eq!(found.created_at_ms, 1_000, "the raising time, not the writing time");
+    assert_eq!(
+        found.created_at_ms, 1_000,
+        "the raising time, not the writing time"
+    );
     assert_eq!(found.state.kind(), "matching", "and the state it was in");
 }
 
@@ -89,7 +92,8 @@ fn a_second_restore_names_the_duplicate_rather_than_rolling_the_intent_back() {
     let db = database();
     let mut board = Board::new();
     let id = raised(&mut board, 1_000);
-    db.save_intent(&record_of(&board, id, 1_000).expect("a row")).expect("stored");
+    db.save_intent(&record_of(&board, id, 1_000).expect("a row"))
+        .expect("stored");
 
     let first = restore(&mut board, &db).expect("readable");
     assert_eq!(first.restored, 0);
@@ -109,17 +113,30 @@ fn only_finished_intents_past_the_window_are_collected() {
     let old = raised(&mut board, 1_000);
     let recent = raised(&mut board, 1_000);
     let live = raised(&mut board, 1_000);
-    board.cancel(old, "the user changed their mind").expect("finished");
-    board.cancel(recent, "the user changed their mind").expect("finished");
-    db.save_intent(&record_of(&board, old, 8_000).expect("a row")).expect("stored");
-    db.save_intent(&record_of(&board, recent, 9_500).expect("a row")).expect("stored");
-    db.save_intent(&record_of(&board, live, 1_000).expect("a row")).expect("stored");
+    board
+        .cancel(old, "the user changed their mind")
+        .expect("finished");
+    board
+        .cancel(recent, "the user changed their mind")
+        .expect("finished");
+    db.save_intent(&record_of(&board, old, 8_000).expect("a row"))
+        .expect("stored");
+    db.save_intent(&record_of(&board, recent, 9_500).expect("a row"))
+        .expect("stored");
+    db.save_intent(&record_of(&board, live, 1_000).expect("a row"))
+        .expect("stored");
 
     let removed = collect(&db, 1_000, 10_000).expect("collects");
     assert_eq!(removed, 1, "only the finished intent past the window");
     let left = db.load_intents().expect("readable");
-    assert!(left.iter().any(|row| row.intent_id == live.to_string()), "work in flight stays");
-    assert!(left.iter().any(|row| row.intent_id == recent.to_string()), "a recent result stays");
+    assert!(
+        left.iter().any(|row| row.intent_id == live.to_string()),
+        "work in flight stays"
+    );
+    assert!(
+        left.iter().any(|row| row.intent_id == recent.to_string()),
+        "a recent result stays"
+    );
 }
 
 /// A dispatched intent, as a peer's request or a remote decision would leave one.
@@ -158,14 +175,20 @@ fn a_dispatch_nobody_answered_ends_after_the_late_answer_window() {
     let expired = expire_unanswered(&mut board, 1_000 + crate::late_queue::MAX_AGE_MS);
     assert_eq!(expired, vec![id]);
     assert!(
-        matches!(board.get(id).expect("there").state, IntentState::TimedOut { .. }),
+        matches!(
+            board.get(id).expect("there").state,
+            IntentState::TimedOut { .. }
+        ),
         "the dispatch ends as unanswered, not failed: the action may have run over there"
     );
 
     // ★ And it is not rolled back by a second sweep. Moving a final intent to `TimedOut` would erase an outcome the far
     // side did report, which is the one thing a late answer must never do.
     assert!(expire_unanswered(&mut board, i64::MAX).is_empty());
-    assert!(matches!(board.get(id).expect("there").state, IntentState::TimedOut { .. }));
+    assert!(matches!(
+        board.get(id).expect("there").state,
+        IntentState::TimedOut { .. }
+    ));
 }
 
 #[test]
@@ -177,5 +200,8 @@ fn an_intent_that_already_ended_is_never_turned_into_an_unanswered_one() {
         .expect("ended");
 
     assert!(expire_unanswered(&mut board, i64::MAX).is_empty());
-    assert!(matches!(board.get(id).expect("there").state, IntentState::Succeeded { .. }));
+    assert!(matches!(
+        board.get(id).expect("there").state,
+        IntentState::Succeeded { .. }
+    ));
 }

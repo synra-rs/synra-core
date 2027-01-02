@@ -64,8 +64,12 @@ fn free_space_names_a_figure_for_the_volume_the_path_is_on() {
     // receiver's disk gate refused three tests with "this host did not report the free space".
     //
     // Asked for the figure now, because there is no honest reason for a real directory on a real volume to be an unknown.
-    let bytes = free_space(&dir).expect("a real directory on a real volume has a free-space figure");
-    assert!(bytes > 0, "a mounted volume reporting no free space at all: {bytes}");
+    let bytes =
+        free_space(&dir).expect("a real directory on a real volume has a free-space figure");
+    assert!(
+        bytes > 0,
+        "a mounted volume reporting no free space at all: {bytes}"
+    );
     // And a path that does not exist must not panic: the probe runs on directories a user may have deleted between the
     // call and the check. Either answer is fine here — the parent's volume or nothing — so the call itself is the
     // assertion. Written as a call and not as `assert!(x.is_none() || true)`, which was the first thing I typed and is a

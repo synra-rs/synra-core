@@ -29,7 +29,11 @@ fn a_plugin_name_is_a_key_rather_than_a_path() {
             .collect();
         assert_eq!(entries.len(), stored, "{name} produced more than one entry");
         for written in &entries {
-            assert_eq!(written.parent(), Some(dir.path()), "{name} was written outside the cache");
+            assert_eq!(
+                written.parent(),
+                Some(dir.path()),
+                "{name} was written outside the cache"
+            );
             assert!(written.is_file(), "{name} did not produce a file");
         }
 
@@ -50,11 +54,17 @@ fn two_names_that_would_escape_the_same_way_do_not_share_an_entry() {
 
     let names = ["a/b", "a_b", "a.b", "a b", "a%2Fb"];
     for (index, name) in names.iter().enumerate() {
-        cache.store(name, &format!("document {index}"), 1_000).expect("a store");
+        cache
+            .store(name, &format!("document {index}"), 1_000)
+            .expect("a store");
     }
     for (index, name) in names.iter().enumerate() {
         let loaded = cache.load(name, 1_000).expect("a load").expect("an entry");
-        assert_eq!(loaded.text(), format!("document {index}"), "{name} shares an entry");
+        assert_eq!(
+            loaded.text(),
+            format!("document {index}"),
+            "{name} shares an entry"
+        );
     }
 }
 
@@ -72,7 +82,10 @@ fn a_name_too_long_to_cache_is_refused_with_the_numbers() {
     let long = "x".repeat(300);
     let error = cache.store(&long, "a document", 0).expect_err("too long");
     let text = error.to_string();
-    assert!(text.contains("315"), "the name plus the prefix and extension: {text}");
+    assert!(
+        text.contains("315"),
+        "the name plus the prefix and extension: {text}"
+    );
     assert!(text.contains("255"), "{text}");
 
     // And a name that fits still works, so the limit is not simply refusing everything.

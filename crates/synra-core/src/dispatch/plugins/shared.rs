@@ -1,8 +1,10 @@
 //! Each loaded generation owns one serial guest lane. Never wait for the
 //! registry from inside a lane. Lifecycle operations can then drain a lane
 //! before releasing the generation's resources.
-use super::{Arc, AuditSink, Backend, CallBudget, CallOutcome, ChangeSink, HealthSink, Loaded,
-    Mutex, PluginId, PluginSet, PluginSetError};
+use super::{
+    Arc, AuditSink, Backend, CallBudget, CallOutcome, ChangeSink, HealthSink, Loaded, Mutex,
+    PluginId, PluginSet, PluginSetError,
+};
 use parking_lot::MutexGuard;
 use synra_plugin_host::Work;
 use synra_protocol::TraceId;
@@ -14,7 +16,10 @@ pub(super) struct Slot {
 
 impl Slot {
     pub(super) fn new(version: String, loaded: Loaded) -> Self {
-        Self { version, guest: Arc::new(Mutex::new(loaded)) }
+        Self {
+            version,
+            guest: Arc::new(Mutex::new(loaded)),
+        }
     }
 
     pub(super) fn wait(&self) {
@@ -54,7 +59,9 @@ impl PluginSet {
     pub fn ready<'a>(shared: &'a Mutex<Self>, id: &PluginId) -> MutexGuard<'a, Self> {
         loop {
             let set = shared.lock();
-            let Some(slot) = set.loaded.get(id) else { return set; };
+            let Some(slot) = set.loaded.get(id) else {
+                return set;
+            };
             if slot.guest.try_lock().is_some() {
                 return set;
             }
@@ -77,7 +84,10 @@ impl PluginSet {
         now_ms: u64,
         trace: Option<TraceId>,
     ) -> Result<CallOutcome, PluginSetError> {
-        let slot = set.loaded.get(id).ok_or_else(|| PluginSetError::NotLoaded { id: id.clone() })?;
+        let slot = set
+            .loaded
+            .get(id)
+            .ok_or_else(|| PluginSetError::NotLoaded { id: id.clone() })?;
         let guest = Arc::clone(&slot.guest);
         let mut loaded = guest.lock();
         let runner = Runner::from(&*set);

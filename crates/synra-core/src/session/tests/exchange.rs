@@ -45,7 +45,10 @@ fn a_file_moves_from_one_side_to_the_other() {
 
     complete(&mut side_a, &transfer, trace, 0).expect("completes");
     match receiving.absorb(&mut side_b, 0, later()).expect("absorbs") {
-        Received::Verified { transfer_id, digest } => {
+        Received::Verified {
+            transfer_id,
+            digest,
+        } => {
             assert_eq!(transfer_id, transfer.transfer_id());
             assert_eq!(digest, transfer.digest().encoded());
         }

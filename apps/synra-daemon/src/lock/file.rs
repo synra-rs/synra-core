@@ -88,8 +88,10 @@ impl ClaimFile {
 /// [`LockError::Unreadable`] when the directory cannot be made or the file cannot be written. A daemon that cannot
 /// write its claim must not start: it would be running while believing it holds a claim it does not.
 pub fn write_claim(path: &Path, pid: u32, now_ms: u64) -> Result<LockFile, LockError> {
-    let refuse =
-        |reason: String| LockError::Unreadable { path: path.display().to_string(), reason };
+    let refuse = |reason: String| LockError::Unreadable {
+        path: path.display().to_string(),
+        reason,
+    };
 
     if let Some(parent) = path.parent() {
         std::fs::create_dir_all(parent)
@@ -151,7 +153,11 @@ pub fn encode_claim(lock: &LockFile, path: &Path) -> Result<String, LockError> {
     })
 }
 
-pub(crate) fn write_claim_file(path: &Path, lock: &LockFile, failure: &str) -> Result<(), LockError> {
+pub(crate) fn write_claim_file(
+    path: &Path,
+    lock: &LockFile,
+    failure: &str,
+) -> Result<(), LockError> {
     std::fs::write(path, encode_claim(lock, path)?).map_err(|error| LockError::Unreadable {
         path: path.display().to_string(),
         reason: format!("{failure}: {error}"),

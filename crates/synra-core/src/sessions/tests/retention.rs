@@ -1,9 +1,9 @@
-use synra_protocol::session::PlatformKind;
 use super::super::identity::SessionKey;
 use super::super::record::PeerSession;
 use super::super::registry::{RegistryError, RegistryEvent, SessionRegistry};
 use super::super::state::{ClosureReason, LinkState};
-use super::{DEV_A, SESSION_TWO, device, session_id, opened, agreed};
+use super::{DEV_A, SESSION_TWO, agreed, device, opened, session_id};
+use synra_protocol::session::PlatformKind;
 
 #[test]
 fn a_closed_session_is_kept_until_it_is_forgotten() {
@@ -11,11 +11,23 @@ fn a_closed_session_is_kept_until_it_is_forgotten() {
     // thing that knew. Keeping it until the caller removes it is what makes that answerable.
     let mut registry = SessionRegistry::new();
     let key = opened(&mut registry, "a", 0);
-    registry.close(key, ClosureReason::TransportFailed { why: "reset".to_owned() }, 100);
+    registry.close(
+        key,
+        ClosureReason::TransportFailed {
+            why: "reset".to_owned(),
+        },
+        100,
+    );
 
     assert_eq!(registry.len(), 1);
     let forgotten = registry.forget(key).expect("forget");
-    assert!(forgotten.closure().expect("reason").explain().contains("reset"));
+    assert!(
+        forgotten
+            .closure()
+            .expect("reason")
+            .explain()
+            .contains("reset")
+    );
     assert!(registry.is_empty());
     assert!(registry.live_for(device(DEV_A)).is_none());
 }
@@ -67,8 +79,15 @@ fn forgetting_every_closed_session_removes_their_live_entries() {
         PlatformKind::Desktop,
         200,
     );
-    assert!(!events.iter().any(|event| matches!(event, RegistryEvent::Replaced { .. })));
-    assert_eq!(registry.get(new).expect("new").state(), LinkState::Connecting);
+    assert!(
+        !events
+            .iter()
+            .any(|event| matches!(event, RegistryEvent::Replaced { .. }))
+    );
+    assert_eq!(
+        registry.get(new).expect("new").state(),
+        LinkState::Connecting
+    );
 }
 
 #[test]

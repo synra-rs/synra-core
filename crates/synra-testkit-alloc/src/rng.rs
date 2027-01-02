@@ -13,7 +13,13 @@ impl SeededRng {
     #[must_use]
     pub const fn new(seed: u64) -> Self {
         // A zero state is a fixed point of the mixing below, so it is replaced rather than accepted.
-        Self { state: if seed == 0 { 0x9E37_79B9_7F4A_7C15 } else { seed } }
+        Self {
+            state: if seed == 0 {
+                0x9E37_79B9_7F4A_7C15
+            } else {
+                seed
+            },
+        }
     }
 
     /// The next value.

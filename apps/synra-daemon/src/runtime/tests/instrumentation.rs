@@ -42,7 +42,6 @@ fn a_share_nothing_can_answer_is_counted_as_refused() {
     }
 }
 
-
 #[test]
 fn a_store_write_is_counted_with_its_kind() {
     // ★ The store reports a write to the host that installed an observer, and the daemon's install is the same function

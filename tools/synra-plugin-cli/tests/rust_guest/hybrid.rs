@@ -80,7 +80,10 @@ fn a_real_component_installs_and_a_web_rebuild_preserves_the_previous_generation
         synra_plugin_host::verify::HostFacts::desktop(),
     )
     .unwrap();
-    assert_eq!(std::fs::read(installed.path.join("plugin.wasm")).unwrap(), component);
+    assert_eq!(
+        std::fs::read(installed.path.join("plugin.wasm")).unwrap(),
+        component
+    );
     assert!(!installed.path.join("ui").exists());
     assert_eq!(db.plugins().unwrap().len(), 1);
     let extracted = unpacked.path().to_path_buf();
@@ -111,7 +114,10 @@ fn a_real_component_installs_and_a_web_rebuild_preserves_the_previous_generation
     std::fs::write(root.join("manifest.json"), &manifest).unwrap();
     let (status, log) = build();
     assert!(status.success(), "{log}");
-    assert_eq!(std::fs::read(output.join("plugin.wasm")).unwrap(), component);
+    assert_eq!(
+        std::fs::read(output.join("plugin.wasm")).unwrap(),
+        component
+    );
     assert!(
         !output.join("signature.json").exists(),
         "a new generation must not retain a stale signature"

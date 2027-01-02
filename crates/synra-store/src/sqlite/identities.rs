@@ -117,9 +117,6 @@ mod tests {
             .unwrap()
     }
 
-
-
-
     #[test]
     fn metadata_updates_cannot_replace_the_stable_device_id() {
         let db = initialized();
@@ -129,7 +126,6 @@ mod tests {
         db.write_identity(&same).unwrap();
         assert_eq!(db.identity().unwrap().unwrap(), same);
     }
-
 
     #[test]
     fn concurrent_initial_claims_both_observe_one_durable_identity() {

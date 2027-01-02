@@ -71,7 +71,4 @@ pub use run::{Outcome, build_plugin, new_plugin, sign_plugin, verify_plugin};
 pub use sign::{SignError, SignedContent, SigningKeyFile};
 pub use template::{Scaffold, ScaffoldError, ScaffoldFile, TemplateKind};
 pub use upload::{UploadStep, upload_plugin};
-pub use verify::{
-    ComponentInfo, Finding, MAX_WASM_BYTES, Target, Verdict,
-    VerifyReport, verify,
-};
+pub use verify::{ComponentInfo, Finding, MAX_WASM_BYTES, Target, Verdict, VerifyReport, verify};

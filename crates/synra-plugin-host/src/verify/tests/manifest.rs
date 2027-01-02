@@ -1,13 +1,15 @@
-use synra_plugin_api::publisher::PublisherTrustStore;
 use super::super::{Stage, VerifyError, host_world, verify};
 use super::{Fixture, manifest_json};
+use synra_plugin_api::publisher::PublisherTrustStore;
 
 #[test]
 fn a_manifest_that_is_not_json_stops_at_the_schema() {
     let mut fixture = Fixture::new();
     fixture.manifest = "not json".to_owned();
     match verify(&fixture.candidate(None, false), &PublisherTrustStore::new()) {
-        Err((stage, VerifyError::InvalidManifest { .. })) => assert_eq!(stage, Stage::ManifestSchema),
+        Err((stage, VerifyError::InvalidManifest { .. })) => {
+            assert_eq!(stage, Stage::ManifestSchema)
+        }
         other => panic!("expected a schema refusal, got {other:?}"),
     }
 }
@@ -66,7 +68,9 @@ fn a_well_formed_capability_no_host_function_needs_stops_at_the_syntax_step() {
 #[test]
 fn a_plugin_built_for_another_world_stops_at_compatibility() {
     let mut fixture = Fixture::new();
-    fixture.manifest = fixture.manifest.replace(&host_world(), "synra:plugin@9.0.0");
+    fixture.manifest = fixture
+        .manifest
+        .replace(&host_world(), "synra:plugin@9.0.0");
     match verify(&fixture.candidate(None, false), &PublisherTrustStore::new()) {
         Err((stage, VerifyError::WitIncompatible { required, provided })) => {
             assert_eq!(stage, Stage::WitCompatibility);
@@ -74,7 +78,9 @@ fn a_plugin_built_for_another_world_stops_at_compatibility() {
             assert_eq!(provided, host_world());
         }
         // The manifest's own version check may refuse it first, which is also a correct answer and a better message.
-        Err((stage, VerifyError::InvalidManifest { .. })) => assert_eq!(stage, Stage::ManifestSchema),
+        Err((stage, VerifyError::InvalidManifest { .. })) => {
+            assert_eq!(stage, Stage::ManifestSchema)
+        }
         other => panic!("expected a compatibility refusal, got {other:?}"),
     }
 }

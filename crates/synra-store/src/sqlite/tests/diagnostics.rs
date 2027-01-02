@@ -1,6 +1,6 @@
-use crate::records::RowError;
 use super::super::{DbError, SynraDb};
 use super::migrated;
+use crate::records::RowError;
 
 #[test]
 fn a_boolean_column_the_schema_forbids_is_reported_rather_than_read_as_true() {
@@ -24,15 +24,24 @@ fn the_counts_report_every_table_including_an_absent_one() {
     let empty = SynraDb::open_in_memory().expect("opens");
     let counts = empty.counts().expect("counts");
     assert_eq!(counts.len(), crate::db::TABLES.len());
-    assert!(counts.iter().all(|(_, count)| count.is_none()), "a fresh file has no tables");
+    assert!(
+        counts.iter().all(|(_, count)| count.is_none()),
+        "a fresh file has no tables"
+    );
 
     let db = migrated();
     let counts = db.counts().expect("counts");
-    assert!(counts.iter().all(|(_, count)| count.is_some()), "{counts:?}");
+    assert!(
+        counts.iter().all(|(_, count)| count.is_some()),
+        "{counts:?}"
+    );
     for (table, count) in &counts {
         assert_eq!(
             *count,
-            Some(i64::from(matches!(table.as_str(), "plugin_authority_clock" | "plugin_update_clock"))),
+            Some(i64::from(matches!(
+                table.as_str(),
+                "plugin_authority_clock" | "plugin_update_clock"
+            ))),
             "{table}"
         );
     }
@@ -41,10 +50,17 @@ fn the_counts_report_every_table_including_an_absent_one() {
 #[test]
 fn every_error_explains_itself() {
     let errors = [
-        DbError::Open { path: std::path::PathBuf::from("/tmp/x"), why: "denied".to_owned() },
-        DbError::Statement { why: "no such table".to_owned() },
+        DbError::Open {
+            path: std::path::PathBuf::from("/tmp/x"),
+            why: "denied".to_owned(),
+        },
+        DbError::Statement {
+            why: "no such table".to_owned(),
+        },
         DbError::FromTheFuture { found: 9, known: 3 },
-        DbError::Row(RowError::Missing { column: "device_id" }),
+        DbError::Row(RowError::Missing {
+            column: "device_id",
+        }),
     ];
     for error in &errors {
         let text = error.to_string();

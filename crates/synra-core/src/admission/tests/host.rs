@@ -1,6 +1,6 @@
-use synra_platform::PlatformAction;
 use super::super::host_requirement;
 use super::capability;
+use synra_platform::PlatformAction;
 
 #[test]
 fn every_platform_capability_maps_to_a_host_action() {

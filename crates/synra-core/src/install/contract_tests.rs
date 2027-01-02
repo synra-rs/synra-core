@@ -100,7 +100,10 @@ fn native_view_install_and_database_failure_use_real_component_bytes(#[case] fai
         assert!(!plugins.join("acme+native").exists());
     } else {
         let installed = result.unwrap();
-        assert_eq!(std::fs::read(installed.path.join("artifacts/plugin.wasm")).unwrap(), component);
+        assert_eq!(
+            std::fs::read(installed.path.join("artifacts/plugin.wasm")).unwrap(),
+            component
+        );
         assert!(!installed.path.join("ui").exists());
         assert!(installed.path.join("artifacts/plugin.wasm").is_file());
         assert_eq!(db.plugins().unwrap().len(), 1);

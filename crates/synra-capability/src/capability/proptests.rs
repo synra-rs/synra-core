@@ -8,7 +8,11 @@ use super::Capability;
 
 fn arbitrary_domain() -> impl Strategy<Value = &'static str> {
     prop::sample::select(
-        Domain::ALL.iter().copied().map(Domain::as_str).collect::<Vec<_>>(),
+        Domain::ALL
+            .iter()
+            .copied()
+            .map(Domain::as_str)
+            .collect::<Vec<_>>(),
     )
 }
 
@@ -61,7 +65,6 @@ fn arbitrary_capability() -> impl Strategy<Value = String> {
             text
         })
 }
-
 
 proptest! {
     /// Anything the generator builds parses, and survives a trip through `Display`. A capability

@@ -14,8 +14,8 @@ use std::sync::Arc;
 use parking_lot::Mutex;
 
 use synra_control::Refusal;
-use synra_core::dispatch::orchestrate::{self, RouteError};
 use synra_core::dispatch::PluginSet;
+use synra_core::dispatch::orchestrate::{self, RouteError};
 use synra_core::intent::Board;
 use synra_protocol::inbound::ShareItem;
 
@@ -100,7 +100,9 @@ pub(super) fn dispatch(
     item: &ShareItem,
     now_ms: i64,
 ) -> Result<serde_json::Value, Refusal> {
-    orchestrate::dispatch(plugins, board, item, now_ms).map(|answer| answer.to_json()).map_err(as_refusal)
+    orchestrate::dispatch(plugins, board, item, now_ms)
+        .map(|answer| answer.to_json())
+        .map_err(as_refusal)
 }
 
 /// Reads an intent's current state and candidates.
@@ -108,8 +110,13 @@ pub(super) fn dispatch(
 /// # Errors
 ///
 /// [`Refusal`] when the identifier is not one, or names an intent this kernel never raised or has already forgotten.
-pub(super) fn snapshot(board: &Arc<Mutex<Board>>, intent: &str) -> Result<serde_json::Value, Refusal> {
-    orchestrate::snapshot(board, intent).map(|answer| answer.to_json()).map_err(as_refusal)
+pub(super) fn snapshot(
+    board: &Arc<Mutex<Board>>,
+    intent: &str,
+) -> Result<serde_json::Value, Refusal> {
+    orchestrate::snapshot(board, intent)
+        .map(|answer| answer.to_json())
+        .map_err(as_refusal)
 }
 
 /// Applies the user's answer, and runs what they chose.
@@ -133,8 +140,16 @@ pub(super) fn decide(
     // the answer was the whole outcome. It is not fine now — a remote decision's outcome is an **envelope the host has to
     // send**, and rendering it to JSON threw the envelope away one line before anything could put it on a link. The
     // caller renders it for the wire after it has used what only the type carries.
-    orchestrate::decide(plugins, board, local_device, intent, plugin_id, target, now_ms)
-        .map_err(as_refusal)
+    orchestrate::decide(
+        plugins,
+        board,
+        local_device,
+        intent,
+        plugin_id,
+        target,
+        now_ms,
+    )
+    .map_err(as_refusal)
 }
 
 /// Abandons an intent.
@@ -152,7 +167,6 @@ pub(super) fn cancel(
     // the host has to send, and rendering it here threw that away — the same mistake, in the same place, one round later.
     orchestrate::cancel(board, local_device, intent, reason).map_err(as_refusal)
 }
-
 
 #[cfg(test)]
 mod tests;

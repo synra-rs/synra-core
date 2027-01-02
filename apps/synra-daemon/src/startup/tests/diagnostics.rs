@@ -1,8 +1,8 @@
 use clap::Parser as _;
 
-use crate::args::DaemonArgs;
 use super::super::{Startup, looks_like_a_data_dir, startup};
 use super::{Cleanup, args};
+use crate::args::DaemonArgs;
 
 #[test]
 fn a_diagnostic_run_starts_even_when_the_directory_is_held() {
@@ -11,7 +11,14 @@ fn a_diagnostic_run_starts_even_when_the_directory_is_held() {
     dir.write_claim(1_000, 4_242);
     let startup = startup(&args(&dir.data(), &["--diagnostic"]), 2_000);
     assert!(startup.may_run(), "{startup:?}");
-    assert!(startup.lines().iter().any(|line| line.contains("diagnostic run")), "{:?}", startup.lines());
+    assert!(
+        startup
+            .lines()
+            .iter()
+            .any(|line| line.contains("diagnostic run")),
+        "{:?}",
+        startup.lines()
+    );
 }
 
 #[test]
@@ -22,7 +29,11 @@ fn a_dry_run_succeeds_without_claiming_anything() {
     let startup = startup(&args(&dir.data(), &["--dry-run"]), 0);
     assert_eq!(startup.exit_code(), 0);
     assert!(!startup.may_run(), "a dry run does not start a kernel");
-    assert!(startup.lines().iter().any(|line| line.contains("dry run")), "{:?}", startup.lines());
+    assert!(
+        startup.lines().iter().any(|line| line.contains("dry run")),
+        "{:?}",
+        startup.lines()
+    );
     // And nothing was written.
     assert!(!dir.lock_path().exists());
 }
@@ -93,7 +104,9 @@ fn a_refused_startup_reports_nothing() {
 #[test]
 fn the_report_serialises_for_a_bundle() {
     let dir = Cleanup::new("report-json");
-    let report = startup(&args(&dir.data(), &[]), 0).report().expect("a report");
+    let report = startup(&args(&dir.data(), &[]), 0)
+        .report()
+        .expect("a report");
     let json = serde_json::to_value(&report).expect("serialises");
     assert_eq!(json["canPromptTheUser"], false);
     assert_eq!(json["linger"], true);
@@ -106,7 +119,10 @@ fn the_report_serialises_for_a_bundle() {
 fn a_directory_with_a_lock_or_a_database_looks_like_one() {
     // The question the CLI's `doctor` also asks, and one answer for both is how the two stay in step.
     let dir = Cleanup::new("recognise");
-    assert!(!looks_like_a_data_dir(&dir.data()), "an empty directory is not one");
+    assert!(
+        !looks_like_a_data_dir(&dir.data()),
+        "an empty directory is not one"
+    );
 
     std::fs::write(dir.data().join("synra.db"), "").expect("writes");
     assert!(looks_like_a_data_dir(&dir.data()));

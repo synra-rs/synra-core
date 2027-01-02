@@ -156,8 +156,6 @@ pub struct DevicesArgs {
     pub cached: bool,
 }
 
-
-
 /// Options for `send`.
 #[derive(Debug, Args)]
 pub struct SendArgs {
@@ -223,5 +221,3 @@ pub enum PayloadError {
     #[error("a send takes `--text` or `--file`, and not both")]
     Both,
 }
-
-

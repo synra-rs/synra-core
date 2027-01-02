@@ -94,8 +94,7 @@ where
         }
         if *initial {
             collected.push(text.to_owned());
-        }
-        else {
+        } else {
             *sent = sent.saturating_add(1);
             if !sink(text) {
                 return Some(FollowSummary { lines: *sent });
@@ -163,13 +162,18 @@ where
             .as_ref()
             .and_then(|held| held.metadata().ok())
             .map(|metadata| file_id(&metadata));
-        let path_id = std::fs::metadata(&path).ok().and_then(|metadata| file_id(&metadata));
+        let path_id = std::fs::metadata(&path)
+            .ok()
+            .and_then(|metadata| file_id(&metadata));
         // ★ Both tests are needed. A different identity is a rotation; the path being **shorter than what this reader has
         // already consumed** is a truncation. The second test has to use the offset, not the handle's current length: after
         // an in-place truncation the handle reports the new, smaller length too, so comparing the two lengths sees "equal"
         // and the follower then waits at an offset the file will never reach.
         let mut replaced = held.is_some_and(|held_id| {
-            held_id.zip(path_id).is_some_and(|(held_id, current)| held_id != current) || length < offset
+            held_id
+                .zip(path_id)
+                .is_some_and(|(held_id, current)| held_id != current)
+                || length < offset
         });
         // ★ Where the platform reports no file id (Windows), the opening bytes are the identity: a rotation starts a file
         // whose first bytes are not the ones this reader has already seen. Without this, a rotation whose new file was
@@ -191,9 +195,15 @@ where
                     pending.extend_from_slice(&rest);
                 }
             }
-            if let Some(summary) =
-                drain_lines(&mut pending, verbose, trace, &mut initial, &mut collected, &mut sent, &mut sink)
-            {
+            if let Some(summary) = drain_lines(
+                &mut pending,
+                verbose,
+                trace,
+                &mut initial,
+                &mut collected,
+                &mut sent,
+                &mut sink,
+            ) {
                 return summary;
             }
             // The end of the old file is not the start of the new one.
@@ -215,7 +225,8 @@ where
                 if file.seek(SeekFrom::Start(offset)).is_ok() {
                     let mut chunk = Vec::new();
                     if file.read_to_end(&mut chunk).is_ok() {
-                        offset = offset.saturating_add(u64::try_from(chunk.len()).unwrap_or(u64::MAX));
+                        offset =
+                            offset.saturating_add(u64::try_from(chunk.len()).unwrap_or(u64::MAX));
                         if head.len() < HEAD_BYTES {
                             let wanted = HEAD_BYTES.saturating_sub(head.len());
                             let taken = chunk.len().min(wanted);
@@ -225,21 +236,25 @@ where
                         }
                         pending.extend_from_slice(&chunk);
                         read_something = true;
-                    }
-                    else {
+                    } else {
                         // A read that failed must not spin: take what the metadata said and wait for the next poll.
                         offset = held_length;
                     }
-                }
-                else {
+                } else {
                     offset = held_length;
                 }
             }
         }
 
-        if let Some(summary) =
-            drain_lines(&mut pending, verbose, trace, &mut initial, &mut collected, &mut sent, &mut sink)
-        {
+        if let Some(summary) = drain_lines(
+            &mut pending,
+            verbose,
+            trace,
+            &mut initial,
+            &mut collected,
+            &mut sent,
+            &mut sink,
+        ) {
             return summary;
         }
 

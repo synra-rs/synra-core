@@ -1,5 +1,5 @@
-use crate::host::Platform;
 use crate::PlatformError;
+use crate::host::Platform;
 
 use super::super::{CommandPlatform, CommandRunner, Desktop};
 use super::{Recorder, Shared};
@@ -39,7 +39,10 @@ fn an_unavailable_runner_advertises_no_actions_and_never_runs_a_command() {
 #[test]
 fn a_program_that_is_not_installed_is_reported_rather_than_ignored() {
     let recorder = std::sync::Arc::new(Recorder::failing());
-    let platform = CommandPlatform::with(Desktop::Linux, Box::new(Shared(std::sync::Arc::clone(&recorder))));
+    let platform = CommandPlatform::with(
+        Desktop::Linux,
+        Box::new(Shared(std::sync::Arc::clone(&recorder))),
+    );
     match platform.open_url("https://example.com") {
         Err(PlatformError::RunnerFailed { program, reason }) => {
             assert_eq!(program, "xdg-open");

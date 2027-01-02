@@ -18,11 +18,9 @@ impl Fetch for Fake {
         // than the spelling of the package.
         if url.contains("acme/hello") && !url.ends_with(".tgz") {
             Ok(self.packument.clone())
-        }
-        else if url.ends_with(".tgz") {
+        } else if url.ends_with(".tgz") {
             Ok(self.tarball.clone())
-        }
-        else {
+        } else {
             Err(format!("the fake registry has nothing at {url}"))
         }
     }
@@ -33,7 +31,8 @@ struct Scratch(PathBuf);
 
 impl Scratch {
     fn new(label: &str) -> Self {
-        let path = std::env::temp_dir().join(format!("synra-registry-{label}-{}", std::process::id()));
+        let path =
+            std::env::temp_dir().join(format!("synra-registry-{label}-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&path);
         std::fs::create_dir_all(&path).expect("a scratch directory");
         Self(path)
@@ -81,7 +80,9 @@ fn tarball() -> Vec<u8> {
         header.set_size(bytes.len() as u64);
         header.set_mode(0o644);
         header.set_cksum();
-        builder.append_data(&mut header, name, bytes.as_slice()).expect("a tar entry");
+        builder
+            .append_data(&mut header, name, bytes.as_slice())
+            .expect("a tar entry");
     }
     let tar = builder.into_inner().expect("the tar ends");
     let mut encoder = flate2::write::GzEncoder::new(Vec::new(), flate2::Compression::default());
@@ -114,7 +115,10 @@ fn a_registry_package_installs_from_the_bytes_it_declares() {
     let scratch = Scratch::new("install");
     let bytes = tarball();
     let declared = integrity_of(&bytes);
-    let fake = Fake { packument: packument(Some(&declared)), tarball: bytes };
+    let fake = Fake {
+        packument: packument(Some(&declared)),
+        tarball: bytes,
+    };
     let plugins = scratch.0.join("plugins");
 
     let installed = install_from_registry(
@@ -134,7 +138,11 @@ fn a_registry_package_installs_from_the_bytes_it_declares() {
     assert!(installed.path.join("plugin.wasm").is_file());
     // The unpacked copy is not left behind: a second copy nothing reads is what makes a data directory grow.
     assert!(
-        !scratch.staging().exists() || std::fs::read_dir(scratch.staging()).expect("staging").next().is_none(),
+        !scratch.staging().exists()
+            || std::fs::read_dir(scratch.staging())
+                .expect("staging")
+                .next()
+                .is_none(),
         "the unpacked package was left in the staging directory"
     );
 }
@@ -144,7 +152,10 @@ fn bytes_that_do_not_match_the_declared_integrity_are_refused() {
     let scratch = Scratch::new("mismatch");
     let wrong = integrity_of(b"something else");
     let bytes = tarball();
-    let fake = Fake { packument: packument(Some(&wrong)), tarball: bytes };
+    let fake = Fake {
+        packument: packument(Some(&wrong)),
+        tarball: bytes,
+    };
 
     let refusal = install_from_registry(
         &mut database(),
@@ -164,7 +175,10 @@ fn bytes_that_do_not_match_the_declared_integrity_are_refused() {
 fn a_document_without_integrity_installs_nothing() {
     let scratch = Scratch::new("no-integrity");
     let bytes = tarball();
-    let fake = Fake { packument: packument(None), tarball: bytes };
+    let fake = Fake {
+        packument: packument(None),
+        tarball: bytes,
+    };
 
     let refusal = install_from_registry(
         &mut database(),
@@ -185,7 +199,10 @@ fn a_document_without_integrity_installs_nothing() {
 fn an_unknown_version_is_named_rather_than_guessed() {
     let scratch = Scratch::new("version");
     let bytes = tarball();
-    let fake = Fake { packument: packument(Some("sha256-aaaa")), tarball: bytes };
+    let fake = Fake {
+        packument: packument(Some("sha256-aaaa")),
+        tarball: bytes,
+    };
 
     let refusal = install_from_registry(
         &mut database(),

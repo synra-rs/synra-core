@@ -51,11 +51,15 @@ impl SessionTimeouts {
             return Err("pairing and intent timeouts must be non-zero, or every session hangs");
         }
         if self.transfer_total < self.transfer_idle {
-            return Err("transfer_total must be at least transfer_idle, or the idle check never fires");
+            return Err(
+                "transfer_total must be at least transfer_idle, or the idle check never fires",
+            );
         }
         // A retry arrives within the dedup window, so the cached answer has to outlive it.
         if self.result_cache < limits::REQUEST_DEDUP_WINDOW {
-            return Err("result_cache must cover the request dedup window, or a retry re-runs the work");
+            return Err(
+                "result_cache must cover the request dedup window, or a retry re-runs the work",
+            );
         }
         Ok(())
     }
@@ -215,7 +219,13 @@ impl IntentOutcome {
     /// A successful outcome.
     #[must_use]
     pub const fn ok(intent_id: IntentId, result: Option<Box<RawValue>>, elapsed_ms: u64) -> Self {
-        Self { intent_id, ok: true, result, error: None, elapsed_ms }
+        Self {
+            intent_id,
+            ok: true,
+            result,
+            error: None,
+            elapsed_ms,
+        }
     }
 
     /// A failed outcome.
@@ -224,7 +234,13 @@ impl IntentOutcome {
     /// of the two to believe would eventually meet a case where they disagree.
     #[must_use]
     pub const fn failed(intent_id: IntentId, error: SynraError, elapsed_ms: u64) -> Self {
-        Self { intent_id, ok: false, result: None, error: Some(error), elapsed_ms }
+        Self {
+            intent_id,
+            ok: false,
+            result: None,
+            error: Some(error),
+            elapsed_ms,
+        }
     }
 
     /// Checks the shape is self-consistent.

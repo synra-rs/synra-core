@@ -152,5 +152,8 @@ fn base64_of(bytes: &[u8]) -> String {
 fn subject() -> SigningSubject {
     let mut artifacts = Digests::new();
     artifacts.insert("plugin.wasm", "sha256-abc");
-    SigningSubject { manifest: "sha256-manifest".to_owned(), artifacts }
+    SigningSubject {
+        manifest: "sha256-manifest".to_owned(),
+        artifacts,
+    }
 }

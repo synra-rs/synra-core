@@ -33,11 +33,16 @@ fn scripted_plugin(plugin: &str, target: Option<DeviceId>) -> Arc<Mutex<PluginSe
         proposal["target"] = serde_json::json!(target.to_string());
     }
     backend.script(
-        &Work::CanHandle { item_json: item_json() },
+        &Work::CanHandle {
+            item_json: item_json(),
+        },
         Scripted::Ok(proposal.to_string()),
     );
     backend.script(
-        &Work::Execute { action: "open".to_owned(), args_json: args.to_string() },
+        &Work::Execute {
+            action: "open".to_owned(),
+            args_json: args.to_string(),
+        },
         Scripted::Ok("opened".to_owned()),
     );
     let mut set = PluginSet::new(
@@ -100,7 +105,9 @@ fn item_json() -> String {
 fn invocation(request: synra_protocol::ids::RequestId) -> synra_protocol::envelope::Envelope {
     let mut envelope = synra_core::intent::remote::invoke(
         local_device(),
-        "0e5a1c34-0000-4000-8000-0000000000ff".parse().expect("a device id"),
+        "0e5a1c34-0000-4000-8000-0000000000ff"
+            .parse()
+            .expect("a device id"),
         &synra_core::intent::remote::Invoke {
             plugin_id: synra_protocol::ids::PluginId::try_from("@acme/opener".to_owned())
                 .expect("a plugin id"),

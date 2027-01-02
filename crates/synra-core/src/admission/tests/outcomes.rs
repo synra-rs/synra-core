@@ -1,7 +1,7 @@
-use synra_capability::CapabilitySet;
-use synra_protocol::{ErrorCode, PluginId};
 use super::super::{AdmissionContext, AdmissionRefusal, AdmissionStep, PluginKey, admit};
 use super::{capability, invocation, permissive};
+use synra_capability::CapabilitySet;
+use synra_protocol::{ErrorCode, PluginId};
 
 #[test]
 fn every_step_explains_itself_for_a_log_line() {

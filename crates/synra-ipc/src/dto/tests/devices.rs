@@ -21,10 +21,18 @@ pub(super) fn card() -> DeviceCard {
 fn a_card_separates_online_from_paired() {
     // Different questions: a paired device that is offline is one the user can send to later, and an unpaired
     // device that is online is one they have to pair with first.
-    let paired_offline = DeviceCard { online: false, paired: true, ..card() };
+    let paired_offline = DeviceCard {
+        online: false,
+        paired: true,
+        ..card()
+    };
     assert!(paired_offline.paired && !paired_offline.online);
 
-    let seen_online = DeviceCard { online: true, paired: false, ..card() };
+    let seen_online = DeviceCard {
+        online: true,
+        paired: false,
+        ..card()
+    };
     assert!(seen_online.online && !seen_online.paired);
 }
 

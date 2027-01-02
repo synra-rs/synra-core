@@ -1,9 +1,9 @@
+use super::{A, B, device, host};
+use crate::discovery::{Absorbed, DiscoveryTable};
 use std::net::{Ipv4Addr, SocketAddr};
 use synra_protocol::discovery::{DeviceAnnouncement, TrustLevel};
 use synra_protocol::handshake::PROTOCOL_VERSION;
 use synra_protocol::session::PlatformKind;
-use crate::discovery::{Absorbed, DiscoveryTable};
-use super::{A, B, device, host};
 
 #[test]
 fn a_new_host_knows_itself_and_nobody_else() {

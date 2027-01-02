@@ -13,12 +13,19 @@ fn the_supported_actions_are_the_ones_a_menu_can_offer() {
     assert!(actions.contains(&PlatformAction::OpenUrl));
     assert!(actions.contains(&PlatformAction::Notify));
     assert!(actions.contains(&PlatformAction::WriteClipboard));
-    assert!(!actions.contains(&PlatformAction::SimulateKeys), "it is off by default");
+    assert!(
+        !actions.contains(&PlatformAction::SimulateKeys),
+        "it is off by default"
+    );
     assert_eq!(recorder.count(), 0);
 
     // The enabled policy lets a usable backend advertise the action.
     let platform = platform.with_policies(Policies::new().with_simulate_keys(true));
-    assert!(platform.supported_actions().contains(&PlatformAction::SimulateKeys));
+    assert!(
+        platform
+            .supported_actions()
+            .contains(&PlatformAction::SimulateKeys)
+    );
     assert_eq!(recorder.commands(), ["xdotool getdisplaygeometry"]);
 
     let (_, platform) = over_recorder(Desktop::Linux);
@@ -33,7 +40,11 @@ fn the_supported_actions_are_the_ones_a_menu_can_offer() {
 fn an_unavailable_keyboard_is_not_advertised_with_the_policy_enabled() {
     let platform = CommandPlatform::with(Desktop::Linux, Box::new(Recorder::failing()))
         .with_policies(Policies::new().with_simulate_keys(true));
-    assert!(!platform.supported_actions().contains(&PlatformAction::SimulateKeys));
+    assert!(
+        !platform
+            .supported_actions()
+            .contains(&PlatformAction::SimulateKeys)
+    );
     assert!(matches!(
         platform.simulate_keys(&"Ctrl+C".parse().unwrap()),
         Err(PlatformError::Unsupported(_))
@@ -73,7 +84,10 @@ fn the_platform_this_build_runs_on_is_the_one_it_was_compiled_for() {
 fn the_default_platform_is_the_one_this_build_runs_on_with_a_direct_runner() {
     let platform = CommandPlatform::default();
     assert_eq!(platform.desktop(), Desktop::current());
-    assert!(!platform.policies().allows_simulate_keys(), "off by default");
+    assert!(
+        !platform.policies().allows_simulate_keys(),
+        "off by default"
+    );
 }
 
 #[test]
@@ -81,7 +95,9 @@ fn the_policies_a_platform_was_given_are_the_ones_it_enforces() {
     // The limiter is rebuilt from them, because the interval and the hourly count are what it enforces: a limiter left
     // over from the old policies would enforce the ones nobody chose.
     let (_, platform) = over_recorder(Desktop::Linux);
-    let strict = Policies::new().with_notifications_per_hour(1).with_notification_interval(Duration::from_secs(3_600));
+    let strict = Policies::new()
+        .with_notifications_per_hour(1)
+        .with_notification_interval(Duration::from_secs(3_600));
     let platform = platform.with_policies(strict);
     assert_eq!(platform.policies().notifications_per_hour(), 1);
 

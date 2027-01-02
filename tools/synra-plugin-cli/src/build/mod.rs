@@ -18,4 +18,3 @@ pub const WASM_TARGET: &str = "wasm32-unknown-unknown";
 
 #[cfg(test)]
 mod tests;
-

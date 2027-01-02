@@ -20,7 +20,9 @@ fn an_absolute_path_is_refused() {
     for path in ["/etc/passwd", "/index.html"] {
         let entries = vec![Entry::file(path, 10)];
         match plan(&entries, ArchiveLimits::default()) {
-            Err(ArtifactError::BadPath { reason, .. }) => assert_eq!(reason, PathRefusal::Absolute, "{path}"),
+            Err(ArtifactError::BadPath { reason, .. }) => {
+                assert_eq!(reason, PathRefusal::Absolute, "{path}")
+            }
             other => panic!("{path} was accepted: {other:?}"),
         }
     }
@@ -33,7 +35,9 @@ fn a_windows_drive_letter_is_refused() {
     for path in ["C:/Windows/System32/x.dll", "c:index.html"] {
         let entries = vec![Entry::file(path, 10)];
         match plan(&entries, ArchiveLimits::default()) {
-            Err(ArtifactError::BadPath { reason, .. }) => assert_eq!(reason, PathRefusal::DriveLetter, "{path}"),
+            Err(ArtifactError::BadPath { reason, .. }) => {
+                assert_eq!(reason, PathRefusal::DriveLetter, "{path}")
+            }
             other => panic!("{path} was accepted: {other:?}"),
         }
     }
@@ -70,7 +74,10 @@ fn a_symbolic_link_is_refused_wherever_it_points() {
     // the path *later*, and the archive's own next entry can change what it points at in between. A check at
     // extraction time is a check on a value that is not what will be used.
     for target in ["/etc/passwd", "../../escape", "index.html"] {
-        let entries = vec![Entry::file("index.html", 10), Entry::symlink("link", target)];
+        let entries = vec![
+            Entry::file("index.html", 10),
+            Entry::symlink("link", target),
+        ];
         match plan(&entries, ArchiveLimits::default()) {
             Err(ArtifactError::ForbiddenEntry { kind, path }) => {
                 assert_eq!(kind, "symbolic link");
@@ -100,7 +107,12 @@ fn a_hard_link_is_refused() {
 #[test]
 fn a_device_node_or_fifo_is_refused() {
     // Anything the format can express and a bundle has no use for.
-    let entries = vec![Entry { path: "tty".to_owned(), kind: EntryKind::Other, size: 0, compressed: None }];
+    let entries = vec![Entry {
+        path: "tty".to_owned(),
+        kind: EntryKind::Other,
+        size: 0,
+        compressed: None,
+    }];
     match plan(&entries, ArchiveLimits::default()) {
         Err(ArtifactError::ForbiddenEntry { kind, .. }) => assert_eq!(kind, "entry"),
         other => panic!("expected an entry-kind refusal, got {other:?}"),
@@ -113,7 +125,10 @@ fn a_device_node_or_fifo_is_refused() {
 
 #[test]
 fn a_path_that_is_too_deep_is_refused_with_its_depth() {
-    let limits = ArchiveLimits { max_path_depth: 3, ..ArchiveLimits::default() };
+    let limits = ArchiveLimits {
+        max_path_depth: 3,
+        ..ArchiveLimits::default()
+    };
     let entries = vec![Entry::file("a/b/c/d", 10)];
     match plan(&entries, limits) {
         Err(ArtifactError::TooDeep { path, found, limit }) => {
@@ -151,7 +166,10 @@ fn two_entries_under_one_name_are_refused() {
 
 #[test]
 fn an_empty_archive_is_refused() {
-    assert_eq!(plan(&[], ArchiveLimits::default()), Err(ArtifactError::Empty));
+    assert_eq!(
+        plan(&[], ArchiveLimits::default()),
+        Err(ArtifactError::Empty)
+    );
 }
 
 #[test]

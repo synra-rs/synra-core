@@ -6,6 +6,6 @@ fn slug(text: &str) -> PluginId {
     PluginId::parse(&format!("@acme/{text}")).expect("valid plugin id")
 }
 
-mod names;
 mod catalog;
+mod names;
 mod proptests;

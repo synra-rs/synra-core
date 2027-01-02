@@ -1,7 +1,7 @@
+use super::super::{PluginSet, PluginSpec};
+use super::{candidate_for, component_bytes, host, id};
 use synra_capability::CapabilitySet;
 use synra_plugin_host::{Backend, InstancePolicy, Scripted, ScriptedBackend, Work};
-use super::super::{PluginSet, PluginSpec};
-use super::{host, candidate_for, id, component_bytes};
 
 #[test]
 fn an_execution_runs_under_the_plugins_own_quota() {
@@ -16,14 +16,28 @@ fn an_execution_runs_under_the_plugins_own_quota() {
     // without an engine: a call that was handed no timeout returns `Ok`, not a timeout, so an outcome here is proof a
     // budget arrived and the number in it is the number that was sent.
     let candidates = [
-        ("a quota of its own", 1_234, synra_plugin_host::quota::Quota { call_timeout_ms: 1_234, ..synra_plugin_host::quota::Quota::default() }),
-        ("the default quota", 2_000, synra_plugin_host::quota::Quota::default()),
+        (
+            "a quota of its own",
+            1_234,
+            synra_plugin_host::quota::Quota {
+                call_timeout_ms: 1_234,
+                ..synra_plugin_host::quota::Quota::default()
+            },
+        ),
+        (
+            "the default quota",
+            2_000,
+            synra_plugin_host::quota::Quota::default(),
+        ),
     ];
 
     for (what, expected_ms, quota) in candidates {
         let backend = ScriptedBackend::new();
         backend.script(
-            &Work::Execute { action: "open".to_owned(), args_json: "null".to_owned() },
+            &Work::Execute {
+                action: "open".to_owned(),
+                args_json: "null".to_owned(),
+            },
             Scripted::Timeout,
         );
         let mut set = PluginSet::new(Backend::new(std::sync::Arc::new(backend)), host());

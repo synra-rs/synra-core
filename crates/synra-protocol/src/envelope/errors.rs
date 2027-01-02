@@ -67,5 +67,3 @@ pub enum EnvelopeError {
         reply_to: RequestId,
     },
 }
-
-

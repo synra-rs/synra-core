@@ -1,7 +1,7 @@
-use core::time::Duration;
-use synra_protocol::limits::{HEARTBEAT_INTERVAL, HEARTBEAT_TIMEOUT};
 use super::super::{DeathReason, HeartbeatAction, Liveness};
 use super::tracker;
+use core::time::Duration;
+use synra_protocol::limits::{HEARTBEAT_INTERVAL, HEARTBEAT_TIMEOUT};
 
 #[test]
 fn a_fresh_link_is_idle_until_its_first_interval() {
@@ -99,16 +99,25 @@ fn a_goodbye_is_reported_rather_than_the_silence() {
     // The peer is gone deliberately, so pretending otherwise would keep pinging something that is not listening.
     let mut liveness = tracker(0);
     liveness.record_goodbye();
-    assert_eq!(liveness.poll(0), HeartbeatAction::DeclareDead(DeathReason::Goodbye));
+    assert_eq!(
+        liveness.poll(0),
+        HeartbeatAction::DeclareDead(DeathReason::Goodbye)
+    );
     // And it takes precedence even before the timeout would have fired.
-    assert_eq!(liveness.poll(10), HeartbeatAction::DeclareDead(DeathReason::Goodbye));
+    assert_eq!(
+        liveness.poll(10),
+        HeartbeatAction::DeclareDead(DeathReason::Goodbye)
+    );
 }
 
 #[test]
 fn a_refusal_is_reported_rather_than_the_silence() {
     let mut liveness = tracker(0);
     liveness.record_refusal();
-    assert_eq!(liveness.poll(0), HeartbeatAction::DeclareDead(DeathReason::Refused));
+    assert_eq!(
+        liveness.poll(0),
+        HeartbeatAction::DeclareDead(DeathReason::Refused)
+    );
 }
 
 #[test]
@@ -156,7 +165,10 @@ fn a_zero_interval_pings_every_poll_without_declaring_death() {
     // A configuration that disables the interval must not turn every poll into a death.
     let liveness = Liveness::new(0).with_timing(Duration::ZERO, Duration::from_millis(250));
     assert_eq!(liveness.poll(0), HeartbeatAction::SendPing);
-    assert!(!matches!(liveness.poll(100), HeartbeatAction::DeclareDead(_)));
+    assert!(!matches!(
+        liveness.poll(100),
+        HeartbeatAction::DeclareDead(_)
+    ));
 }
 
 #[test]

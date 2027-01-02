@@ -54,7 +54,9 @@ impl ImportSet {
 
     /// Every imported interface.
     pub fn iter(&self) -> impl Iterator<Item = &str> + '_ {
-        self.interfaces.iter().map(compact_str::CompactString::as_str)
+        self.interfaces
+            .iter()
+            .map(compact_str::CompactString::as_str)
     }
 
     /// How many interfaces were imported.

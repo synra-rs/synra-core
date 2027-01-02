@@ -83,7 +83,9 @@ impl SequenceTracker {
         // Capped, because a *reported* count of four billion says nothing and the instruction is the same either way.
         // `None` rather than a capped number when the gap is beyond the cap: reporting `1000` for a gap of four billion
         // would be a number the caller believes.
-        let counted = u32::try_from(missed).ok().filter(|missed| *missed <= MAX_COUNTED_GAP);
+        let counted = u32::try_from(missed)
+            .ok()
+            .filter(|missed| *missed <= MAX_COUNTED_GAP);
         Judgement::RefreshSnapshot { missed: counted }
     }
 

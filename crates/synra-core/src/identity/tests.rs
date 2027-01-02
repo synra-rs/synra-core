@@ -1,7 +1,10 @@
 use synra_store::records::IdentityRow;
 use synra_store::{DbError, SynraDb};
 
-use super::{DEFAULT_DISPLAY_NAME, Identity, MAX_DISPLAY_NAME_LEN, NameError, RenameError, check_display_name, platform_of_os};
+use super::{
+    DEFAULT_DISPLAY_NAME, Identity, MAX_DISPLAY_NAME_LEN, NameError, RenameError,
+    check_display_name, platform_of_os,
+};
 
 fn db() -> SynraDb {
     let mut db = SynraDb::open_in_memory().expect("opens");

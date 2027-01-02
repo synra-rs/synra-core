@@ -17,7 +17,9 @@ fn a_plugin_without_a_recorded_decision_is_refused_rather_than_run_with_its_requ
         &synra_plugin_api::revocation::RevocationList::empty(),
     );
 
-    let reason = summary.refusal_for("@acme/hello").expect("a refusal, not silence");
+    let reason = summary
+        .refusal_for("@acme/hello")
+        .expect("a refusal, not silence");
     assert!(reason.contains("confirmed by the user"), "{reason}");
     let _ = std::fs::remove_dir_all(&root);
 }
@@ -30,8 +32,13 @@ fn a_manifest_that_changed_since_consent_needs_confirming_again() {
     let db = database();
     install(&db, &plugins, "@acme/hello", true, true);
     // A decision about a different document: the digest is the contract's own hex digest, not an arbitrary string.
-    db.record_grants("@acme/hello", &[("log:info".to_owned(), true)], 200, "a different document")
-        .expect("the stale decision");
+    db.record_grants(
+        "@acme/hello",
+        &[("log:info".to_owned(), true)],
+        200,
+        "a different document",
+    )
+    .expect("the stale decision");
     let _ = text;
 
     let (mut set, _backend) = set();
@@ -43,8 +50,13 @@ fn a_manifest_that_changed_since_consent_needs_confirming_again() {
         &synra_plugin_api::revocation::RevocationList::empty(),
     );
 
-    let reason = summary.refusal_for("@acme/hello").expect("a refusal, not silence");
-    assert!(reason.contains("changed since the user confirmed it"), "{reason}");
+    let reason = summary
+        .refusal_for("@acme/hello")
+        .expect("a refusal, not silence");
+    assert!(
+        reason.contains("changed since the user confirmed it"),
+        "{reason}"
+    );
     let _ = std::fs::remove_dir_all(&root);
 }
 

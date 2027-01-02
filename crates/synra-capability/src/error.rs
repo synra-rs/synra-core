@@ -53,7 +53,10 @@ impl CapabilityDenied {
             // `CapabilitySet::describe_all` answers "keep its own saved data", which is the right thing to show a person
             // and the wrong thing to hand a plugin: an author compares a refusal against the capability names in their own
             // manifest, and a sentence they cannot grep for is one they have to translate back.
-            granted: held.iter().map(|capability| capability.as_str().to_owned()).collect(),
+            granted: held
+                .iter()
+                .map(|capability| capability.as_str().to_owned())
+                .collect(),
             suggestion: suggest(needed, held),
         }
     }

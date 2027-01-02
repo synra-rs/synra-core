@@ -1,12 +1,12 @@
+use super::super::HostError;
+use super::{A, B, device, host, listening, network_now};
+use crate::sessions::LinkState;
 use std::sync::Arc;
 use synra_protocol::discovery::DeviceAnnouncement;
 use synra_protocol::envelope::{Envelope, OutboundSpec};
 use synra_protocol::event::EventName;
 use synra_protocol::handshake::PROTOCOL_VERSION;
 use synra_protocol::session::PlatformKind;
-use crate::sessions::LinkState;
-use super::super::HostError;
-use super::{A, B, device, host, network_now, listening};
 
 #[test]
 fn an_envelope_travels_between_two_connected_hosts() {

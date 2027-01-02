@@ -1,6 +1,6 @@
-use crate::args::VerifyArgs;
 use super::super::{Outcome, new_plugin, verify_plugin};
 use super::scaffold::new_args;
+use crate::args::VerifyArgs;
 
 #[test]
 fn a_built_scaffold_succeeds() {
@@ -14,7 +14,10 @@ fn a_built_scaffold_succeeds() {
 #[test]
 fn verifying_an_empty_directory_reports_a_failure() {
     // The answer an author needs when they ran the command from the wrong directory.
-    let dir = tempfile::Builder::new().prefix("empty").tempdir().expect("a temporary directory");
+    let dir = tempfile::Builder::new()
+        .prefix("empty")
+        .tempdir()
+        .expect("a temporary directory");
     let outcome = verify_plugin(&VerifyArgs {
         dir: dir.path().to_path_buf(),
         json: false,
@@ -22,7 +25,11 @@ fn verifying_an_empty_directory_reports_a_failure() {
     });
     assert_eq!(outcome.exit_code(), 1);
     assert!(outcome.is_failure());
-    assert!(outcome.lines()[0].contains("manifest"), "{:?}", outcome.lines());
+    assert!(
+        outcome.lines()[0].contains("manifest"),
+        "{:?}",
+        outcome.lines()
+    );
 }
 
 #[test]
@@ -30,7 +37,10 @@ fn a_scaffold_verifies_cleanly() {
     // ★ The property that ties the two commands together: what `new` writes is what `verify` accepts. A scaffold
     // that does not verify is the failure an author meets first and cannot diagnose, because they do not yet know
     // what a correct manifest looks like.
-    let dir = tempfile::Builder::new().prefix("scaffolded").tempdir().expect("a temporary directory");
+    let dir = tempfile::Builder::new()
+        .prefix("scaffolded")
+        .tempdir()
+        .expect("a temporary directory");
     let outcome = new_plugin(&new_args(Some(dir.path().to_path_buf()), false)).expect("builds");
     let Outcome::Scaffold { files, .. } = outcome else {
         panic!("expected a scaffold");
@@ -66,7 +76,10 @@ fn a_scaffold_verifies_cleanly() {
 fn json_output_still_carries_the_exit_code() {
     // ★ A failing `verify` asked for JSON still failed. The exit code follows the report and not its shape, which
     // is what a build script reads rather than parsing the body.
-    let dir = tempfile::Builder::new().prefix("json-failure").tempdir().expect("a temporary directory");
+    let dir = tempfile::Builder::new()
+        .prefix("json-failure")
+        .tempdir()
+        .expect("a temporary directory");
     let outcome = verify_plugin(&VerifyArgs {
         dir: dir.path().to_path_buf(),
         json: true,
@@ -81,7 +94,10 @@ fn json_output_still_carries_the_exit_code() {
 
 #[test]
 fn json_output_for_a_healthy_plugin_succeeds() {
-    let dir = tempfile::Builder::new().prefix("json-ok").tempdir().expect("a temporary directory");
+    let dir = tempfile::Builder::new()
+        .prefix("json-ok")
+        .tempdir()
+        .expect("a temporary directory");
     let _ = new_plugin(&new_args(Some(dir.path().to_path_buf()), false)).expect("builds");
     // Write the scaffold by hand, since `new_plugin` only decides.
     let outcome = new_plugin(&new_args(Some(dir.path().to_path_buf()), false)).expect("builds");
@@ -113,7 +129,10 @@ fn json_output_for_a_healthy_plugin_succeeds() {
 #[test]
 fn a_brief_report_drops_the_suggestions() {
     // What a build script's log wants: the finding without the advice.
-    let dir = tempfile::Builder::new().prefix("brief").tempdir().expect("a temporary directory");
+    let dir = tempfile::Builder::new()
+        .prefix("brief")
+        .tempdir()
+        .expect("a temporary directory");
     let full = verify_plugin(&VerifyArgs {
         dir: dir.path().to_path_buf(),
         json: false,

@@ -38,7 +38,9 @@ impl SynraDb {
                 |row| row.get::<_, String>(0),
             )
             .optional()
-            .map_err(|error| DbError::Statement { why: error.to_string() })
+            .map_err(|error| DbError::Statement {
+                why: error.to_string(),
+            })
     }
 
     /// Writes a value, replacing whatever was under that key.
@@ -46,7 +48,13 @@ impl SynraDb {
     /// # Errors
     ///
     /// As [`SynraDb::paired_devices`].
-    pub fn storage_set(&self, plugin_id: &str, key: &str, value: &str, now_ms: i64) -> Result<(), DbError> {
+    pub fn storage_set(
+        &self,
+        plugin_id: &str,
+        key: &str,
+        value: &str,
+        now_ms: i64,
+    ) -> Result<(), DbError> {
         timed_write!(self, "storage", {
             // An upsert rather than an insert-then-update: two statements would be two chances for the second to fail and
             // leave the first applied, and a `set` that half happened is a value nobody chose.
@@ -79,7 +87,9 @@ impl SynraDb {
                     "DELETE FROM plugin_storage WHERE plugin_id = ?1 AND key = ?2",
                     params![plugin_id, key],
                 )
-                .map_err(|error| DbError::Statement { why: error.to_string() })?;
+                .map_err(|error| DbError::Statement {
+                    why: error.to_string(),
+                })?;
             Ok(removed > 0)
         })
     }
@@ -97,7 +107,11 @@ impl SynraDb {
     /// # Errors
     ///
     /// As [`SynraDb::paired_devices`].
-    pub fn storage_keys(&self, plugin_id: &str, prefix: Option<&str>) -> Result<Vec<String>, DbError> {
+    pub fn storage_keys(
+        &self,
+        plugin_id: &str,
+        prefix: Option<&str>,
+    ) -> Result<Vec<String>, DbError> {
         // ★ One statement with a null-means-no-filter, rather than two prepared queries.
         //
         // Two queries in a `match` cannot share a `query_map` — the closure and the parameter list are different types —
@@ -112,13 +126,19 @@ impl SynraDb {
                  WHERE plugin_id = ?1 AND (?2 IS NULL OR key LIKE ?2 ESCAPE '\\')
                  ORDER BY key",
             )
-            .map_err(|error| DbError::Statement { why: error.to_string() })?;
+            .map_err(|error| DbError::Statement {
+                why: error.to_string(),
+            })?;
         let rows = statement
             .query_map(params![plugin_id, pattern], |row| row.get::<_, String>(0))
-            .map_err(|error| DbError::Statement { why: error.to_string() })?;
+            .map_err(|error| DbError::Statement {
+                why: error.to_string(),
+            })?;
 
         rows.collect::<Result<Vec<String>, _>>()
-            .map_err(|error| DbError::Statement { why: error.to_string() })
+            .map_err(|error| DbError::Statement {
+                why: error.to_string(),
+            })
     }
 
     /// How many bytes a plugin's storage is using.
@@ -161,8 +181,13 @@ impl SynraDb {
     pub fn storage_clear(&self, plugin_id: &str) -> Result<usize, DbError> {
         timed_write!(self, "storage", {
             self.connection
-                .execute("DELETE FROM plugin_storage WHERE plugin_id = ?1", params![plugin_id])
-                .map_err(|error| DbError::Statement { why: error.to_string() })
+                .execute(
+                    "DELETE FROM plugin_storage WHERE plugin_id = ?1",
+                    params![plugin_id],
+                )
+                .map_err(|error| DbError::Statement {
+                    why: error.to_string(),
+                })
         })
     }
 }

@@ -56,12 +56,18 @@ pub fn restore_from(backup: &Path, database: &Path) -> Result<RestoreReport, DbE
 
     if let Some(parent) = database.parent() {
         std::fs::create_dir_all(parent).map_err(|error| DbError::Statement {
-            why: format!("the directory {} cannot be created: {error}", parent.display()),
+            why: format!(
+                "the directory {} cannot be created: {error}",
+                parent.display()
+            ),
         })?;
     }
 
     // 2. Keep what is there. The timestamp makes a second restore beside the first, rather than over it.
-    let previous = database.exists().then(|| unique_previous(database)).transpose()?;
+    let previous = database
+        .exists()
+        .then(|| unique_previous(database))
+        .transpose()?;
     // 3. The old write-ahead log belongs to the old file. Replaying it against the copy would corrupt the copy.
     for suffix in ["-wal", "-shm"] {
         let _ = std::fs::remove_file(sidecar(database, suffix));
@@ -70,7 +76,10 @@ pub fn restore_from(backup: &Path, database: &Path) -> Result<RestoreReport, DbE
     // 4. Copy, then prove the copy opens and is sound. A failed copy or a bad verification is undone.
     if let Err(error) = std::fs::copy(backup, database) {
         let failure = DbError::Statement {
-            why: format!("the backup could not be copied onto {}: {error}", database.display()),
+            why: format!(
+                "the backup could not be copied onto {}: {error}",
+                database.display()
+            ),
         };
         return Err(rollback(database, &previous, failure));
     }
@@ -99,9 +108,10 @@ fn unique_previous(database: &Path) -> Result<PathBuf, DbError> {
     let stamp = std::time::SystemTime::now()
         .duration_since(std::time::UNIX_EPOCH)
         .map_or(0, |elapsed| elapsed.as_millis());
-    let name = database
-        .file_name()
-        .map_or_else(|| "synra.db".to_owned(), |name| name.to_string_lossy().into_owned());
+    let name = database.file_name().map_or_else(
+        || "synra.db".to_owned(),
+        |name| name.to_string_lossy().into_owned(),
+    );
     let kept = database.with_file_name(format!("{name}.before-restore-{stamp}"));
     std::fs::rename(database, &kept).map_err(|error| DbError::Statement {
         why: format!(
@@ -137,7 +147,8 @@ mod tests {
 
     impl Scratch {
         fn new(label: &str) -> Self {
-            let path = std::env::temp_dir().join(format!("synra-restore-{label}-{}", std::process::id()));
+            let path =
+                std::env::temp_dir().join(format!("synra-restore-{label}-{}", std::process::id()));
             let _ = std::fs::remove_dir_all(&path);
             std::fs::create_dir_all(&path).expect("a scratch directory");
             Self(path)
@@ -188,7 +199,9 @@ mod tests {
             config
                 .iter()
                 .find(|row| row.key == "test.key")
-                .map(|row| serde_json::from_str::<serde_json::Value>(&row.value).expect("JSON text")),
+                .map(
+                    |row| serde_json::from_str::<serde_json::Value>(&row.value).expect("JSON text")
+                ),
             Some(serde_json::json!("from the backup"))
         );
     }
@@ -201,11 +214,15 @@ mod tests {
         let database = scratch.db("synra.db");
         let backup = scratch.db("damaged.db");
         let db = migrated(&database);
-        db.set_config("test.key", &serde_json::json!("current"), 1).expect("written");
+        db.set_config("test.key", &serde_json::json!("current"), 1)
+            .expect("written");
         std::fs::write(&backup, b"this is not a database").expect("the damaged file");
 
         let error = restore_from(&backup, &database).expect_err("a damaged backup is refused");
-        assert!(error.to_string().contains("damaged") || error.to_string().contains("not a database"), "{error}");
+        assert!(
+            error.to_string().contains("damaged") || error.to_string().contains("not a database"),
+            "{error}"
+        );
 
         let db = SynraDb::open(&database).expect("the current database still opens");
         let config = db.config().expect("reads");
@@ -213,7 +230,9 @@ mod tests {
             config
                 .iter()
                 .find(|row| row.key == "test.key")
-                .map(|row| serde_json::from_str::<serde_json::Value>(&row.value).expect("JSON text")),
+                .map(
+                    |row| serde_json::from_str::<serde_json::Value>(&row.value).expect("JSON text")
+                ),
             Some(serde_json::json!("current")),
             "the current database was replaced by a file that could not be opened"
         );
@@ -226,7 +245,8 @@ mod tests {
         let backup = scratch.db("backup.db");
         {
             let db = migrated(&backup);
-            db.set_config("test.key", &serde_json::json!(1), 1).expect("written");
+            db.set_config("test.key", &serde_json::json!(1), 1)
+                .expect("written");
         }
 
         let report = restore_from(&backup, &database).expect("restores");

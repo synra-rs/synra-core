@@ -21,11 +21,26 @@ fn a_report_of_the_states_says_which_is_which() {
 fn only_the_reasons_the_user_did_not_cause_are_unexpected() {
     // ★ A user who pressed "disconnect" does not need a notification saying the device disconnected — they were
     // there when it happened. A peer that stopped answering does, because they did not cause it.
-    assert!(!ClosureReason::Local { why: "asked".to_owned() }.is_unexpected());
+    assert!(
+        !ClosureReason::Local {
+            why: "asked".to_owned()
+        }
+        .is_unexpected()
+    );
     assert!(!ClosureReason::Peer { why: None }.is_unexpected());
     assert!(ClosureReason::HeartbeatMissed { silent_ms: 1 }.is_unexpected());
-    assert!(ClosureReason::HandshakeFailed { why: "v".to_owned() }.is_unexpected());
-    assert!(ClosureReason::TransportFailed { why: "e".to_owned() }.is_unexpected());
+    assert!(
+        ClosureReason::HandshakeFailed {
+            why: "v".to_owned()
+        }
+        .is_unexpected()
+    );
+    assert!(
+        ClosureReason::TransportFailed {
+            why: "e".to_owned()
+        }
+        .is_unexpected()
+    );
 }
 
 #[test]
@@ -33,12 +48,20 @@ fn every_reason_explains_itself_for_a_log_line() {
     // These sentences reach a user's diagnostic bundle, and one that contained a brace would be a debugging aid that
     // looks like a bug.
     for reason in [
-        ClosureReason::Local { why: "the user asked".to_owned() },
-        ClosureReason::Peer { why: Some("done".to_owned()) },
+        ClosureReason::Local {
+            why: "the user asked".to_owned(),
+        },
+        ClosureReason::Peer {
+            why: Some("done".to_owned()),
+        },
         ClosureReason::Peer { why: None },
         ClosureReason::HeartbeatMissed { silent_ms: 90_000 },
-        ClosureReason::HandshakeFailed { why: "no shared feature".to_owned() },
-        ClosureReason::TransportFailed { why: "reset by peer".to_owned() },
+        ClosureReason::HandshakeFailed {
+            why: "no shared feature".to_owned(),
+        },
+        ClosureReason::TransportFailed {
+            why: "reset by peer".to_owned(),
+        },
     ] {
         let text = reason.explain();
         assert!(text.len() > 15, "{reason:?} -> {text}");
@@ -54,7 +77,9 @@ fn the_errors_explain_themselves() {
         RegistryError::NoSuchSession(key),
         RegistryError::AlreadyClosed {
             key,
-            reason: ClosureReason::Peer { why: Some("done".to_owned()) },
+            reason: ClosureReason::Peer {
+                why: Some("done".to_owned()),
+            },
         },
         RegistryError::IllegalTransition {
             key,

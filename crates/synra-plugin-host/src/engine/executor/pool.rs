@@ -98,10 +98,16 @@ impl ThreadPool {
                 })
                 // The operating system's reason is kept as a *string*, which is what the stability rules ask for: a
                 // foreign error in a public signature would be a promise about another crate's version.
-                .map_err(|error| ExecutorRefusal::ThreadsUnavailable { detail: error.to_string() })?;
+                .map_err(|error| ExecutorRefusal::ThreadsUnavailable {
+                    detail: error.to_string(),
+                })?;
         }
 
-        Ok(Self { sender: Some(sender), threads, capacity })
+        Ok(Self {
+            sender: Some(sender),
+            threads,
+            capacity,
+        })
     }
 
     /// How many threads this pool has.
@@ -142,9 +148,14 @@ impl ThreadPool {
         match sender.try_send(wrapper) {
             Ok(()) => {}
             Err(std::sync::mpsc::TrySendError::Full(_)) => {
-                return Err(ExecutorRefusal::Saturated { threads: self.threads, queued: self.capacity });
+                return Err(ExecutorRefusal::Saturated {
+                    threads: self.threads,
+                    queued: self.capacity,
+                });
             }
-            Err(std::sync::mpsc::TrySendError::Disconnected(_)) => return Err(ExecutorRefusal::ShutDown),
+            Err(std::sync::mpsc::TrySendError::Disconnected(_)) => {
+                return Err(ExecutorRefusal::ShutDown);
+            }
         }
 
         receiver.recv().map_err(|_| ExecutorRefusal::ShutDown)

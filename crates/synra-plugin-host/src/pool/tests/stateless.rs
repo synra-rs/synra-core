@@ -43,7 +43,10 @@ fn a_stateless_pool_stops_creating_at_its_quota() {
     let _b = pool.acquire(None, 0).expect("acquires");
 
     match pool.acquire(None, 0) {
-        Err(PoolRefusal::Exhausted { limit, retry_after_ms }) => {
+        Err(PoolRefusal::Exhausted {
+            limit,
+            retry_after_ms,
+        }) => {
             assert_eq!(limit, 2);
             assert!(retry_after_ms > 0);
         }
@@ -75,7 +78,11 @@ fn a_stateless_instance_is_recycled_after_its_call_budget() {
     assert_eq!(pool.live(), 1, "recycled too early");
 
     pool.release(handle, 3).expect("releases");
-    assert_eq!(pool.live(), 0, "the instance was not recycled at its budget");
+    assert_eq!(
+        pool.live(),
+        0,
+        "the instance was not recycled at its budget"
+    );
 
     // And a new call gets a new handle, not the recycled one.
     let next = pool.acquire(None, 4).expect("acquires");

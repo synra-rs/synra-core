@@ -35,11 +35,7 @@ pub(super) fn open_database(plan: &DaemonPlan) -> Result<(SynraDb, Identity), Ex
 
     // ★ The identity is read (or created) here, once — after the claim and before the socket. Reading it per request is
     // how a device ends up with a second identity, because the read creates one when the row is absent.
-    let identity = match Identity::load(
-        &db,
-        std::env::consts::OS,
-        synra_store::sqlite::now_ms(),
-    ) {
+    let identity = match Identity::load(&db, std::env::consts::OS, synra_store::sqlite::now_ms()) {
         Ok(identity) => identity,
         Err(error) => {
             eprintln!("synra-daemon: {error}");

@@ -18,12 +18,14 @@ mod pairing;
 mod state;
 mod transfer;
 
-pub use pairing::{IntentDisplay, IntentInvocation, IntentOutcome, PeerProfile, PlatformKind, SessionTimeouts};
+pub use pairing::{
+    IntentDisplay, IntentInvocation, IntentOutcome, PeerProfile, PlatformKind, SessionTimeouts,
+};
 pub use state::{OutstandingRequests, PeerSnapshot, SessionState};
 pub use transfer::{
-    DigestAlgorithm, PluginInstallation, PluginQuery, PluginSetup, PluginSummary, ProgressBitmap, SriDigest, TransferAbort,
-    TransferAbortReason, TransferComplete, TransferKind, TransferMeta, TransferProgress, TransferRequest,
-    TransferWindow,
+    DigestAlgorithm, PluginInstallation, PluginQuery, PluginSetup, PluginSummary, ProgressBitmap,
+    SriDigest, TransferAbort, TransferAbortReason, TransferComplete, TransferKind, TransferMeta,
+    TransferProgress, TransferRequest, TransferWindow,
 };
 
 #[cfg(test)]

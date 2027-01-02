@@ -23,9 +23,7 @@ pub fn reinstall(
     use crate::args::PluginAction;
 
     let PluginAction::Reinstall { from } = &args.action else {
-        return CommandOutcome::Failed(
-            "this command is not a reinstall".to_owned(),
-        );
+        return CommandOutcome::Failed("this command is not a reinstall".to_owned());
     };
     let entries = match synra_store::plugins_in_backup(from) {
         Ok(entries) => entries,

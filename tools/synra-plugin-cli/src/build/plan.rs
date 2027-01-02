@@ -21,7 +21,6 @@ pub enum BuildError {
         /// What the parser said.
         reason: String,
     },
-
 }
 
 /// What a build will do.

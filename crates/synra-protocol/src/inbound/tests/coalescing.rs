@@ -1,7 +1,7 @@
-use crate::event::{builtin, EventName};
-use crate::ids::DeviceId;
-use super::super::{BuiltinEvent, Inbound, CoalesceBuffer, coalescable_names};
+use super::super::{BuiltinEvent, CoalesceBuffer, Inbound, coalescable_names};
 use super::envelope;
+use crate::event::{EventName, builtin};
+use crate::ids::DeviceId;
 
 #[test]
 fn only_high_frequency_events_are_coalescable() {
@@ -40,12 +40,20 @@ fn a_progress_report_replaces_its_predecessor() {
     let (a, b) = (DeviceId::new(), DeviceId::new());
     let mut buffer = CoalesceBuffer::new();
 
-    assert!(!buffer.push(Inbound::classify(envelope(builtin::TRANSFER_PROGRESS, a, b))));
+    assert!(!buffer.push(Inbound::classify(envelope(
+        builtin::TRANSFER_PROGRESS,
+        a,
+        b
+    ))));
     assert_eq!(buffer.len(), 1);
 
     // The second one is coalesced, so a slow consumer sees the current state rather than a
     // queue of history.
-    assert!(buffer.push(Inbound::classify(envelope(builtin::TRANSFER_PROGRESS, a, b))));
+    assert!(buffer.push(Inbound::classify(envelope(
+        builtin::TRANSFER_PROGRESS,
+        a,
+        b
+    ))));
     assert_eq!(buffer.len(), 1);
 }
 
@@ -55,10 +63,18 @@ fn a_coalesced_entry_keeps_its_place_in_the_queue() {
     let (a, b) = (DeviceId::new(), DeviceId::new());
     let mut buffer = CoalesceBuffer::new();
 
-    buffer.push(Inbound::classify(envelope(builtin::TRANSFER_PROGRESS, a, b)));
+    buffer.push(Inbound::classify(envelope(
+        builtin::TRANSFER_PROGRESS,
+        a,
+        b,
+    )));
     buffer.push(Inbound::classify(envelope(builtin::DEVICE_CHANGED, a, b)));
     buffer.push(Inbound::classify(envelope(builtin::NETWORK_CHANGED, a, b)));
-    buffer.push(Inbound::classify(envelope(builtin::TRANSFER_PROGRESS, a, b)));
+    buffer.push(Inbound::classify(envelope(
+        builtin::TRANSFER_PROGRESS,
+        a,
+        b,
+    )));
 
     let drained = buffer.drain();
     assert_eq!(drained.len(), 3);

@@ -61,7 +61,9 @@ pub fn check_migration_list(migrations: &[Migration]) -> Result<(), SchemaError>
             return Err(SchemaError::MalformedList("a migration must have a name"));
         }
         if migration.statements.is_empty() {
-            return Err(SchemaError::MalformedList("a migration must have at least one statement"));
+            return Err(SchemaError::MalformedList(
+                "a migration must have at least one statement",
+            ));
         }
     }
     Ok(())

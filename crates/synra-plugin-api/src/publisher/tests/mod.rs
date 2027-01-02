@@ -40,7 +40,10 @@ fn signed(subject: &SigningSubject, publisher_id: &str, seed: u8) -> String {
 fn subject() -> SigningSubject {
     let mut artifacts = Digests::new();
     artifacts.insert("plugin.wasm", "sha256-aaa");
-    SigningSubject { manifest: "sha256-bbb".to_owned(), artifacts }
+    SigningSubject {
+        manifest: "sha256-bbb".to_owned(),
+        artifacts,
+    }
 }
 
 /// A manifest that names the artifact the subject covers.
@@ -65,6 +68,6 @@ fn digests() -> BTreeMap<String, String> {
 }
 
 mod canonical;
-mod verification;
 mod package;
 mod trust;
+mod verification;

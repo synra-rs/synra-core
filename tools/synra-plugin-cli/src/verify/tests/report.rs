@@ -64,5 +64,8 @@ fn the_verdicts_have_words_a_person_reads() {
 
 #[test]
 fn verifier_uses_the_runtime_component_limit() {
-    assert_eq!(MAX_WASM_BYTES, synra_plugin_host::engine::MAX_COMPONENT_BYTES as u64);
+    assert_eq!(
+        MAX_WASM_BYTES,
+        synra_plugin_host::engine::MAX_COMPONENT_BYTES as u64
+    );
 }

@@ -6,8 +6,18 @@ use super::*;
 #[case("ui:**", "ui:page:extra", true, "multi-segment wildcard")]
 #[case("ui:**", "device:list", false, "different first segment")]
 #[case("network:fetch:**", "network:fetch:api.x.com", true, "")]
-#[case("network:fetch:**", "network:send:api.x.com", false, "second segment differs")]
-#[case("network:fetch:api.x.com", "network:fetch:api.x.com:POST", false, "no wildcard, so segment counts must match")]
+#[case(
+    "network:fetch:**",
+    "network:send:api.x.com",
+    false,
+    "second segment differs"
+)]
+#[case(
+    "network:fetch:api.x.com",
+    "network:fetch:api.x.com:POST",
+    false,
+    "no wildcard, so segment counts must match"
+)]
 #[case("ui:page", "ui:page", true, "exact")]
 #[case("log:*", "log:debug", true, "")]
 #[case("log:debug", "log:debug", true, "")]
@@ -21,7 +31,11 @@ fn matching_matches_the_documented_table(
 ) {
     let pattern = Capability::parse(pattern).expect("valid pattern");
     let candidate = Capability::parse(candidate).expect("valid capability");
-    assert_eq!(pattern.matches(&candidate), expected, "{pattern} vs {candidate}: {why}");
+    assert_eq!(
+        pattern.matches(&candidate),
+        expected,
+        "{pattern} vs {candidate}: {why}"
+    );
 }
 
 #[test]
@@ -94,14 +108,24 @@ fn a_hostname_wildcard_does_not_match_a_deeper_subdomain_prefix() {
     // accidentally behave like a general glob: `api.example.com` is not `example.com`.
     let pattern = Capability::parse("network:fetch:api.example.com").expect("valid");
     assert!(!pattern.matches(&Capability::parse("network:fetch:example.com").expect("valid")));
-    assert!(!pattern.matches(&Capability::parse("network:fetch:api.example.com.evil").expect("valid")));
+    assert!(
+        !pattern.matches(&Capability::parse("network:fetch:api.example.com.evil").expect("valid"))
+    );
 }
 
 #[test]
 fn is_exact_distinguishes_a_value_from_a_family() {
     assert!(Capability::parse("device:list").expect("valid").is_exact());
-    assert!(Capability::parse("network:fetch:api.github.com").expect("valid").is_exact());
-    assert!(Capability::parse("network:fetch:api.x.com:POST").expect("valid").is_exact());
+    assert!(
+        Capability::parse("network:fetch:api.github.com")
+            .expect("valid")
+            .is_exact()
+    );
+    assert!(
+        Capability::parse("network:fetch:api.x.com:POST")
+            .expect("valid")
+            .is_exact()
+    );
 
     assert!(!Capability::parse("log:*").expect("valid").is_exact());
     assert!(!Capability::parse("ui:**").expect("valid").is_exact());

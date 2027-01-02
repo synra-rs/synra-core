@@ -1,7 +1,7 @@
 //! Proposal and bounded block window, driven by receiver acknowledgements.
 
-use synra_protocol::ids::TraceId;
 use super::acknowledgements::Acknowledgements;
+use synra_protocol::ids::TraceId;
 
 use crate::link::PeerLink;
 use crate::transfer::{AcknowledgedProgress, TransferSender};

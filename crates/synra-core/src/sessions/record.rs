@@ -5,7 +5,7 @@
 
 use super::identity::SessionKey;
 use super::state::{ClosureReason, LinkState};
-use synra_protocol::handshake::{Agreed};
+use synra_protocol::handshake::Agreed;
 use synra_protocol::ids::{DeviceId, SessionId};
 use synra_protocol::session::PlatformKind;
 /// One link to one peer.

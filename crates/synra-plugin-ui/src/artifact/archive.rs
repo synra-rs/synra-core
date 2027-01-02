@@ -50,7 +50,11 @@ impl Archive<std::io::Cursor<Vec<u8>>> {
             .read_to_end(&mut bytes)?;
         let observed = u64::try_from(bytes.len()).unwrap_or(u64::MAX);
         if observed > encoded_limit {
-            return Err(ArtifactError::TooLarge { found: observed, limit: encoded_limit }.into());
+            return Err(ArtifactError::TooLarge {
+                found: observed,
+                limit: encoded_limit,
+            }
+            .into());
         }
         if !verify(&bytes) {
             return Err(UnpackError::Integrity);

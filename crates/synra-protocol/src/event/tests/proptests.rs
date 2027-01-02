@@ -7,7 +7,11 @@ use super::super::EventName;
 fn slug_text() -> impl Strategy<Value = String> {
     "[a-z][a-z0-9-]{0,20}".prop_map(|text| {
         let trimmed = text.trim_end_matches('-');
-        if trimmed.is_empty() { "a".to_owned() } else { trimmed.to_owned() }
+        if trimmed.is_empty() {
+            "a".to_owned()
+        } else {
+            trimmed.to_owned()
+        }
     })
 }
 

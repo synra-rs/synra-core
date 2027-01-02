@@ -19,7 +19,10 @@ fn an_absolute_path_is_refused() {
     for path in ["/etc/passwd", "/index.html"] {
         assert!(matches!(
             check_path(path),
-            Err(ArtifactError::BadPath { reason: PathRefusal::Absolute, .. })
+            Err(ArtifactError::BadPath {
+                reason: PathRefusal::Absolute,
+                ..
+            })
         ));
     }
 }
@@ -30,7 +33,10 @@ fn a_backslash_is_refused() {
     // same artifact is served on all of them.
     assert!(matches!(
         check_path("a\\b.js"),
-        Err(ArtifactError::BadPath { reason: PathRefusal::Backslash, .. })
+        Err(ArtifactError::BadPath {
+            reason: PathRefusal::Backslash,
+            ..
+        })
     ));
 }
 
@@ -38,7 +44,10 @@ fn a_backslash_is_refused() {
 fn a_drive_letter_is_refused() {
     assert!(matches!(
         check_path("C:/index.html"),
-        Err(ArtifactError::BadPath { reason: PathRefusal::DriveLetter, .. })
+        Err(ArtifactError::BadPath {
+            reason: PathRefusal::DriveLetter,
+            ..
+        })
     ));
 }
 
@@ -47,7 +56,10 @@ fn a_null_byte_is_refused() {
     // The one path character that can truncate a name in a lower layer while still comparing unequal here.
     assert!(matches!(
         check_path("index.html\0.txt"),
-        Err(ArtifactError::BadPath { reason: PathRefusal::NullByte, .. })
+        Err(ArtifactError::BadPath {
+            reason: PathRefusal::NullByte,
+            ..
+        })
     ));
 }
 
@@ -55,12 +67,18 @@ fn a_null_byte_is_refused() {
 fn an_empty_or_over_long_path_is_refused() {
     assert!(matches!(
         check_path(""),
-        Err(ArtifactError::BadPath { reason: PathRefusal::Empty, .. })
+        Err(ArtifactError::BadPath {
+            reason: PathRefusal::Empty,
+            ..
+        })
     ));
     let long = format!("{}.js", "a".repeat(MAX_ARTIFACT_PATH_LEN));
     assert!(matches!(
         check_path(&long),
-        Err(ArtifactError::BadPath { reason: PathRefusal::TooLong, .. })
+        Err(ArtifactError::BadPath {
+            reason: PathRefusal::TooLong,
+            ..
+        })
     ));
 }
 

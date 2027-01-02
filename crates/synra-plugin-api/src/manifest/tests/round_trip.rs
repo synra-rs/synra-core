@@ -1,6 +1,6 @@
-use synra_capability::Capability;
 use super::super::types::{Manifest, ManifestContext};
 use super::parse;
+use synra_capability::Capability;
 
 #[test]
 fn a_full_manifest_parses_and_survives_a_round_trip() {
@@ -64,7 +64,10 @@ fn a_full_manifest_parses_and_survives_a_round_trip() {
     assert_eq!(manifest.runtime.view.as_ref().unwrap().entry, "main");
     assert_eq!(manifest.capabilities.len(), 6);
     assert_eq!(manifest.events.len(), 2);
-    assert_eq!(manifest.runtime.view.as_ref().unwrap().bindings, ["open", "send"]);
+    assert_eq!(
+        manifest.runtime.view.as_ref().unwrap().bindings,
+        ["open", "send"]
+    );
     assert_eq!(manifest.localised_title("zh-CN"), "聊天");
 
     let json = serde_json::to_string(&manifest).expect("serialises");
@@ -100,9 +103,7 @@ fn a_full_manifest_with_its_artifacts_validates() {
     let context = ManifestContext {
         host_sdk: Some("1.0.0".to_owned()),
         host_wit: Some("synra:plugin@1.0.0".to_owned()),
-        present_artifacts: Some(vec![
-            "dist/plugin.wasm".to_owned(),
-        ]),
+        present_artifacts: Some(vec!["dist/plugin.wasm".to_owned()]),
     };
     assert_eq!(manifest.validate(&context), Ok(()));
 }

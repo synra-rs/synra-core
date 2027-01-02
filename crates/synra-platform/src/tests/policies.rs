@@ -1,5 +1,5 @@
-use core::time::Duration;
 use super::super::actions::{PlatformAction, Policies};
+use core::time::Duration;
 
 #[test]
 fn the_defaults_are_the_restrictive_ones() {
@@ -26,13 +26,33 @@ fn a_policy_describes_what_a_grant_would_allow() {
         .with_reveal_outside_sandbox(true);
 
     assert!(strict.describe(PlatformAction::OpenUrl).contains("https"));
-    assert!(!open.describe(PlatformAction::OpenUrl).contains("https only"));
+    assert!(
+        !open
+            .describe(PlatformAction::OpenUrl)
+            .contains("https only")
+    );
 
-    assert!(strict.describe(PlatformAction::SimulateKeys).contains("turned off"));
-    assert!(!open.describe(PlatformAction::SimulateKeys).contains("turned off"));
+    assert!(
+        strict
+            .describe(PlatformAction::SimulateKeys)
+            .contains("turned off")
+    );
+    assert!(
+        !open
+            .describe(PlatformAction::SimulateKeys)
+            .contains("turned off")
+    );
 
-    assert!(strict.describe(PlatformAction::RevealPath).contains("own data directory"));
-    assert!(!open.describe(PlatformAction::RevealPath).contains("own data directory"));
+    assert!(
+        strict
+            .describe(PlatformAction::RevealPath)
+            .contains("own data directory")
+    );
+    assert!(
+        !open
+            .describe(PlatformAction::RevealPath)
+            .contains("own data directory")
+    );
 
     // Every action has a description under both policies, so the screen has something to render.
     for action in [

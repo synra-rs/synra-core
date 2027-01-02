@@ -42,7 +42,12 @@ impl<K> KernelPair<K> {
     /// is the failure this constructor cannot prevent and the reason the docs say so. [`Self::with_clock`] is the
     /// shape that makes it checkable: the caller builds the kernels from the clock the pair will hold.
     #[must_use]
-    pub fn new(near: K, far: K, link: MemoryTransportLink, clock: std::sync::Arc<MockClock>) -> Self {
+    pub fn new(
+        near: K,
+        far: K,
+        link: MemoryTransportLink,
+        clock: std::sync::Arc<MockClock>,
+    ) -> Self {
         Self {
             near,
             far,
@@ -199,7 +204,7 @@ impl<K> KernelPair<K> {
             Side::Far => &self.link.b,
         }
     }
-#[allow(clippy::missing_const_for_fn)]
+    #[allow(clippy::missing_const_for_fn)]
     /// The record of what one side sent.
     pub(crate) fn record(&self, side: Side) -> &Record {
         match side {

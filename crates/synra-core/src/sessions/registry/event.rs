@@ -1,6 +1,5 @@
 //! What the registry reports when a session changes.
 
-
 use super::super::identity::SessionKey;
 
 use super::super::state::ClosureReason;

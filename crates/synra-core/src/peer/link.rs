@@ -4,9 +4,7 @@ use std::net::{SocketAddr, TcpListener, TcpStream};
 
 use crate::link::LinkStream;
 use synra_protocol::frame::{FrameDecoder, FrameKind};
-use synra_protocol::handshake::{
-    Hello, HelloAck, PROTOCOL_VERSION, SessionNonce,
-};
+use synra_protocol::handshake::{Hello, HelloAck, PROTOCOL_VERSION, SessionNonce};
 
 use super::config::Flags;
 use super::errors::HandshakeError;

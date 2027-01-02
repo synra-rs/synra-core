@@ -165,5 +165,3 @@ pub const fn check_version(client: u16) -> Result<(), ChannelError> {
         kernel: PROTOCOL_VERSION,
     })
 }
-
-

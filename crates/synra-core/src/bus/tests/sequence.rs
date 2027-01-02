@@ -45,10 +45,13 @@ fn a_delivery_after_an_overflow_says_where_the_gap_is() {
     assert!(delivery.must_refresh(), "the queue overflowed");
     assert_eq!(delivery.missed(), 5);
     let first = delivery.first_seq();
-    assert_eq!(first, delivery.missed() + 1, "the gap sits immediately before the first survivor");
+    assert_eq!(
+        first,
+        delivery.missed() + 1,
+        "the gap sits immediately before the first survivor"
+    );
     assert_eq!(delivery.events().len(), SUBSCRIBER_QUEUE_CAPACITY);
 }
-
 
 #[test]
 fn the_sequence_is_the_bus_is_not_the_subscribers() {
@@ -62,8 +65,14 @@ fn the_sequence_is_the_bus_is_not_the_subscribers() {
     bus.emit(Tick(1));
     bus.emit(Tick(2));
 
-    assert_eq!(bus.take(first).expect("first").events(), &[Tick(1), Tick(2)]);
-    assert_eq!(bus.take(second).expect("second").events(), &[Tick(1), Tick(2)]);
+    assert_eq!(
+        bus.take(first).expect("first").events(),
+        &[Tick(1), Tick(2)]
+    );
+    assert_eq!(
+        bus.take(second).expect("second").events(),
+        &[Tick(1), Tick(2)]
+    );
 }
 
 #[test]

@@ -78,7 +78,10 @@ fn errors_carry_an_action_the_interface_can_render() {
     // An offline device offers both "connect" and "retry", in that order: connecting is the
     // action that actually resolves it, retrying is the fallback.
     let err = SynraError::device_offline("dev_b");
-    assert!(matches!(err.actions.first(), Some(SuggestedAction::ConnectDevice { .. })));
+    assert!(matches!(
+        err.actions.first(),
+        Some(SuggestedAction::ConnectDevice { .. })
+    ));
     assert!(matches!(err.actions.get(1), Some(SuggestedAction::Retry)));
 }
 
@@ -124,7 +127,8 @@ fn suggestion_payloads_use_the_clients_camel_case_fields() {
     ]);
     let actual = serde_json::to_value(SuggestedAction::all()).expect("serialize suggestions");
     assert_eq!(actual, expected);
-    let decoded: Vec<SuggestedAction> = serde_json::from_value(expected).expect("client-shaped actions");
+    let decoded: Vec<SuggestedAction> =
+        serde_json::from_value(expected).expect("client-shaped actions");
     assert_eq!(decoded, SuggestedAction::all());
 }
 

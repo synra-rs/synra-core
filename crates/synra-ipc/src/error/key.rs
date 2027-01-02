@@ -26,18 +26,25 @@ impl MessageKey {
             return Err(MessageKeyError::Empty);
         }
         if text.len() > MAX_MESSAGE_KEY_LEN {
-            return Err(MessageKeyError::TooLong { len: text.len(), max: MAX_MESSAGE_KEY_LEN });
+            return Err(MessageKeyError::TooLong {
+                len: text.len(),
+                max: MAX_MESSAGE_KEY_LEN,
+            });
         }
         // A space is the tell for a sentence. Refusing it here is what makes the convention enforceable rather
         // than a note in a document.
         if text.contains(' ') {
-            return Err(MessageKeyError::LooksLikeASentence { text: text.to_owned() });
+            return Err(MessageKeyError::LooksLikeASentence {
+                text: text.to_owned(),
+            });
         }
         if !text
             .chars()
             .all(|ch| ch.is_ascii_alphanumeric() || matches!(ch, '.' | '_' | '-'))
         {
-            return Err(MessageKeyError::BadCharacter { text: text.to_owned() });
+            return Err(MessageKeyError::BadCharacter {
+                text: text.to_owned(),
+            });
         }
         Ok(Self(text.to_owned()))
     }

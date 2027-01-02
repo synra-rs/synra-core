@@ -7,9 +7,9 @@ use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
 
 use super::super::manifest::Publisher;
+use super::errors::SignatureError;
 use super::subject::SigningSubject;
 use super::{ALGORITHM, SIGNATURE_VERSION};
-use super::errors::SignatureError;
 
 /// The signature document, as it is published.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -42,8 +42,10 @@ impl SignatureFile {
     /// [`SignatureError::Unreadable`] for a document that is not JSON or does not have this shape, and
     /// [`SignatureError::Version`] or [`SignatureError::Algorithm`] for one this build cannot check.
     pub fn parse(text: &str) -> Result<Self, SignatureError> {
-        let document: Self = serde_json::from_str(text)
-            .map_err(|error| SignatureError::Unreadable { detail: error.to_string() })?;
+        let document: Self =
+            serde_json::from_str(text).map_err(|error| SignatureError::Unreadable {
+                detail: error.to_string(),
+            })?;
         if document.version != SIGNATURE_VERSION {
             return Err(SignatureError::Version {
                 found: document.version,
@@ -51,7 +53,9 @@ impl SignatureFile {
             });
         }
         if document.algorithm != ALGORITHM {
-            return Err(SignatureError::Algorithm { found: document.algorithm });
+            return Err(SignatureError::Algorithm {
+                found: document.algorithm,
+            });
         }
         Ok(document)
     }
@@ -62,14 +66,18 @@ impl SignatureFile {
     ///
     /// [`SignatureError::PublicKey`] when the base64 or the key itself is not valid.
     pub fn verifying_key(&self) -> Result<VerifyingKey, SignatureError> {
-        let bytes = BASE64
-            .decode(self.pubkey.as_bytes())
-            .map_err(|error| SignatureError::PublicKey { detail: error.to_string() })?;
-        let array: [u8; 32] = bytes
-            .try_into()
-            .map_err(|_| SignatureError::PublicKey { detail: "a key is 32 bytes".to_owned() })?;
-        VerifyingKey::from_bytes(&array)
-            .map_err(|error| SignatureError::PublicKey { detail: error.to_string() })
+        let bytes =
+            BASE64
+                .decode(self.pubkey.as_bytes())
+                .map_err(|error| SignatureError::PublicKey {
+                    detail: error.to_string(),
+                })?;
+        let array: [u8; 32] = bytes.try_into().map_err(|_| SignatureError::PublicKey {
+            detail: "a key is 32 bytes".to_owned(),
+        })?;
+        VerifyingKey::from_bytes(&array).map_err(|error| SignatureError::PublicKey {
+            detail: error.to_string(),
+        })
     }
 
     /// Checks the signature over the subject.
@@ -82,16 +90,24 @@ impl SignatureFile {
     /// package, the other is a tampered one.
     pub fn verify(&self) -> Result<VerifyOutcome, SignatureError> {
         let key = self.verifying_key()?;
-        let signature_bytes = BASE64
-            .decode(self.signature.as_bytes())
-            .map_err(|error| SignatureError::Signature { detail: error.to_string() })?;
-        let signature = Signature::from_slice(&signature_bytes)
-            .map_err(|error| SignatureError::Signature { detail: error.to_string() })?;
+        let signature_bytes = BASE64.decode(self.signature.as_bytes()).map_err(|error| {
+            SignatureError::Signature {
+                detail: error.to_string(),
+            }
+        })?;
+        let signature =
+            Signature::from_slice(&signature_bytes).map_err(|error| SignatureError::Signature {
+                detail: error.to_string(),
+            })?;
 
-        Ok(match key.verify(&self.subject.canonical_bytes(), &signature) {
-            Ok(()) => VerifyOutcome::Good { fingerprint: Fingerprint::of(&key) },
-            Err(_) => VerifyOutcome::BadSignature,
-        })
+        Ok(
+            match key.verify(&self.subject.canonical_bytes(), &signature) {
+                Ok(()) => VerifyOutcome::Good {
+                    fingerprint: Fingerprint::of(&key),
+                },
+                Err(_) => VerifyOutcome::BadSignature,
+            },
+        )
     }
 }
 
@@ -113,10 +129,14 @@ impl Fingerprint {
     #[must_use]
     pub fn of(key: &VerifyingKey) -> Self {
         let digest = Sha256::digest(key.as_bytes());
-        let hex: String = digest.iter().take(8).fold(String::with_capacity(16), |mut text, byte| {
-            let _ = std::fmt::Write::write_fmt(&mut text, format_args!("{byte:02X}"));
-            text
-        });
+        let hex: String =
+            digest
+                .iter()
+                .take(8)
+                .fold(String::with_capacity(16), |mut text, byte| {
+                    let _ = std::fmt::Write::write_fmt(&mut text, format_args!("{byte:02X}"));
+                    text
+                });
         let grouped = hex
             .as_bytes()
             .chunks(4)
@@ -134,10 +154,16 @@ impl Fingerprint {
     ///
     /// [`SignatureError::PublicKey`] when it is not thirty-two hex digits once the separators are removed.
     pub fn parse(text: &str) -> Result<Self, SignatureError> {
-        let stripped: String = text.chars().filter(|character| character.is_ascii_hexdigit()).collect();
+        let stripped: String = text
+            .chars()
+            .filter(|character| character.is_ascii_hexdigit())
+            .collect();
         if stripped.len() != 16 {
             return Err(SignatureError::PublicKey {
-                detail: format!("a fingerprint is 16 hex digits and this is {}", stripped.len()),
+                detail: format!(
+                    "a fingerprint is 16 hex digits and this is {}",
+                    stripped.len()
+                ),
             });
         }
         let upper = stripped.to_uppercase();
@@ -179,5 +205,3 @@ pub enum VerifyOutcome {
     /// removed the only check there is.
     BadSignature,
 }
-
-

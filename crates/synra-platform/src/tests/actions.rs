@@ -26,7 +26,10 @@ fn every_action_has_its_own_capability() {
         PlatformAction::WriteClipboard.capability()
     );
     // And opening a file is not opening a URL: the first can run a program.
-    assert_ne!(PlatformAction::OpenUrl.capability(), PlatformAction::OpenPath.capability());
+    assert_ne!(
+        PlatformAction::OpenUrl.capability(),
+        PlatformAction::OpenPath.capability()
+    );
 }
 
 #[test]
@@ -100,9 +103,8 @@ fn action_capabilities_parse_as_capabilities() {
         for segment in rest.split(':') {
             assert!(!segment.is_empty(), "{capability}");
             assert!(
-                segment
-                    .chars()
-                    .all(|ch| ch.is_ascii_alphanumeric() || matches!(ch, '.' | '_' | '@' | '/' | '*' | '-')),
+                segment.chars().all(|ch| ch.is_ascii_alphanumeric()
+                    || matches!(ch, '.' | '_' | '@' | '/' | '*' | '-')),
                 "{capability}: segment {segment:?} has a character outside the grammar"
             );
         }

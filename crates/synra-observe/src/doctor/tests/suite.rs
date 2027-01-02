@@ -20,7 +20,10 @@ fn the_whole_suite_reports_every_probe() {
         "wasm_backend",
         "plugin_dir",
     ] {
-        assert!(report.get(name).is_some(), "{name} is missing from the report");
+        assert!(
+            report.get(name).is_some(),
+            "{name} is missing from the report"
+        );
     }
     // And every result carries a non-empty name and detail, so the interface has something to render.
     for result in &report.results {
@@ -40,6 +43,11 @@ fn the_suite_passes_on_a_healthy_machine() {
 fn a_missing_host_fact_makes_the_suite_warn_rather_than_fail() {
     // The application layer not reporting something is not the machine being broken.
     let report = run_probes(&targets(), &HostFacts::default());
-    assert_ne!(report.worst(), ProbeStatus::Fail, "{:#?}", report.problems());
+    assert_ne!(
+        report.worst(),
+        ProbeStatus::Fail,
+        "{:#?}",
+        report.problems()
+    );
     assert!(report.needs_attention(), "three facts were unknown");
 }

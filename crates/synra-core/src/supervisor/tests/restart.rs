@@ -1,6 +1,6 @@
-use std::time::Duration;
 use super::super::{Decision, RestartPolicy, StopReason, TaskSpec, WhyNot};
 use super::{NOW, id, supervisor};
+use std::time::Duration;
 
 #[test]
 fn a_service_restarts_with_a_growing_wait() {
@@ -199,11 +199,13 @@ fn giving_up_is_not_permanent_because_starting_again_is_deliberate() {
         },
         NOW,
     );
-    assert!(supervisor
-        .record(&task)
-        .expect("a record")
-        .is_abandoned()
-        .is_some());
+    assert!(
+        supervisor
+            .record(&task)
+            .expect("a record")
+            .is_abandoned()
+            .is_some()
+    );
 
     // Starting it again works, and running again is what makes the record healthy.
     supervisor.start(&task).expect("started again");

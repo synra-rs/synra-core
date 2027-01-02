@@ -41,26 +41,19 @@ fn opened(registry: &mut SessionRegistry, name: &str, at: u64) -> SessionKey {
 
 /// Opens a session for a device whose identity is fresh.
 fn opened_random(registry: &mut SessionRegistry, at: u64) -> SessionKey {
-    let (key, _) = registry.open(
-        SessionId::new(),
-        DeviceId::new(),
-        PlatformKind::Desktop,
-        at,
-    );
+    let (key, _) = registry.open(SessionId::new(), DeviceId::new(), PlatformKind::Desktop, at);
     key
 }
 
 /// Opens a session for a *named* device, so a test can open a second and see what replaced the first.
 fn opened_for(registry: &mut SessionRegistry, device_id: DeviceId, at: u64) -> SessionKey {
-    let (key, _) = registry.open(
-        SessionId::new(),
-        device_id,
-        PlatformKind::Desktop,
-        at,
-    );
+    let (key, _) = registry.open(SessionId::new(), device_id, PlatformKind::Desktop, at);
     key
 }
 
 fn agreed() -> Agreed {
-    Agreed { common: vec![Feature::EventStream], missing_required: Vec::new() }
+    Agreed {
+        common: vec![Feature::EventStream],
+        missing_required: Vec::new(),
+    }
 }

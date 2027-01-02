@@ -25,11 +25,11 @@
 //! whose payloads are mostly irrelevant to whoever is reading, with "except before installation" in every method.
 //! [`PluginSlot::lifecycle`] is the conversion, and it is `None` exactly while there is nothing on this device.
 
-mod state;
-mod transition;
 mod machine;
 mod pipeline;
 mod record;
+mod state;
+mod transition;
 
 #[cfg(test)]
 mod tests;
@@ -39,8 +39,8 @@ mod proptests;
 
 pub use machine::Lifecycle;
 pub use pipeline::{
-    Consent, FailStage, Failed, InstallSource, Move, MoveError, PluginSlot, Progress, Resolved, Verified,
-    WEAR_OUT_AFTER,
+    Consent, FailStage, Failed, InstallSource, Move, MoveError, PluginSlot, Progress, Resolved,
+    Verified, WEAR_OUT_AFTER,
 };
 pub use record::{StopRecord, UNSTABLE_THRESHOLD};
 pub use state::State;

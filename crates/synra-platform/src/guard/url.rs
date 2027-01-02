@@ -61,7 +61,10 @@ pub fn check_url(url: &str, policies: &Policies) -> Result<(), PlatformError> {
 
 /// Builds a URL refusal.
 fn bad_url(url: &str, reason: UrlRefusal) -> PlatformError {
-    PlatformError::BadUrl { url: url.to_owned(), reason }
+    PlatformError::BadUrl {
+        url: url.to_owned(),
+        reason,
+    }
 }
 
 /// Checks a URL's length for a caller building one, so the failure happens before the open.
@@ -71,7 +74,11 @@ fn bad_url(url: &str, reason: UrlRefusal) -> PlatformError {
 /// [`PlatformError::TooLong`].
 pub const fn check_url_length(url: &str) -> Result<(), PlatformError> {
     if url.len() > MAX_URL_LEN {
-        return Err(PlatformError::TooLong { field: "address", len: url.len(), max: MAX_URL_LEN });
+        return Err(PlatformError::TooLong {
+            field: "address",
+            len: url.len(),
+            max: MAX_URL_LEN,
+        });
     }
     Ok(())
 }

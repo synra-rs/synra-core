@@ -222,11 +222,9 @@ impl Budget {
             Health::Good | Health::Overreaching => {
                 if bad_windows >= DEGRADE_AFTER_WINDOWS {
                     Health::Degraded
-                }
-                else if bad_windows >= 1 {
+                } else if bad_windows >= 1 {
                     Health::Overreaching
-                }
-                else {
+                } else {
                     Health::Good
                 }
             }
@@ -234,8 +232,7 @@ impl Budget {
             Health::Degraded => {
                 if bad_windows >= FAULT_AFTER_WINDOWS {
                     Health::Faulted
-                }
-                else {
+                } else {
                     Health::Degraded
                 }
             }

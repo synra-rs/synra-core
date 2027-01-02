@@ -36,7 +36,10 @@ fn taking_empties_the_queue() {
     assert_eq!(bus.take(id).expect("id").events(), &[Tick(1)]);
     // ★ And the second read answers `None` rather than an empty batch, which is what makes a drain terminate: a `while
     // let Some(..)` around a call that answered `Some(vec![])` would loop for ever rather than fail.
-    assert!(bus.take(id).is_none(), "an empty queue is nothing to hand over");
+    assert!(
+        bus.take(id).is_none(),
+        "an empty queue is nothing to hand over"
+    );
 }
 
 #[test]

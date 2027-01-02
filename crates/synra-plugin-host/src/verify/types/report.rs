@@ -67,7 +67,10 @@ impl Report {
     /// The steps that warned, which are the things to tell a user.
     #[must_use]
     pub fn warnings(&self) -> Vec<&Step> {
-        self.steps.iter().filter(|step| step.verdict == Verdict::Warn).collect()
+        self.steps
+            .iter()
+            .filter(|step| step.verdict == Verdict::Warn)
+            .collect()
     }
 
     /// The stage a report stopped at, for a metric label.
@@ -85,9 +88,11 @@ impl Report {
                 let warnings = self.warnings().len();
                 if warnings == 0 {
                     format!("all {} checks passed", self.steps.len())
-                }
-                else {
-                    format!("{} checks passed with {warnings} warning(s)", self.steps.len())
+                } else {
+                    format!(
+                        "{} checks passed with {warnings} warning(s)",
+                        self.steps.len()
+                    )
                 }
             }
         }

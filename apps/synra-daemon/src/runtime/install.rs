@@ -30,7 +30,14 @@ pub fn from_directory(
     source: &Path,
     now_ms: i64,
 ) -> Result<Installed, InstallRefusal> {
-    synra_core::install::from_directory(db, backend, plugins_dir, source, now_ms, HostFacts::headless())
+    synra_core::install::from_directory(
+        db,
+        backend,
+        plugins_dir,
+        source,
+        now_ms,
+        HostFacts::headless(),
+    )
 }
 
 /// Installs the plugin in a `.synra` package, after verifying it.
@@ -46,7 +53,14 @@ pub fn from_package(
     archive: &Path,
     now_ms: i64,
 ) -> Result<Installed, InstallRefusal> {
-    synra_core::install::from_package(db, backend, plugins_dir, archive, now_ms, HostFacts::headless())
+    synra_core::install::from_package(
+        db,
+        backend,
+        plugins_dir,
+        archive,
+        now_ms,
+        HostFacts::headless(),
+    )
 }
 
 #[cfg(test)]

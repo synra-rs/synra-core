@@ -1,7 +1,7 @@
+use super::super::{Matcher, PluginSet, PluginSpec};
+use super::{component_bytes, host, id, load, raised_board, share_json, versions};
 use synra_capability::CapabilitySet;
 use synra_plugin_host::{Backend, InstancePolicy, Scripted, ScriptedBackend, Work};
-use super::super::{Matcher, PluginSet, PluginSpec};
-use super::{host, id, component_bytes, load, share_json, raised_board, versions};
 
 #[test]
 fn unloading_a_plugin_takes_it_out_of_the_next_pass() {

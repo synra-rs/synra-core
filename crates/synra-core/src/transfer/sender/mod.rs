@@ -203,7 +203,11 @@ impl TransferSender {
         Ok(bytes)
     }
 
-    pub(crate) fn read_block_into(&self, index: u32, bytes: &mut Vec<u8>) -> Result<(), TransferError> {
+    pub(crate) fn read_block_into(
+        &self,
+        index: u32,
+        bytes: &mut Vec<u8>,
+    ) -> Result<(), TransferError> {
         let block = self
             .blocks
             .get(usize::try_from(index).unwrap_or(usize::MAX))

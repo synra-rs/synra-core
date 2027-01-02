@@ -50,7 +50,11 @@ impl Client {
     /// A fetcher for one plugin.
     #[must_use]
     pub fn new(guard: NetworkGuard, limits: Limits) -> Self {
-        Self { guard, limits, in_flight: Arc::new(Mutex::new(0)) }
+        Self {
+            guard,
+            limits,
+            in_flight: Arc::new(Mutex::new(0)),
+        }
     }
 
     /// Fetches one URL, refusing before the request is made when the guard says no.
@@ -179,7 +183,10 @@ impl Client {
         grants: Option<&synra_capability::CapabilitySet>,
     ) -> Result<Fetched, Refusal> {
         if request.method.trim().is_empty() {
-            return Err(Refusal::new(ErrorCode::InvalidArgument, "the method is empty"));
+            return Err(Refusal::new(
+                ErrorCode::InvalidArgument,
+                "the method is empty",
+            ));
         }
         let body = request.body.as_deref().unwrap_or_default();
         if body.len() > self.limits.max_request_bytes {
@@ -221,7 +228,9 @@ impl Client {
         }
         *in_flight += 1;
         drop(in_flight);
-        Ok(Slot { counter: Arc::clone(&self.in_flight) })
+        Ok(Slot {
+            counter: Arc::clone(&self.in_flight),
+        })
     }
 }
 

@@ -47,5 +47,3 @@ pub enum SignatureError {
         detail: String,
     },
 }
-
-

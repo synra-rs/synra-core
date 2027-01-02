@@ -1,6 +1,6 @@
-use synra_protocol::TraceId;
 use super::super::{CrashReport, RECENT_WINDOW, now_ms, panic_message};
 use super::report;
+use synra_protocol::TraceId;
 
 #[test]
 fn a_report_records_everything_a_hook_can_see() {
@@ -42,8 +42,14 @@ fn recency_is_bounded_by_the_window() {
     let window_ms = i64::try_from(RECENT_WINDOW.as_millis()).expect("fits");
 
     assert!(report(now, Some("a")).is_recent(now));
-    assert!(report(now - window_ms, Some("a")).is_recent(now), "exactly at the window");
-    assert!(!report(now - window_ms - 1, Some("a")).is_recent(now), "one past it");
+    assert!(
+        report(now - window_ms, Some("a")).is_recent(now),
+        "exactly at the window"
+    );
+    assert!(
+        !report(now - window_ms - 1, Some("a")).is_recent(now),
+        "one past it"
+    );
     // Yesterday's crash must not be offered as this morning's.
     assert!(!report(now - 86_400_000, Some("a")).is_recent(now));
 }
@@ -77,7 +83,10 @@ fn a_panic_message_is_read_from_both_shapes() {
     assert_eq!(panic_message(&literal), Some("a literal panic".to_owned()));
 
     let formatted = String::from("a formatted panic");
-    assert_eq!(panic_message(&formatted), Some("a formatted panic".to_owned()));
+    assert_eq!(
+        panic_message(&formatted),
+        Some("a formatted panic".to_owned())
+    );
 
     // Something else entirely yields nothing rather than a pointer rendering.
     let number: u32 = 42;

@@ -2,20 +2,38 @@ use super::super::{Feature, negotiate};
 
 #[test]
 fn negotiation_intersects_the_two_lists() {
-    let ours = [Feature::EventStream, Feature::ClipboardSync, Feature::LanDiscovery];
-    let theirs = [Feature::EventStream, Feature::LanDiscovery, Feature::TransferResume];
+    let ours = [
+        Feature::EventStream,
+        Feature::ClipboardSync,
+        Feature::LanDiscovery,
+    ];
+    let theirs = [
+        Feature::EventStream,
+        Feature::LanDiscovery,
+        Feature::TransferResume,
+    ];
     let agreed = negotiate(&ours, &theirs, &[]);
 
     assert!(agreed.is_usable());
     assert!(agreed.supports(Feature::EventStream));
     assert!(agreed.supports(Feature::LanDiscovery));
-    assert!(!agreed.supports(Feature::ClipboardSync), "the peer does not offer it");
-    assert!(!agreed.supports(Feature::TransferResume), "we do not offer it");
+    assert!(
+        !agreed.supports(Feature::ClipboardSync),
+        "the peer does not offer it"
+    );
+    assert!(
+        !agreed.supports(Feature::TransferResume),
+        "we do not offer it"
+    );
 }
 
 #[test]
 fn a_missing_required_feature_makes_the_link_unusable() {
-    let agreed = negotiate(&[Feature::EventStream], &[Feature::TransferResume], &[Feature::EventStream]);
+    let agreed = negotiate(
+        &[Feature::EventStream],
+        &[Feature::TransferResume],
+        &[Feature::EventStream],
+    );
 
     assert!(!agreed.is_usable());
     assert_eq!(agreed.missing_required, vec![Feature::EventStream]);
@@ -71,7 +89,10 @@ fn feature_list_is_exhaustive() {
     // is the guard for a `#[non_exhaustive]` enum, where the compiler cannot help.
     let mut seen = std::collections::HashSet::new();
     for feature in Feature::ALL {
-        assert!(seen.insert(feature.as_str()), "duplicate wire name for {feature:?}");
+        assert!(
+            seen.insert(feature.as_str()),
+            "duplicate wire name for {feature:?}"
+        );
         assert_eq!(Feature::from_str_opt(feature.as_str()), Some(*feature));
         assert_eq!(feature.to_string(), feature.as_str());
 

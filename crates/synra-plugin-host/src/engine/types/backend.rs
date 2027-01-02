@@ -123,7 +123,11 @@ pub trait WasmBackend: Send + Sync + std::any::Any {
     /// [`BackendError::Compile`] when the artifact is not a component this engine understands, and
     /// [`BackendError::UnknownImport`] or [`BackendError::UngrantedImport`] when its imports are not ones the host
     /// provides for this plugin.
-    fn compile(&self, wasm: &[u8], plugin_id: &str) -> Result<Box<dyn CompiledArtifact>, BackendError>;
+    fn compile(
+        &self,
+        wasm: &[u8],
+        plugin_id: &str,
+    ) -> Result<Box<dyn CompiledArtifact>, BackendError>;
 
     /// Precompiles, for an engine whose compiled form can be cached on disk.
     ///
@@ -141,7 +145,11 @@ pub trait WasmBackend: Send + Sync + std::any::Any {
     /// # Errors
     ///
     /// As [`WasmBackend::precompile`], plus [`BackendError::Compile`] for bytes this engine did not produce.
-    fn load_precompiled(&self, bytes: &[u8], plugin_id: &str) -> Result<Box<dyn CompiledArtifact>, BackendError> {
+    fn load_precompiled(
+        &self,
+        bytes: &[u8],
+        plugin_id: &str,
+    ) -> Result<Box<dyn CompiledArtifact>, BackendError> {
         let _ = (bytes, plugin_id);
         Err(BackendError::BackendUnavailable { kind: self.kind() })
     }

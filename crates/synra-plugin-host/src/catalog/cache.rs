@@ -102,7 +102,10 @@ impl CatalogCache {
     /// A cache in this directory, with the design's lifetime.
     #[must_use]
     pub fn new(dir: impl Into<PathBuf>) -> Self {
-        Self { dir: dir.into(), ttl_ms: DEFAULT_TTL_MS }
+        Self {
+            dir: dir.into(),
+            ttl_ms: DEFAULT_TTL_MS,
+        }
     }
 
     /// The same cache with a different lifetime.
@@ -160,7 +163,10 @@ impl CatalogCache {
             Ok(text) => text,
             Err(error) if error.kind() == std::io::ErrorKind::NotFound => return Ok(None),
             Err(error) => {
-                return Err(CacheError::Io { name: name.to_owned(), detail: error.to_string() });
+                return Err(CacheError::Io {
+                    name: name.to_owned(),
+                    detail: error.to_string(),
+                });
             }
         };
         let entry: Entry = serde_json::from_str(&encoded).map_err(|error| CacheError::Corrupt {
@@ -183,9 +189,15 @@ impl CatalogCache {
         // rather than reported: the age is for a message, and a negative one in a message is worse than a zero.
         let age_ms = now_ms.saturating_sub(entry.fetched_at_ms).max(0);
         Ok(Some(if age_ms <= self.ttl_ms {
-            Cached::Fresh { text: entry.text, age_ms }
+            Cached::Fresh {
+                text: entry.text,
+                age_ms,
+            }
         } else {
-            Cached::Stale { text: entry.text, age_ms }
+            Cached::Stale {
+                text: entry.text,
+                age_ms,
+            }
         }))
     }
 
@@ -199,7 +211,10 @@ impl CatalogCache {
         match std::fs::remove_file(&path) {
             Ok(()) => Ok(true),
             Err(error) if error.kind() == std::io::ErrorKind::NotFound => Ok(false),
-            Err(error) => Err(CacheError::Io { name: name.to_owned(), detail: error.to_string() }),
+            Err(error) => Err(CacheError::Io {
+                name: name.to_owned(),
+                detail: error.to_string(),
+            }),
         }
     }
 
@@ -269,5 +284,3 @@ fn escape(name: &str) -> String {
     }
     out
 }
-
-

@@ -1,9 +1,7 @@
 //! The threshold table, one row at a time, and the cases where two rows hold at once.
 
 use crate::publisher::{Fingerprint, PluginTrust, Untrusted};
-use crate::update::{
-    ChangeSize, UpdateAction, UpdateBlocker, UpdateFacts, UpdatePolicy, decide,
-};
+use crate::update::{ChangeSize, UpdateAction, UpdateBlocker, UpdateFacts, UpdatePolicy, decide};
 
 fn routine(change: ChangeSize) -> UpdateFacts {
     UpdateFacts::routine(PluginTrust::TrustedPublisher, change)
@@ -18,7 +16,12 @@ fn a_routine_update_is_automatic_only_when_the_policy_allows_it() {
     assert_eq!(decide(UpdatePolicy::AutoMinor, &facts), UpdateAction::Auto);
     // ★ And the default is not automatic. A device that installs software while nobody is looking is a device whose owner
     // cannot say what is running on it, and the design only reaches "automatic" as its **last** row.
-    assert_eq!(decide(UpdatePolicy::NotifyOnly, &facts), UpdateAction::Notify { blockers: Vec::new() });
+    assert_eq!(
+        decide(UpdatePolicy::NotifyOnly, &facts),
+        UpdateAction::Notify {
+            blockers: Vec::new()
+        }
+    );
     assert_eq!(UpdatePolicy::default(), UpdatePolicy::NotifyOnly);
 }
 
@@ -26,7 +29,12 @@ fn a_routine_update_is_automatic_only_when_the_policy_allows_it() {
 fn a_major_version_is_not_a_minor_policy_s_business() {
     let facts = routine(ChangeSize::Major);
 
-    assert_eq!(decide(UpdatePolicy::AutoMinor, &facts), UpdateAction::Notify { blockers: Vec::new() });
+    assert_eq!(
+        decide(UpdatePolicy::AutoMinor, &facts),
+        UpdateAction::Notify {
+            blockers: Vec::new()
+        }
+    );
     assert_eq!(decide(UpdatePolicy::AutoAll, &facts), UpdateAction::Auto);
 }
 
@@ -37,7 +45,11 @@ fn an_untrusted_publisher_is_reported_rather_than_asked_about() {
     for trust in [
         PluginTrust::UnknownPublisher,
         PluginTrust::Unsigned,
-        PluginTrust::Untrusted { why: Untrusted::Revoked { reason: "withdrawn".to_owned() } },
+        PluginTrust::Untrusted {
+            why: Untrusted::Revoked {
+                reason: "withdrawn".to_owned(),
+            },
+        },
     ] {
         let facts = UpdateFacts::routine(trust.clone(), ChangeSize::Patch);
         let action = decide(UpdatePolicy::AutoAll, &facts);
@@ -114,8 +126,14 @@ fn a_revoked_installed_version_is_forced_whatever_the_policy_says() {
     // And above the *other* blockers too: a revoked version whose update also wants a new permission is still forced,
     // because the alternative is not "ask" — it is "keep running something that was withdrawn".
     facts.added_capabilities = vec!["device:send:*".to_owned()];
-    assert!(matches!(decide(UpdatePolicy::NotifyOnly, &facts), UpdateAction::Forced { .. }));
-    assert!(matches!(decide(UpdatePolicy::AutoAll, &facts), UpdateAction::Forced { .. }));
+    assert!(matches!(
+        decide(UpdatePolicy::NotifyOnly, &facts),
+        UpdateAction::Forced { .. }
+    ));
+    assert!(matches!(
+        decide(UpdatePolicy::AutoAll, &facts),
+        UpdateAction::Forced { .. }
+    ));
 }
 
 #[test]
@@ -135,7 +153,11 @@ fn every_blocker_is_reported_rather_than_the_first_one() {
             let names: Vec<&str> = blockers.iter().map(UpdateBlocker::as_str).collect();
             assert_eq!(
                 names,
-                vec!["publisher-not-trusted", "publisher-changed", "needs-consent"],
+                vec![
+                    "publisher-not-trusted",
+                    "publisher-changed",
+                    "needs-consent"
+                ],
                 "all three, in the table's order"
             );
         }

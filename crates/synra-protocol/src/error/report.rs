@@ -112,7 +112,10 @@ impl SynraError {
     /// An argument was missing or malformed.
     #[must_use]
     pub fn invalid_argument(what: impl fmt::Display) -> Self {
-        Self::new(ErrorCode::InvalidArgument, format!("invalid argument: {what}"))
+        Self::new(
+            ErrorCode::InvalidArgument,
+            format!("invalid argument: {what}"),
+        )
     }
 
     /// The operation took too long.
@@ -192,7 +195,11 @@ impl SynraError {
 /// Structured rather than a sentence so the interface can render a button, and so a translation
 /// layer never has to parse prose.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(rename_all = "camelCase", rename_all_fields = "camelCase", tag = "kind")]
+#[serde(
+    rename_all = "camelCase",
+    rename_all_fields = "camelCase",
+    tag = "kind"
+)]
 #[non_exhaustive]
 pub enum SuggestedAction {
     /// Open a settings section.
@@ -238,12 +245,22 @@ impl SuggestedAction {
     #[must_use]
     pub fn all() -> Vec<Self> {
         vec![
-            Self::OpenSettings { section: "general".to_owned() },
-            Self::RequestCapability { capability: "log:read".to_owned() },
-            Self::InstallPlugin { plugin_id: "@synra-plugin/example".to_owned() },
-            Self::ConnectDevice { device_id: "example".to_owned() },
+            Self::OpenSettings {
+                section: "general".to_owned(),
+            },
+            Self::RequestCapability {
+                capability: "log:read".to_owned(),
+            },
+            Self::InstallPlugin {
+                plugin_id: "@synra-plugin/example".to_owned(),
+            },
+            Self::ConnectDevice {
+                device_id: "example".to_owned(),
+            },
             Self::Retry,
-            Self::ViewLogs { trace_id: "example".to_owned() },
+            Self::ViewLogs {
+                trace_id: "example".to_owned(),
+            },
         ]
     }
 }

@@ -63,5 +63,8 @@ pub fn agree(ours: &LocalPeer, theirs_features: &[Feature], theirs_requires: &[F
         }
     }
 
-    Agreed { common, missing_required }
+    Agreed {
+        common,
+        missing_required,
+    }
 }

@@ -1,12 +1,12 @@
+use super::super::super::Runtime;
+use super::super::{Registry, installed, signed_source};
 use std::sync::Arc;
 use std::sync::atomic::Ordering;
 use std::time::Duration;
+use synra_control::Kernel as _;
 use synra_control::{Client, Listener, Request, Response};
 use synra_protocol::PluginId;
 use synra_protocol::error::ErrorCode;
-use super::super::{Registry, installed, signed_source};
-use super::super::super::Runtime;
-use synra_control::Kernel as _;
 
 fn answer(client: &mut Client, request: &Request) -> serde_json::Value {
     match client.ask(request).expect("control response") {
@@ -34,7 +34,9 @@ fn publisher_decisions_gate_updates(runtime: &Runtime, client: &mut Client) {
                 trust: trust.to_owned(),
             })
             .expect("refusal response");
-        assert!(matches!(response, Response::Failed { code, .. } if code == ErrorCode::InvalidArgument.as_str()));
+        assert!(
+            matches!(response, Response::Failed { code, .. } if code == ErrorCode::InvalidArgument.as_str())
+        );
     }
     for trust in ["seen", "revoked"] {
         let decision = answer(
@@ -48,16 +50,29 @@ fn publisher_decisions_gate_updates(runtime: &Runtime, client: &mut Client) {
         assert_eq!(decision["publisher"]["trust"], trust);
         assert!(decision["publisher"]["decidedMs"].is_i64());
     }
-    assert!(!client.ask(&Request::PluginUpdate {
-        plugin_id: "@acme/hello".to_owned(),
-        version: None,
-    }).expect("revoked key refusal").is_ok());
+    assert!(
+        !client
+            .ask(&Request::PluginUpdate {
+                plugin_id: "@acme/hello".to_owned(),
+                version: None,
+            })
+            .expect("revoked key refusal")
+            .is_ok()
+    );
     assert_eq!(
-        runtime.db().active_plugin("@acme/hello").expect("row").expect("installed").version,
+        runtime
+            .db()
+            .active_plugin("@acme/hello")
+            .expect("row")
+            .expect("installed")
+            .version,
         "1.0.0"
     );
     assert_eq!(
-        runtime.plugins.lock().version(&PluginId::parse("@acme/hello").expect("id")),
+        runtime
+            .plugins
+            .lock()
+            .version(&PluginId::parse("@acme/hello").expect("id")),
         None,
         "a revoked key stops the running instance, not only the next download"
     );
@@ -79,7 +94,10 @@ fn publisher_decisions_gate_updates(runtime: &Runtime, client: &mut Client) {
         .plugin_set_enabled("@acme/hello", true)
         .expect("re-enable after re-trust");
     assert_eq!(
-        runtime.plugins.lock().version(&PluginId::parse("@acme/hello").expect("id")),
+        runtime
+            .plugins
+            .lock()
+            .version(&PluginId::parse("@acme/hello").expect("id")),
         Some("1.0.0")
     );
 }

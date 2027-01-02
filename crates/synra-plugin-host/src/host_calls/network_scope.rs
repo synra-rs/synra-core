@@ -44,7 +44,11 @@ pub(super) fn authorize(grants: &CapabilitySet, argument: &str) -> Result<(), Ca
 ///
 /// # Errors
 /// Returns a capability denial or a malformed URL/method diagnosis.
-pub fn authorize_request(grants: &CapabilitySet, input: &str, method: &str) -> Result<Url, CallError> {
+pub fn authorize_request(
+    grants: &CapabilitySet,
+    input: &str,
+    method: &str,
+) -> Result<Url, CallError> {
     let url = parse_url(input)?;
     let host = url
         .host_str()
@@ -64,7 +68,10 @@ pub fn authorize_request(grants: &CapabilitySet, input: &str, method: &str) -> R
 }
 
 fn parse_url(input: &str) -> Result<Url, CallError> {
-    if input.len() > MAX_URL_BYTES || input.contains([' ', '\\']) || input.chars().any(char::is_control) {
+    if input.len() > MAX_URL_BYTES
+        || input.contains([' ', '\\'])
+        || input.chars().any(char::is_control)
+    {
         return Err(bad_argument(
             "the fetch URL is too long or contains forbidden characters",
         ));

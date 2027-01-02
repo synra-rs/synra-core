@@ -1,7 +1,7 @@
-use synra_protocol::ErrorCode;
-use synra_protocol::error::SuggestedAction;
 use super::super::{IpcError, MessageKey};
 use super::ALL_CODES;
+use synra_protocol::ErrorCode;
+use synra_protocol::error::SuggestedAction;
 
 #[test]
 fn an_error_carries_what_the_interface_acts_on() {
@@ -17,7 +17,10 @@ fn an_error_carries_what_the_interface_acts_on() {
     assert_eq!(error.params["capability"], "platform:open-url");
     assert!(!error.retryable, "a missing grant is not fixed by retrying");
     assert_eq!(error.actions.len(), 1);
-    assert!(error.has_something_to_offer(), "there is a button to render");
+    assert!(
+        error.has_something_to_offer(),
+        "there is a button to render"
+    );
 }
 
 #[test]
@@ -32,7 +35,8 @@ fn retryability_comes_from_the_code_and_is_not_re_derived() {
 
 #[test]
 fn an_error_with_neither_a_retry_nor_an_action_offers_nothing() {
-    let error = IpcError::new(ErrorCode::CapabilityDenied, "error.capability_denied").expect("builds");
+    let error =
+        IpcError::new(ErrorCode::CapabilityDenied, "error.capability_denied").expect("builds");
     assert!(!error.has_something_to_offer());
 }
 
@@ -107,10 +111,18 @@ fn a_kernel_error_with_no_actions_crosses_with_none() {
 fn a_code_the_kernel_calls_permanent_is_not_retried() {
     // The other side of the judgement: a missing grant is not fixed by asking again, and the interface uses
     // this to decide whether to offer a retry button.
-    for code in [ErrorCode::CapabilityDenied, ErrorCode::NotPaired, ErrorCode::Unsupported] {
+    for code in [
+        ErrorCode::CapabilityDenied,
+        ErrorCode::NotPaired,
+        ErrorCode::Unsupported,
+    ] {
         assert!(!IpcError::unknown(code).retryable, "{code:?}");
     }
-    for code in [ErrorCode::Timeout, ErrorCode::DeviceOffline, ErrorCode::TransportNotOpen] {
+    for code in [
+        ErrorCode::Timeout,
+        ErrorCode::DeviceOffline,
+        ErrorCode::TransportNotOpen,
+    ] {
         assert!(IpcError::unknown(code).retryable, "{code:?}");
     }
 }
@@ -126,7 +138,10 @@ fn an_error_round_trips_through_json() {
         .with_action(SuggestedAction::Retry);
 
     let json = serde_json::to_string(&error).expect("serialises");
-    assert!(json.contains("\"message\":\"error.rate_limited\""), "{json}");
+    assert!(
+        json.contains("\"message\":\"error.rate_limited\""),
+        "{json}"
+    );
     assert!(json.contains("retryAfterMs"), "{json}");
     assert!(json.contains("\"retryable\":true"), "{json}");
 
@@ -149,7 +164,8 @@ fn absent_optional_fields_are_omitted_rather_than_null() {
 fn an_interface_can_branch_on_the_code_without_parsing_a_sentence() {
     // The design document's requirement, as an executable statement: the code is a closed set, so a branch on
     // it is exhaustive and a typo is a compile error rather than a case that never runs.
-    let error = IpcError::new(ErrorCode::CapabilityDenied, "error.capability_denied").expect("builds");
+    let error =
+        IpcError::new(ErrorCode::CapabilityDenied, "error.capability_denied").expect("builds");
     let outcome = match error.code {
         ErrorCode::CapabilityDenied => "need_permission",
         ErrorCode::NotPaired => "need_pairing",

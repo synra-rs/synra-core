@@ -7,7 +7,10 @@ fn a_root_span_has_no_parent() {
     assert_eq!(context.parent_span, None);
     assert!(context.sampled);
     assert_eq!(context.origin, TraceOrigin::Local);
-    assert_eq!(context.describe_origin(), "all steps recorded on this device");
+    assert_eq!(
+        context.describe_origin(),
+        "all steps recorded on this device"
+    );
 }
 
 #[test]
@@ -15,7 +18,10 @@ fn a_child_points_at_its_parent_and_keeps_the_trace() {
     let parent = TraceContext::start(&Sampler::everything(), true);
     let child = parent.child();
 
-    assert_eq!(child.trace_id, parent.trace_id, "one user action, one trace");
+    assert_eq!(
+        child.trace_id, parent.trace_id,
+        "one user action, one trace"
+    );
     assert_eq!(child.parent_span, Some(parent.span_id));
     assert_ne!(child.span_id, parent.span_id, "a step is its own identity");
     // Sampling is inherited, never re-decided: a per-span decision produces a trace with holes.
@@ -43,7 +49,10 @@ fn a_trace_is_recovered_from_an_envelope() {
     let context = TraceContext::from_envelope(&envelope).expect("has a trace");
 
     assert_eq!(context.trace_id, trace_id);
-    assert!(context.span_id.is_root(), "the hand-off has no parent id to attach to");
+    assert!(
+        context.span_id.is_root(),
+        "the hand-off has no parent id to attach to"
+    );
     assert_eq!(context.parent_span, None);
     assert!(
         context.sampled,
@@ -149,7 +158,11 @@ fn trace_origins_explain_themselves() {
     assert!(!TraceOrigin::CrossesDevices.is_complete());
 
     // Every explanation is a sentence, because it is shown to a user who is looking at a gap.
-    for origin in [TraceOrigin::Local, TraceOrigin::Remote, TraceOrigin::CrossesDevices] {
+    for origin in [
+        TraceOrigin::Local,
+        TraceOrigin::Remote,
+        TraceOrigin::CrossesDevices,
+    ] {
         let text = origin.explain();
         assert!(!text.is_empty(), "{origin:?}");
         assert!(!text.contains('-'), "{origin:?} -> {text}");

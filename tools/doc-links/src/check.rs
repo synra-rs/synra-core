@@ -36,7 +36,12 @@ impl Problem {
             Self::MissingFile { from, line, target } => {
                 format!("{}:{line}: there is no `{target}`", from.display())
             }
-            Self::MissingAnchor { from, line, into, anchor } => format!(
+            Self::MissingAnchor {
+                from,
+                line,
+                into,
+                anchor,
+            } => format!(
                 "{}:{line}: `{}` has no heading `#{anchor}`",
                 from.display(),
                 into.display()
@@ -72,7 +77,11 @@ pub fn markdown_files(dir: &Path) -> Vec<PathBuf> {
             let name = entry.file_name();
             let name = name.to_string_lossy();
             if path.is_dir() {
-                if name == "node_modules" || name == ".git" || name == "target" || name == ".vitepress" {
+                if name == "node_modules"
+                    || name == ".git"
+                    || name == "target"
+                    || name == ".vitepress"
+                {
                     continue;
                 }
                 stack.push(path);
@@ -151,10 +160,10 @@ pub fn check_file(
             if let Some(anchor) = &link.anchor
                 && !anchors_of(path, anchors).contains(anchor)
             {
-                    problems.push(Problem::MissingAnchor {
-                        from: path.to_path_buf(),
-                        line: link.line,
-                        into: path.to_path_buf(),
+                problems.push(Problem::MissingAnchor {
+                    from: path.to_path_buf(),
+                    line: link.line,
+                    into: path.to_path_buf(),
                     anchor: anchor.clone(),
                 });
             }
@@ -176,10 +185,10 @@ pub fn check_file(
             && resolved.is_file()
             && !anchors_of(&resolved, anchors).contains(anchor)
         {
-                problems.push(Problem::MissingAnchor {
-                    from: path.to_path_buf(),
-                    line: link.line,
-                    into: resolved,
+            problems.push(Problem::MissingAnchor {
+                from: path.to_path_buf(),
+                line: link.line,
+                into: resolved,
                 anchor: anchor.clone(),
             });
         }
@@ -188,10 +197,17 @@ pub fn check_file(
 }
 
 /// A file's anchors, read once and remembered.
-fn anchors_of(path: &Path, cache: &mut BTreeMap<PathBuf, Option<BTreeSet<String>>>) -> BTreeSet<String> {
+fn anchors_of(
+    path: &Path,
+    cache: &mut BTreeMap<PathBuf, Option<BTreeSet<String>>>,
+) -> BTreeSet<String> {
     cache
         .entry(path.to_path_buf())
-        .or_insert_with(|| std::fs::read_to_string(path).ok().map(|text| anchors_in(&text)))
+        .or_insert_with(|| {
+            std::fs::read_to_string(path)
+                .ok()
+                .map(|text| anchors_in(&text))
+        })
         .clone()
         .unwrap_or_default()
 }

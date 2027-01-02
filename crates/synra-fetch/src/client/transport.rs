@@ -34,7 +34,11 @@ impl Client {
     }
 
     /// An agent that will connect only to the addresses that were approved.
-    pub(super) fn agent(&self, addresses: &[SocketAddr], remaining: Duration) -> Result<ureq::Agent, Refusal> {
+    pub(super) fn agent(
+        &self,
+        addresses: &[SocketAddr],
+        remaining: Duration,
+    ) -> Result<ureq::Agent, Refusal> {
         let config = ureq::Agent::config_builder()
             // ★ Followed by this module, not by the client. The design requires each hop to be re-validated and an HTTP
             // client offers a hop *count* with no hook to refuse one, so it is told to follow none.
@@ -49,7 +53,9 @@ impl Client {
         Ok(ureq::Agent::with_parts(
             config,
             ureq::unversioned::transport::DefaultConnector::default(),
-            FixedResolver { addresses: addresses.to_vec() },
+            FixedResolver {
+                addresses: addresses.to_vec(),
+            },
         ))
     }
 
@@ -66,7 +72,9 @@ impl Client {
         body: &str,
         url: &str,
     ) -> Result<ureq::http::Response<ureq::Body>, Refusal> {
-        let mut builder = ureq::http::Request::builder().method(request.method.as_str()).uri(url);
+        let mut builder = ureq::http::Request::builder()
+            .method(request.method.as_str())
+            .uri(url);
 
         for (name, value) in &request.headers {
             builder = builder.header(name, value);
@@ -75,7 +83,10 @@ impl Client {
         let built = builder.body(body.to_owned()).map_err(|error| {
             // A method or header the protocol cannot express is the plugin's mistake, and it is refused before anything
             // is sent.
-            Refusal::new(ErrorCode::InvalidArgument, format!("`{url}` could not be built: {error}"))
+            Refusal::new(
+                ErrorCode::InvalidArgument,
+                format!("`{url}` could not be built: {error}"),
+            )
         })?;
 
         // ★ The upstream client is wrapped, because a **reponse with too many headers panics it**.
@@ -93,7 +104,9 @@ impl Client {
         // The panic is reported rather than swallowed: a refusal saying the client panicked is a bug report, and one that
         // said "the network failed" would send the next reader looking at the network.
         std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
-            agent.run(built).map_err(|error| transport_refusal(url, &error))
+            agent
+                .run(built)
+                .map_err(|error| transport_refusal(url, &error))
         }))
         .unwrap_or_else(|_| {
             Err(Refusal::new(
@@ -150,14 +163,16 @@ impl ureq::unversioned::resolver::Resolver for FixedResolver {
 fn transport_refusal(url: &str, error: &ureq::Error) -> Refusal {
     match error {
         ureq::Error::Timeout(_) => timeout_refusal(url, DEFAULT_TIMEOUT),
-        ureq::Error::Io(_) | ureq::Error::ConnectionFailed => {
-            Refusal::new(ErrorCode::TransportNotOpen, format!("`{url}` could not be reached: {error}"))
-        }
+        ureq::Error::Io(_) | ureq::Error::ConnectionFailed => Refusal::new(
+            ErrorCode::TransportNotOpen,
+            format!("`{url}` could not be reached: {error}"),
+        ),
         // A host that no longer resolves gets the code that says so, rather than a generic failure: it is the one
         // transport error a plugin can act on by asking about something else.
-        ureq::Error::HostNotFound => {
-            Refusal::new(ErrorCode::HostNotAllowed, format!("`{url}` no longer resolves"))
-        }
+        ureq::Error::HostNotFound => Refusal::new(
+            ErrorCode::HostNotAllowed,
+            format!("`{url}` no longer resolves"),
+        ),
         _ => Refusal::new(ErrorCode::Internal, format!("`{url}` failed: {error}")),
     }
 }

@@ -1,8 +1,8 @@
+use super::super::{Executed, execute};
+use super::Cleanup;
 use crate::args::NewArgs;
 use crate::run::new_plugin;
 use crate::template::TemplateKind;
-use super::super::{Executed, execute};
-use super::Cleanup;
 
 #[test]
 fn a_scaffold_is_written_and_a_dry_run_is_not() {

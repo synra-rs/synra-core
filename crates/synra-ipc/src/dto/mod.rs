@@ -61,12 +61,12 @@ pub use plugin::{
     RemoveOptionsDto, RemoveReport, SyncFailure, SyncPlanDto, SyncReport, SyncTarget, UpdateInfo,
 };
 pub use transfer::{
-    PluginTransferFailure, PluginTransferState, PluginTransferStatus, ReceivedFile, SendFileRequest,
-    SendTextRequest, TransferSnapshot, TransferSummary,
+    PluginTransferFailure, PluginTransferState, PluginTransferStatus, ReceivedFile,
+    SendFileRequest, SendTextRequest, TransferSnapshot, TransferSummary,
 };
 pub use upload::{
-    PluginUploadAppend, PluginUploadBegin, PluginUploadChunk, PluginUploadEnded, PluginUploadHandle,
-    PluginUploadOpened, PluginUploadSent,
+    PluginUploadAppend, PluginUploadBegin, PluginUploadChunk, PluginUploadEnded,
+    PluginUploadHandle, PluginUploadOpened, PluginUploadSent,
 };
 
 #[cfg(test)]

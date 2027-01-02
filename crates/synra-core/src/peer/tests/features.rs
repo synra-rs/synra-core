@@ -1,7 +1,7 @@
-use synra_protocol::handshake::{Feature, PROTOCOL_VERSION, SessionNonce};
-use synra_protocol::session::PlatformKind;
 use super::super::{LocalPeer, agree};
 use super::{ACCEPTOR, device, peer};
+use synra_protocol::handshake::{Feature, PROTOCOL_VERSION, SessionNonce};
+use synra_protocol::session::PlatformKind;
 
 #[test]
 fn features_in_common_are_the_intersection() {

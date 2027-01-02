@@ -4,15 +4,16 @@
 // claims as false: it counts the whole codebase, its own tests are part of the codebase, and **a comment counts
 // too**. A checker whose fixtures — or whose prose — are the names it checks measures itself.
 
-use std::path::{Path, PathBuf};
 use super::{Claim, Outcome, check, claims_in, count_in_code, is_searchable};
+use std::path::{Path, PathBuf};
 
 /// A temporary tree that removes itself.
 struct Tree(PathBuf);
 
 impl Tree {
     fn new(label: &str) -> Self {
-        let path = std::env::temp_dir().join(format!("synra-doc-claims-{label}-{}", std::process::id()));
+        let path =
+            std::env::temp_dir().join(format!("synra-doc-claims-{label}-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&path);
         std::fs::create_dir_all(&path).expect("a temporary tree");
         Self(path)
@@ -47,11 +48,24 @@ fn a_claim_about_the_original_state_is_not_a_claim_about_now() {
     // ★ The corpus found this one too: the observability document records *"原状：全仓 0 处 …"* — what
     // was true before the logging layer was written — and counting it against today's code reports an accurately
     // historical sentence as wrong.
-    assert!(claims_in(Path::new("doc.md"), "原状：全仓 0 处 `tracing_subscriber`；
-").is_empty());
+    assert!(
+        claims_in(
+            Path::new("doc.md"),
+            "原状：全仓 0 处 `tracing_subscriber`；
+"
+        )
+        .is_empty()
+    );
     // And a claim about now is still read, which is what keeps this from skipping everything.
-    assert_eq!(claims_in(Path::new("doc.md"), "全仓 0 处 `tracing_subscriber`；
-").len(), 1);
+    assert_eq!(
+        claims_in(
+            Path::new("doc.md"),
+            "全仓 0 处 `tracing_subscriber`；
+"
+        )
+        .len(),
+        1
+    );
 }
 
 #[test]
@@ -87,7 +101,10 @@ fn a_token_that_is_a_pattern_is_refused_rather_than_guessed_at() {
         tokens: vec!["impl From<..> for IpcError".to_owned()],
     };
     let checked = check(&claim, &[]);
-    assert!(matches!(checked.outcome, Outcome::Uncheckable { .. }), "{checked:?}");
+    assert!(
+        matches!(checked.outcome, Outcome::Uncheckable { .. }),
+        "{checked:?}"
+    );
 }
 
 #[test]
@@ -96,13 +113,20 @@ fn the_count_comes_from_the_code_and_not_from_the_document() {
     // looks like — so counting the documents would make every claim self-defeatingly wrong.
     let tree = Tree::new("count");
     tree.write("doc.md", "全仓 0 命中 `FixtureWidget`。\n");
-    tree.write("crates/a/src/lib.rs", "// FixtureWidget is mentioned here\n");
+    tree.write(
+        "crates/a/src/lib.rs",
+        "// FixtureWidget is mentioned here\n",
+    );
 
     let roots = vec![tree.0.join("crates")];
     let claims = claims_in(&tree.0.join("doc.md"), "全仓 0 命中 `FixtureWidget`。\n");
     let checked = check(&claims[0], &roots);
 
-    assert_eq!(checked.outcome, Outcome::Disagrees { found: 1 }, "{checked:?}");
+    assert_eq!(
+        checked.outcome,
+        Outcome::Disagrees { found: 1 },
+        "{checked:?}"
+    );
 }
 
 #[test]
@@ -112,20 +136,35 @@ fn a_claim_that_agrees_is_reported_as_agreeing() {
 
     let roots = vec![tree.0.join("crates")];
     let claims = claims_in(Path::new("doc.md"), "全仓 0 命中 `FixtureAbsent`。\n");
-    assert_eq!(check(&claims[0], &roots).outcome, Outcome::Agrees { found: 0 });
+    assert_eq!(
+        check(&claims[0], &roots).outcome,
+        Outcome::Agrees { found: 0 }
+    );
 
     let claims = claims_in(Path::new("doc.md"), "全仓 1 命中 `FixtureThing`。\n");
-    assert_eq!(check(&claims[0], &roots).outcome, Outcome::Agrees { found: 1 });
+    assert_eq!(
+        check(&claims[0], &roots).outcome,
+        Outcome::Agrees { found: 1 }
+    );
 }
 
 #[test]
 fn two_tokens_are_counted_together_because_the_claim_is_about_both() {
     let tree = Tree::new("together");
-    tree.write("crates/a/src/lib.rs", "let a = FixtureWidget::new();\nlet b = FixtureThing::new();\n");
+    tree.write(
+        "crates/a/src/lib.rs",
+        "let a = FixtureWidget::new();\nlet b = FixtureThing::new();\n",
+    );
 
     let roots = vec![tree.0.join("crates")];
-    let claims = claims_in(Path::new("doc.md"), "全仓 2 处 `FixtureWidget`/`FixtureThing`；\n");
-    assert_eq!(check(&claims[0], &roots).outcome, Outcome::Agrees { found: 2 });
+    let claims = claims_in(
+        Path::new("doc.md"),
+        "全仓 2 处 `FixtureWidget`/`FixtureThing`；\n",
+    );
+    assert_eq!(
+        check(&claims[0], &roots).outcome,
+        Outcome::Agrees { found: 2 }
+    );
 }
 
 #[test]
@@ -143,13 +182,19 @@ fn a_claim_about_bare_english_words_is_refused() {
     let roots = vec![tree.0.join("crates")];
     let claims = claims_in(Path::new("doc.md"), "全仓 0 处 `ui`/`devices`/`config`；\n");
     assert!(
-        matches!(check(&claims[0], &roots).outcome, Outcome::Uncheckable { .. }),
+        matches!(
+            check(&claims[0], &roots).outcome,
+            Outcome::Uncheckable { .. }
+        ),
         "{:?}",
         check(&claims[0], &roots)
     );
     // And a name with a marker in it is countable, which is what keeps this from refusing everything.
     let claims = claims_in(Path::new("doc.md"), "全仓 0 处 `fixture_hook`；\n");
-    assert_eq!(check(&claims[0], &roots).outcome, Outcome::Agrees { found: 0 });
+    assert_eq!(
+        check(&claims[0], &roots).outcome,
+        Outcome::Agrees { found: 0 }
+    );
 }
 
 #[test]

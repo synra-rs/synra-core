@@ -13,7 +13,10 @@ fn a_job_runs_on_another_thread_and_answers() {
         .run(move || (7_u32 * 6, thread::current().id()))
         .expect("a thread");
     assert_eq!(answer, 42);
-    assert_ne!(thread, caller, "the job must not have run on the caller's thread");
+    assert_ne!(
+        thread, caller,
+        "the job must not have run on the caller's thread"
+    );
 }
 
 #[test]
@@ -41,7 +44,11 @@ fn an_observer_moves_when_the_epoch_does() {
     }
 
     assert_eq!(epoch.advance(), 1);
-    assert_eq!(seen.load(Ordering::Acquire), 1, "the observer did not see the advance");
+    assert_eq!(
+        seen.load(Ordering::Acquire),
+        1,
+        "the observer did not see the advance"
+    );
     assert_eq!(epoch.advance(), 2);
     assert_eq!(seen.load(Ordering::Acquire), 2);
 }
@@ -73,9 +80,17 @@ fn every_observer_is_called_and_none_needs_the_lock_to_be_free() {
 
     epoch.advance();
 
-    assert_eq!(first.load(Ordering::Acquire), 1, "the first observer did not run");
+    assert_eq!(
+        first.load(Ordering::Acquire),
+        1,
+        "the first observer did not run"
+    );
     // 1 (the tick) + 1 (the epoch's own value, read from inside the observer).
-    assert_eq!(second.load(Ordering::Acquire), 2, "the second observer did not run");
+    assert_eq!(
+        second.load(Ordering::Acquire),
+        2,
+        "the second observer did not run"
+    );
 }
 
 #[test]
@@ -126,7 +141,10 @@ fn the_pool_runs_more_than_one_job_at_a_time() {
         let _ = handle.join();
     }
     // One thread would give a peak of 1 and still pass every other test here, so the concurrency is the assertion.
-    assert!(peak.load(Ordering::Acquire) > 1, "the pool ran jobs one at a time");
+    assert!(
+        peak.load(Ordering::Acquire) > 1,
+        "the pool ran jobs one at a time"
+    );
 }
 
 #[test]
@@ -176,5 +194,8 @@ fn dropping_the_executor_lets_running_jobs_finish() {
             flag.store(true, Ordering::Release);
         });
     }
-    assert!(finished.load(Ordering::Acquire), "the job did not run to completion");
+    assert!(
+        finished.load(Ordering::Acquire),
+        "the job did not run to completion"
+    );
 }

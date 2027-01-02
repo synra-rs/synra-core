@@ -28,7 +28,12 @@ fn the_report_carries_what_the_settings_screen_needs() {
 #[test]
 fn every_health_level_explains_itself_for_a_user() {
     // A user whose plugin has been degraded needs to know why it got slower.
-    for health in [Health::Good, Health::Overreaching, Health::Degraded, Health::Faulted] {
+    for health in [
+        Health::Good,
+        Health::Overreaching,
+        Health::Degraded,
+        Health::Faulted,
+    ] {
         assert!(health.explain().len() > 15, "{health:?}");
         assert!(!health.as_str().is_empty(), "{health:?}");
     }
@@ -79,7 +84,11 @@ fn a_quota_survives_a_round_trip() {
 
 #[test]
 fn a_limited_refusal_reports_its_wait() {
-    let refusal = RateLimited { kind: Some(RateKind::Events), retry_after_ms: 250, shortfall: 1_000 };
+    let refusal = RateLimited {
+        kind: Some(RateKind::Events),
+        retry_after_ms: 250,
+        shortfall: 1_000,
+    };
     assert_eq!(refusal.retry_after(), Duration::from_millis(250));
     assert!(refusal.to_string().contains("250"));
 }

@@ -30,20 +30,24 @@ impl SynraDb {
             // ★ Each migration is its own transaction, so a statement that fails leaves the database at the previous
             // migration rather than half-way through this one. A partially applied migration is a schema no code was
             // written for, and the next start could not tell what it began from.
-            let transaction = self
-                .connection
-                .transaction()
-                .map_err(|error| DbError::Statement { why: error.to_string() })?;
+            let transaction =
+                self.connection
+                    .transaction()
+                    .map_err(|error| DbError::Statement {
+                        why: error.to_string(),
+                    })?;
 
             for (index, statement) in migration.statements.iter().enumerate() {
-                transaction.execute_batch(statement).map_err(|error| DbError::Statement {
-                    why: format!(
-                        "migration {} ({}) statement {}: {error}",
-                        migration.version,
-                        migration.name,
-                        index + 1
-                    ),
-                })?;
+                transaction
+                    .execute_batch(statement)
+                    .map_err(|error| DbError::Statement {
+                        why: format!(
+                            "migration {} ({}) statement {}: {error}",
+                            migration.version,
+                            migration.name,
+                            index + 1
+                        ),
+                    })?;
             }
 
             // The version table has two columns, `id` and `version` — the shape `rusqlite_migration` uses, which the
@@ -55,9 +59,13 @@ impl SynraDb {
                     &format!("INSERT INTO {VERSION_TABLE_NAME} (version) VALUES (?1)"),
                     params![migration.version],
                 )
-                .map_err(|error| DbError::Statement { why: error.to_string() })?;
+                .map_err(|error| DbError::Statement {
+                    why: error.to_string(),
+                })?;
 
-            transaction.commit().map_err(|error| DbError::Statement { why: error.to_string() })?;
+            transaction.commit().map_err(|error| DbError::Statement {
+                why: error.to_string(),
+            })?;
             applied += 1;
         }
 
@@ -86,16 +94,22 @@ impl SynraDb {
                 |row| row.get(0),
             )
             .optional()
-            .map_err(|error| DbError::Statement { why: error.to_string() })?;
+            .map_err(|error| DbError::Statement {
+                why: error.to_string(),
+            })?;
         if exists.is_none() {
             return Ok(None);
         }
 
         self.connection
-            .query_row(&format!("SELECT MAX(version) FROM {VERSION_TABLE_NAME}"), [], |row| {
-                row.get::<_, Option<u32>>(0)
+            .query_row(
+                &format!("SELECT MAX(version) FROM {VERSION_TABLE_NAME}"),
+                [],
+                |row| row.get::<_, Option<u32>>(0),
+            )
+            .map_err(|error| DbError::Statement {
+                why: error.to_string(),
             })
-            .map_err(|error| DbError::Statement { why: error.to_string() })
     }
 
     /// How many rows each table holds.
@@ -115,15 +129,21 @@ impl SynraDb {
                     |row| row.get(0),
                 )
                 .optional()
-                .map_err(|error| DbError::Statement { why: error.to_string() })?;
+                .map_err(|error| DbError::Statement {
+                    why: error.to_string(),
+                })?;
             if exists.is_none() {
                 out.push(((*table).to_owned(), None));
                 continue;
             }
             let count: i64 = self
                 .connection
-                .query_row(&format!("SELECT COUNT(*) FROM \"{table}\""), [], |row| row.get(0))
-                .map_err(|error| DbError::Statement { why: error.to_string() })?;
+                .query_row(&format!("SELECT COUNT(*) FROM \"{table}\""), [], |row| {
+                    row.get(0)
+                })
+                .map_err(|error| DbError::Statement {
+                    why: error.to_string(),
+                })?;
             out.push(((*table).to_owned(), Some(count)));
         }
         Ok(out)
@@ -143,7 +163,9 @@ impl SynraDb {
                 |row| row.get(0),
             )
             .optional()
-            .map_err(|error| DbError::Statement { why: error.to_string() })?;
+            .map_err(|error| DbError::Statement {
+                why: error.to_string(),
+            })?;
         Ok(exists.is_some())
     }
 }
@@ -151,5 +173,8 @@ impl SynraDb {
 /// The migrations this build knows, for a caller that wants to report them.
 #[must_use]
 pub fn migration_versions() -> Vec<u32> {
-    MIGRATIONS.iter().map(|migration| migration.version).collect()
+    MIGRATIONS
+        .iter()
+        .map(|migration| migration.version)
+        .collect()
 }

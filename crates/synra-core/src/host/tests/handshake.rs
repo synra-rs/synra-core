@@ -1,10 +1,10 @@
+use super::{A, B, client_link_local, client_link_peer, device, host, listening, network_now};
+use crate::peer::Flags;
+use crate::sessions::{LinkState, RegistryEvent};
 use std::net::{Ipv4Addr, TcpListener, TcpStream};
 use synra_protocol::discovery::{DeviceAnnouncement, TrustLevel};
 use synra_protocol::handshake::PROTOCOL_VERSION;
 use synra_protocol::session::PlatformKind;
-use crate::peer::Flags;
-use crate::sessions::{LinkState, RegistryEvent};
-use super::{A, B, device, host, network_now, listening, client_link_peer, client_link_local};
 
 #[test]
 fn a_handshake_completes_over_a_conversation_on_two_threads() {

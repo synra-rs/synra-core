@@ -41,11 +41,16 @@ impl CallGate {
     /// # Errors
     ///
     /// [`GateRefusal`] when nothing granted covers the call.
-    pub fn check(&self, capability: &crate::capability::Capability) -> Result<GateOutcome, GateRefusal> {
+    pub fn check(
+        &self,
+        capability: &crate::capability::Capability,
+    ) -> Result<GateOutcome, GateRefusal> {
         if self.granted.contains(capability) {
             return Ok(GateOutcome::Allowed);
         }
-        Err(GateRefusal::NotGranted { capability: capability.to_string() })
+        Err(GateRefusal::NotGranted {
+            capability: capability.to_string(),
+        })
     }
 
     /// The set this gate was built from.

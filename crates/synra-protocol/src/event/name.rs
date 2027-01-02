@@ -64,7 +64,10 @@ impl EventName {
             return Err(EventNameError::Empty);
         }
         if name.len() > MAX_EVENT_NAME_LEN {
-            return Err(EventNameError::TooLong { len: name.len(), max: MAX_EVENT_NAME_LEN });
+            return Err(EventNameError::TooLong {
+                len: name.len(),
+                max: MAX_EVENT_NAME_LEN,
+            });
         }
 
         if let Some(rest) = name.strip_prefix(PLUGIN_PREFIX) {
@@ -278,4 +281,3 @@ fn validate_segments(logical: &str) -> Result<(), EventNameError> {
 
     Ok(())
 }
-

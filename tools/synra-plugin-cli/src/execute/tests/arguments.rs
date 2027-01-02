@@ -1,8 +1,8 @@
-use clap::Parser as _;
-use crate::args::{Cli, VerifyArgs};
-use crate::args::Command as CliCommand;
 use super::super::is_dry_run;
 use super::cli;
+use crate::args::Command as CliCommand;
+use crate::args::{Cli, VerifyArgs};
+use clap::Parser as _;
 
 #[test]
 fn a_dry_run_is_read_from_the_arguments_for_every_command_that_has_one() {

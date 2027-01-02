@@ -66,14 +66,28 @@ fn field_names_are_matched_case_insensitively_and_as_substrings() {
         "requestBody",
         "x-clipboard-text",
     ] {
-        assert!(Redactor::is_secret_field(field), "{field} should be treated as secret");
+        assert!(
+            Redactor::is_secret_field(field),
+            "{field} should be treated as secret"
+        );
     }
 }
 
 #[test]
 fn ordinary_field_names_are_not_redacted() {
-    for field in ["peer", "device_id", "elapsed_ms", "event", "trace_id", "port", "count"] {
-        assert!(!Redactor::is_secret_field(field), "{field} should be loggable");
+    for field in [
+        "peer",
+        "device_id",
+        "elapsed_ms",
+        "event",
+        "trace_id",
+        "port",
+        "count",
+    ] {
+        assert!(
+            !Redactor::is_secret_field(field),
+            "{field} should be loggable"
+        );
     }
 }
 

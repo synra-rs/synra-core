@@ -46,11 +46,13 @@ mod coalesce;
 mod handles;
 mod pattern;
 
-pub use builtin_events::{BuiltinEvent, BuiltinParseError, DeviceSnapshot, NetworkChangeKind, ShareItem};
+pub use builtin_events::{
+    BuiltinEvent, BuiltinParseError, DeviceSnapshot, NetworkChangeKind, ShareItem,
+};
 pub use classify::{Inbound, UnknownReason};
 pub use coalesce::{CoalesceBuffer, coalescable_names};
 pub use handles::{HandleSet, HandleSetError, inbound_error_to_synra};
-pub use pattern::{HandlePattern, PatternError, MAX_PATTERN_WILDCARDS, MAX_WILDCARD_RULES};
+pub use pattern::{HandlePattern, MAX_PATTERN_WILDCARDS, MAX_WILDCARD_RULES, PatternError};
 
 #[cfg(test)]
 mod proptests;

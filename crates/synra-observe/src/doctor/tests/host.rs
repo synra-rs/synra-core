@@ -49,11 +49,14 @@ fn a_missing_webview_report_is_inconclusive_rather_than_a_failure() {
     assert!(result.detail.contains("did not report"));
 }
 
-
 #[test]
 fn wasm_backend_states_map_to_the_right_status() {
     assert_eq!(
-        probe_wasm_backend(&HostFacts { wasm_backend_available: Some(true), ..Default::default() }).status,
+        probe_wasm_backend(&HostFacts {
+            wasm_backend_available: Some(true),
+            ..Default::default()
+        })
+        .status,
         ProbeStatus::Ok
     );
     let broken = probe_wasm_backend(&HostFacts {
@@ -62,16 +65,31 @@ fn wasm_backend_states_map_to_the_right_status() {
     });
     assert_eq!(broken.status, ProbeStatus::Fail);
     assert!(broken.suggestion.is_some());
-    assert_eq!(probe_wasm_backend(&HostFacts::default()).status, ProbeStatus::Warn);
+    assert_eq!(
+        probe_wasm_backend(&HostFacts::default()).status,
+        ProbeStatus::Warn
+    );
 }
 
 #[test]
 fn clock_skew_tolerance_is_symmetric_and_bounded() {
     assert!(clock_skew_within_tolerance(1_000, 1_000));
-    assert!(clock_skew_within_tolerance(1_000, 1_000 + MAX_CLOCK_SKEW_SECS));
-    assert!(clock_skew_within_tolerance(1_000 + MAX_CLOCK_SKEW_SECS, 1_000));
-    assert!(!clock_skew_within_tolerance(1_000, 1_000 + MAX_CLOCK_SKEW_SECS + 1));
-    assert!(!clock_skew_within_tolerance(1_000 + MAX_CLOCK_SKEW_SECS + 1, 1_000));
+    assert!(clock_skew_within_tolerance(
+        1_000,
+        1_000 + MAX_CLOCK_SKEW_SECS
+    ));
+    assert!(clock_skew_within_tolerance(
+        1_000 + MAX_CLOCK_SKEW_SECS,
+        1_000
+    ));
+    assert!(!clock_skew_within_tolerance(
+        1_000,
+        1_000 + MAX_CLOCK_SKEW_SECS + 1
+    ));
+    assert!(!clock_skew_within_tolerance(
+        1_000 + MAX_CLOCK_SKEW_SECS + 1,
+        1_000
+    ));
 }
 
 #[test]

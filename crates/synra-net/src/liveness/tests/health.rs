@@ -1,5 +1,5 @@
-use core::time::Duration;
 use super::super::{DeathReason, LinkHealth};
+use core::time::Duration;
 
 #[test]
 fn a_deliberate_end_is_not_worth_reconnecting_to() {
@@ -8,7 +8,12 @@ fn a_deliberate_end_is_not_worth_reconnecting_to() {
     assert!(!DeathReason::Goodbye.is_worth_reconnecting());
     assert!(!DeathReason::Refused.is_worth_reconnecting());
     assert!(DeathReason::Silent { silent_ms: 1 }.is_worth_reconnecting());
-    assert!(DeathReason::Local { detail: "write failed" }.is_worth_reconnecting());
+    assert!(
+        DeathReason::Local {
+            detail: "write failed"
+        }
+        .is_worth_reconnecting()
+    );
 }
 
 #[test]
@@ -83,18 +88,24 @@ fn the_congestion_threshold_is_where_it_says_it_is() {
     let timeout = Duration::from_millis(10_000);
     // Just below the threshold is healthy.
     let below = usize::from(LinkHealth::CONGESTED_PERCENT) - 1;
-    assert_eq!(LinkHealth::classify(below, 100, 0, timeout), LinkHealth::Healthy);
+    assert_eq!(
+        LinkHealth::classify(below, 100, 0, timeout),
+        LinkHealth::Healthy
+    );
     // At it, congested.
     assert_eq!(
         LinkHealth::classify(usize::from(LinkHealth::CONGESTED_PERCENT), 100, 0, timeout),
-        LinkHealth::Congested { queue_percent: LinkHealth::CONGESTED_PERCENT }
+        LinkHealth::Congested {
+            queue_percent: LinkHealth::CONGESTED_PERCENT
+        }
     );
 }
 
 #[test]
 fn health_reports_a_percentage_a_caller_can_show() {
     for queued in [50usize, 100, 200, 255] {
-        if let LinkHealth::Congested { queue_percent } = LinkHealth::classify(queued, 256, 0, Duration::from_secs(1))
+        if let LinkHealth::Congested { queue_percent } =
+            LinkHealth::classify(queued, 256, 0, Duration::from_secs(1))
         {
             assert!((LinkHealth::CONGESTED_PERCENT..100).contains(&queue_percent));
         }
@@ -104,6 +115,8 @@ fn health_reports_a_percentage_a_caller_can_show() {
 #[test]
 fn a_death_reason_that_carries_text_does_not_contain_a_brace() {
     // The variants hold a `&'static str` a caller chose, so the message is always renderable.
-    let reason = DeathReason::Local { detail: "the socket closed" };
+    let reason = DeathReason::Local {
+        detail: "the socket closed",
+    };
     assert!(reason.is_worth_reconnecting());
 }

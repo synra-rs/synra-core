@@ -140,7 +140,10 @@ impl FailStage {
     /// that is a decision the *user* makes rather than the caller.
     #[must_use]
     pub const fn is_retryable(self) -> bool {
-        matches!(self, Self::Resolve | Self::Download | Self::Install | Self::Activate | Self::Remove)
+        matches!(
+            self,
+            Self::Resolve | Self::Download | Self::Install | Self::Activate | Self::Remove
+        )
     }
 }
 
@@ -171,7 +174,12 @@ pub struct Failed {
 impl Failed {
     /// A failure whose retryability comes from its stage.
     #[must_use]
-    pub fn at(source: InstallSource, stage: FailStage, detail: impl Into<String>, now_ms: i64) -> Self {
+    pub fn at(
+        source: InstallSource,
+        stage: FailStage,
+        detail: impl Into<String>,
+        now_ms: i64,
+    ) -> Self {
         Self {
             source,
             stage,
@@ -195,7 +203,11 @@ impl Failed {
     /// Another attempt of the same installation.
     #[must_use]
     pub fn retried(&self, now_ms: i64) -> Self {
-        Self { attempts: self.attempts.saturating_add(1), failed_at_ms: now_ms, ..self.clone() }
+        Self {
+            attempts: self.attempts.saturating_add(1),
+            failed_at_ms: now_ms,
+            ..self.clone()
+        }
     }
 
     /// Whether this has been attempted so many times that a user should be told rather than offered a button.

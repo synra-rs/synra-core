@@ -19,7 +19,10 @@ fn a_full_queue_drops_the_oldest_and_counts_it() {
     assert_eq!(events.len(), SUBSCRIBER_QUEUE_CAPACITY);
     // The oldest three are gone, and the newest is there.
     assert_eq!(events[0], Tick(4));
-    assert_eq!(events[events.len() - 1], Tick(SUBSCRIBER_QUEUE_CAPACITY as u64 + 3));
+    assert_eq!(
+        events[events.len() - 1],
+        Tick(SUBSCRIBER_QUEUE_CAPACITY as u64 + 3)
+    );
 }
 
 #[test]
@@ -85,7 +88,11 @@ fn a_report_says_what_happened_and_why_it_matters() {
     let id = bus.subscribe();
     let healthy = bus.report(id).expect("id");
     assert!(healthy.is_healthy());
-    assert!(healthy.explain().contains("none dropped"), "{}", healthy.explain());
+    assert!(
+        healthy.explain().contains("none dropped"),
+        "{}",
+        healthy.explain()
+    );
 
     for seq in 1..=(SUBSCRIBER_QUEUE_CAPACITY as u64 + 5) {
         bus.emit(Tick(seq));

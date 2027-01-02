@@ -1,9 +1,9 @@
 use std::io::Write as _;
 
-use synra_plugin_host::verify::HostFacts;
-use crate::transfer::ObjectDigest;
 use super::super::{from_package, unpack_published_tarball};
 use super::{backend, database, manifest, scratch};
+use crate::transfer::ObjectDigest;
+use synra_plugin_host::verify::HostFacts;
 
 #[test]
 fn a_package_that_escapes_its_directory_is_refused_before_anything_is_installed() {
@@ -30,11 +30,21 @@ fn a_package_that_escapes_its_directory_is_refused_before_anything_is_installed(
     }
 
     let mut db = database();
-    let refused = from_package(&mut db, &backend(), &plugins, &archive, 1_000, HostFacts::headless())
-        .expect_err("the entry escapes");
+    let refused = from_package(
+        &mut db,
+        &backend(),
+        &plugins,
+        &archive,
+        1_000,
+        HostFacts::headless(),
+    )
+    .expect_err("the entry escapes");
 
     assert_eq!(refused.stage, "archive", "{}", refused.reason);
-    assert!(!root.join("escape.txt").exists(), "the entry was written outside the package");
+    assert!(
+        !root.join("escape.txt").exists(),
+        "the entry was written outside the package"
+    );
     assert!(
         !plugins.join("@acme/hello").exists(),
         "a refused package left an installed plugin behind"
@@ -59,8 +69,15 @@ fn a_package_with_no_manifest_is_refused_by_the_installer() {
     }
 
     let mut db = database();
-    let refused = from_package(&mut db, &backend(), &plugins, &archive, 1_000, HostFacts::headless())
-        .expect_err("there is no manifest");
+    let refused = from_package(
+        &mut db,
+        &backend(),
+        &plugins,
+        &archive,
+        1_000,
+        HostFacts::headless(),
+    )
+    .expect_err("there is no manifest");
 
     assert_eq!(refused.stage, "read", "{}", refused.reason);
     let _ = std::fs::remove_dir_all(&root);
@@ -74,17 +91,34 @@ fn a_published_tarball_without_a_digest_is_refused_before_anything_is_written() 
     let refusal = unpack_published_tarball(b"not even a tarball", None, "hello.tgz", &root, 1)
         .expect_err("bytes nothing vouches for are not opened");
     assert_eq!(refusal.stage, "integrity");
-    assert_eq!(refusal.code(), synra_protocol::error::ErrorCode::IntegrityMismatch);
-    assert!(!root.exists(), "nothing should have been created: {}", root.display());
+    assert_eq!(
+        refusal.code(),
+        synra_protocol::error::ErrorCode::IntegrityMismatch
+    );
+    assert!(
+        !root.exists(),
+        "nothing should have been created: {}",
+        root.display()
+    );
 }
 
 #[test]
 fn a_published_tarball_whose_bytes_do_not_match_its_digest_is_refused() {
     let root = scratch("tarball-mismatch");
-    let declared = ObjectDigest::of(b"the bytes the publisher signed").as_sri().to_string();
+    let declared = ObjectDigest::of(b"the bytes the publisher signed")
+        .as_sri()
+        .to_string();
     let refusal = unpack_published_tarball(b"other bytes", Some(&declared), "hello.tgz", &root, 1)
         .expect_err("a mismatch is not unpacked");
     assert_eq!(refusal.stage, "integrity");
-    assert!(refusal.reason.contains("digest") || refusal.reason.contains("integrity"), "{}", refusal.reason);
-    assert!(!root.exists(), "nothing should have been created: {}", root.display());
+    assert!(
+        refusal.reason.contains("digest") || refusal.reason.contains("integrity"),
+        "{}",
+        refusal.reason
+    );
+    assert!(
+        !root.exists(),
+        "nothing should have been created: {}",
+        root.display()
+    );
 }

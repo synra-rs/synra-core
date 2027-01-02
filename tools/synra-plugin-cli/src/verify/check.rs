@@ -3,9 +3,7 @@
 use synra_plugin_api::manifest::{Manifest, ManifestContext};
 use synra_plugin_host::host_surface;
 
-use super::{
-    ComponentInfo, Finding, MAX_WASM_BYTES, Target, VerifyReport,
-};
+use super::{ComponentInfo, Finding, MAX_WASM_BYTES, Target, VerifyReport};
 
 /// Checks actual artifact metadata against the manifest and the production host surface.
 #[must_use]

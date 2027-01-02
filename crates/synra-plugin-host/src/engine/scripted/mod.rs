@@ -48,15 +48,14 @@ pub fn digest_of(plugin_id: &str, wasm: &[u8]) -> String {
     text
 }
 
-
 #[cfg(test)]
 mod tests {
-    use super::*;
-    use std::sync::Arc;
     use super::super::types::{
         Backend, BackendError, BackendKind, CallBudget, CallOutcome, CompiledArtifact, Enforcement,
         WasmBackend, Work,
     };
+    use super::*;
+    use std::sync::Arc;
 
     fn work() -> Work {
         Work::CanHandle {
@@ -290,4 +289,3 @@ mod tests {
         ));
     }
 }
-

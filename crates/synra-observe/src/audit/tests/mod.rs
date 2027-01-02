@@ -1,11 +1,14 @@
 use synra_capability::Capability;
 use synra_protocol::PluginId;
 
-use super::{AuditEntry, AuditOutcome, AuditRing, DEFAULT_RETENTION_DAYS, MEMORY_CAPACITY, PluginActivity, Retention};
+use super::{
+    AuditEntry, AuditOutcome, AuditRing, DEFAULT_RETENTION_DAYS, MEMORY_CAPACITY, PluginActivity,
+    Retention,
+};
 
 mod entries;
-mod ring;
 mod retention_and_activity;
+mod ring;
 
 fn plugin(name: &str) -> PluginId {
     PluginId::parse(name).expect("valid plugin id")

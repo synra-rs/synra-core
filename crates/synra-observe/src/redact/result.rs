@@ -45,7 +45,10 @@ pub struct Redacted {
 impl Redacted {
     /// A value that needed no change.
     pub(super) fn untouched(text: impl Into<String>) -> Self {
-        Self { text: text.into(), decision: Redaction::Untouched }
+        Self {
+            text: text.into(),
+            decision: Redaction::Untouched,
+        }
     }
 }
 

@@ -26,13 +26,19 @@ struct Scripted {
 impl Scripted {
     fn answering(url: &str, body: &str) -> Self {
         let scripted = Self::default();
-        scripted.answers.borrow_mut().insert(url.to_owned(), Ok(body.to_owned()));
+        scripted
+            .answers
+            .borrow_mut()
+            .insert(url.to_owned(), Ok(body.to_owned()));
         scripted
     }
 
     fn failing(url: &str, why: &str) -> Self {
         let scripted = Self::default();
-        scripted.answers.borrow_mut().insert(url.to_owned(), Err(why.to_owned()));
+        scripted
+            .answers
+            .borrow_mut()
+            .insert(url.to_owned(), Err(why.to_owned()));
         scripted
     }
 
@@ -92,6 +98,6 @@ fn config(mirrors: &[(&str, u8)]) -> RegistryConfig {
     config
 }
 
-mod paths;
-mod lifetime;
 mod client;
+mod lifetime;
+mod paths;

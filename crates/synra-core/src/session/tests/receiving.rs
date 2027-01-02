@@ -84,8 +84,14 @@ fn an_abort_from_the_peer_ends_the_transfer_with_its_reason() {
     };
     let mut receiving = Receiving::accept(&envelope, &destination, trace).expect("accepts");
 
-    abort(&mut side_a, transfer.transfer_id(), TransferAbortReason::UserCancelled, trace, 0)
-        .expect("aborts");
+    abort(
+        &mut side_a,
+        transfer.transfer_id(),
+        TransferAbortReason::UserCancelled,
+        trace,
+        0,
+    )
+    .expect("aborts");
     assert_eq!(
         receiving.absorb(&mut side_b, 0, later()).expect("absorbs"),
         Received::Aborted {

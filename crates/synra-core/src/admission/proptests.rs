@@ -3,8 +3,8 @@ use synra_capability::{Capability, CapabilitySet};
 use synra_platform::PlatformAction;
 use synra_protocol::ErrorCode;
 
-use super::{AdmissionContext, AdmissionRefusal, AdmissionStep, admit, check, host_requirement};
 use super::tests::{capability, invocation};
+use super::{AdmissionContext, AdmissionRefusal, AdmissionStep, admit, check, host_requirement};
 
 /// A set built from already-parsed capabilities.
 ///

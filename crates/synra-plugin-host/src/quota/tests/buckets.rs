@@ -53,7 +53,9 @@ fn a_bucket_never_fills_past_its_capacity() {
     assert_eq!(bucket.available(), 0);
 
     // An hour later it is still only as full as its capacity.
-    bucket.try_consume(0, 3_600_000).expect("zero costs nothing");
+    bucket
+        .try_consume(0, 3_600_000)
+        .expect("zero costs nothing");
     assert_eq!(bucket.available(), 10);
 }
 

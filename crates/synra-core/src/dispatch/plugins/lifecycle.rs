@@ -80,32 +80,38 @@ impl PluginSet {
         }
         self.loaded.insert(
             spec.id.clone(),
-            super::shared::Slot::new(spec.version.clone(), Loaded {
-                execution: Arc::new(crate::plugin_events::context::Execution {
-                    probe: Mutex::default(),
-                    runtime: self.runtime_id,
-                    generation: synra_protocol::RequestId::new(),
-                    plugin: spec.id.clone(),
-                    version: spec.version,
-                    manifest_digest,
-                }),
-                partially_denied,
-                lifecycle,
-                compiled,
-                pool,
-                live: HashMap::new(),
-                // One budget per plugin rather than per instance: the rate is a property of what the plugin may
-                // spend, and the pool hands out instances freely — a per-instance budget would multiply the allowance
-                // by the instance limit.
-                authority: {
-                    let authority =
-                        Authority::new(spec.grants, spec.quota, Arc::new(Mutex::new(Vec::new())));
-                    match self.metrics.as_ref() {
-                        Some(metrics) => authority.with_metrics(Arc::clone(metrics)),
-                        None => authority,
-                    }
+            super::shared::Slot::new(
+                spec.version.clone(),
+                Loaded {
+                    execution: Arc::new(crate::plugin_events::context::Execution {
+                        probe: Mutex::default(),
+                        runtime: self.runtime_id,
+                        generation: synra_protocol::RequestId::new(),
+                        plugin: spec.id.clone(),
+                        version: spec.version,
+                        manifest_digest,
+                    }),
+                    partially_denied,
+                    lifecycle,
+                    compiled,
+                    pool,
+                    live: HashMap::new(),
+                    // One budget per plugin rather than per instance: the rate is a property of what the plugin may
+                    // spend, and the pool hands out instances freely — a per-instance budget would multiply the allowance
+                    // by the instance limit.
+                    authority: {
+                        let authority = Authority::new(
+                            spec.grants,
+                            spec.quota,
+                            Arc::new(Mutex::new(Vec::new())),
+                        );
+                        match self.metrics.as_ref() {
+                            Some(metrics) => authority.with_metrics(Arc::clone(metrics)),
+                            None => authority,
+                        }
+                    },
                 },
-            }),
+            ),
         );
         Ok(())
     }
@@ -138,7 +144,9 @@ impl PluginSet {
     /// `activate` is `Granted`, and the caller that shows a state can say which step is missing.
     #[must_use]
     pub fn lifecycle(&self, id: &PluginId) -> Option<Lifecycle> {
-        self.loaded.get(id).map(|slot| slot.guest.lock().lifecycle.clone())
+        self.loaded
+            .get(id)
+            .map(|slot| slot.guest.lock().lifecycle.clone())
     }
 
     /// Records that a loaded plugin answered its `activate`.
@@ -151,7 +159,9 @@ impl PluginSet {
         let Some(loaded) = self.loaded.get_mut(id) else {
             return Err(PluginSetError::NotLoaded { id: id.clone() });
         };
-        loaded.guest.lock()
+        loaded
+            .guest
+            .lock()
             .lifecycle
             .apply(Transition::Activate)
             .map_err(|error| PluginSetError::Lifecycle(error.to_string()))?;
@@ -196,7 +206,9 @@ impl PluginSet {
     /// The reason this is more than a `HashMap::remove`: an instance still holding a `Box<dyn PluginInstance>` is a live
     /// Wasm store, and leaving one behind is a leak the kernel would report on every restart as a slowly rising number.
     pub fn unload(&mut self, id: &PluginId) -> bool {
-        let Some(removed) = self.loaded.remove(id) else { return false; };
+        let Some(removed) = self.loaded.remove(id) else {
+            return false;
+        };
         removed.wait();
         self.publish_subscribers();
         true

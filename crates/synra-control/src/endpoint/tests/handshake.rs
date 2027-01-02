@@ -1,7 +1,7 @@
-use synra_protocol::error::ErrorCode;
-use crate::Request;
 use super::super::{Client, Listener};
 use super::{Fake, TempDir, serve_in_background};
+use crate::Request;
+use synra_protocol::error::ErrorCode;
 
 #[test]
 fn a_client_that_never_handshakes_is_refused() {

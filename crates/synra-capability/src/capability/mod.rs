@@ -16,15 +16,17 @@
 //! | `matching` | whether a pattern covers a candidate, and how specific it is |
 //! | `consent` | the description a user is asked to approve |
 
-mod conversions;
 mod consent;
+mod conversions;
 mod matching;
 mod segment;
 mod syntax;
 mod validation;
 
 pub use segment::Segment;
-pub use syntax::{Capability, CapabilityError, MAX_LEN, MAX_PREFIX_LEN, MAX_PREFIXES, MAX_SEGMENTS};
+pub use syntax::{
+    Capability, CapabilityError, MAX_LEN, MAX_PREFIX_LEN, MAX_PREFIXES, MAX_SEGMENTS,
+};
 
 #[cfg(test)]
 mod proptests;

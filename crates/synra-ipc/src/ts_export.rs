@@ -169,7 +169,10 @@ mod tests {
         // An empty union would type every code as `never`, so `switch` on it would compile and match nothing. The
         // generated file would still be valid TypeScript, which is what makes this worth asserting.
         let declaration = error_code_declaration();
-        assert!(declaration.contains("export type ErrorCode ="), "{declaration}");
+        assert!(
+            declaration.contains("export type ErrorCode ="),
+            "{declaration}"
+        );
         assert!(declaration.matches("  | '").count() >= 20, "{declaration}");
         assert!(declaration.ends_with(";\n"), "{declaration}");
     }
@@ -239,7 +242,10 @@ mod tests {
             assert!(declaration.starts_with("/**"), "{name}: no doc comment");
             assert!(declaration.contains("export type "), "{name}: no export");
             assert!(declaration.ends_with(";\n"), "{name}: unterminated");
-            assert!(!declaration.contains("{{"), "{name}: braces were not formatted");
+            assert!(
+                !declaration.contains("{{"),
+                "{name}: braces were not formatted"
+            );
         }
     }
 
@@ -249,7 +255,10 @@ mod tests {
         // person reviewing it would stop reading.
         assert_eq!(declarations(), declarations());
         assert_eq!(error_code_declaration(), error_code_declaration());
-        assert_eq!(suggested_action_declaration(), suggested_action_declaration());
+        assert_eq!(
+            suggested_action_declaration(),
+            suggested_action_declaration()
+        );
     }
 
     #[test]
@@ -258,7 +267,10 @@ mod tests {
         assert_eq!(ts_type_of(&serde_json::json!(1)), "number");
         assert_eq!(ts_type_of(&serde_json::json!(true)), "boolean");
         assert_eq!(ts_type_of(&serde_json::json!([1])), "readonly unknown[]");
-        assert_eq!(ts_type_of(&serde_json::json!({"a": 1})), "Readonly<Record<string, unknown>>");
+        assert_eq!(
+            ts_type_of(&serde_json::json!({"a": 1})),
+            "Readonly<Record<string, unknown>>"
+        );
         assert_eq!(ts_type_of(&serde_json::json!(null)), "null");
     }
 }

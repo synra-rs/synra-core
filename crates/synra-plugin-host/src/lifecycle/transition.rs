@@ -1,6 +1,5 @@
 //! What may be done to a plugin, and why a move was refused.
 
-
 /// Something that may be done to a plugin.
 #[derive(Debug, Clone, PartialEq, Eq)]
 #[non_exhaustive]

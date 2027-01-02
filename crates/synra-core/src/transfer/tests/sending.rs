@@ -61,7 +61,11 @@ fn a_sender_knows_which_blocks_are_outstanding() {
     assert_eq!(sender.outstanding().len(), 3);
     sender.mark_sent(0);
     sender.mark_sent(2);
-    assert_eq!(sender.outstanding(), vec![1], "the middle block is still owed");
+    assert_eq!(
+        sender.outstanding(),
+        vec![1],
+        "the middle block is still owed"
+    );
     sender.mark_sent(1);
     assert!(sender.is_complete());
 }
@@ -87,7 +91,10 @@ fn a_senders_debug_form_omits_the_file_name() {
     let sender = TransferSender::open(&path, 8).expect("opens");
     let text = format!("{sender:?}");
     assert!(!text.contains("diary"), "{text}");
-    assert!(!text.contains(dir.path().to_string_lossy().as_ref()), "{text}");
+    assert!(
+        !text.contains(dir.path().to_string_lossy().as_ref()),
+        "{text}"
+    );
     // But it does say enough to correlate a log line with a transfer.
     assert!(text.contains("blocks"), "{text}");
 }

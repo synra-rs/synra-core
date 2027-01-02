@@ -1,8 +1,8 @@
-use std::net::{Ipv4Addr, SocketAddr};
-use synra_protocol::limits;
-use crate::test_support::announcement;
 use super::super::broadcast_addresses;
 use super::{A, loopback};
+use crate::test_support::announcement;
+use std::net::{Ipv4Addr, SocketAddr};
+use synra_protocol::limits;
 
 #[test]
 fn the_limited_broadcast_address_is_always_asked() {

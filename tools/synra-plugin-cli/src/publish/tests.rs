@@ -51,13 +51,20 @@ fn a_packed_index_passes_the_check() {
     let root = scratch("ok");
     let index = packed(&root, "1.0.0");
 
-    let outcome = publish_plugin(&crate::args::PublishArgs { index, base: None, verify: false });
+    let outcome = publish_plugin(&crate::args::PublishArgs {
+        index,
+        base: None,
+        verify: false,
+    });
 
     let crate::run::Outcome::Reported { lines, code, .. } = outcome else {
         panic!("expected a report");
     };
     assert_eq!(code, 0, "{lines:?}");
-    assert!(lines.iter().any(|line| line.contains("signed")), "{lines:?}");
+    assert!(
+        lines.iter().any(|line| line.contains("signed")),
+        "{lines:?}"
+    );
     let _ = std::fs::remove_dir_all(&root);
 }
 
@@ -65,15 +72,26 @@ fn a_packed_index_passes_the_check() {
 fn a_missing_tarball_is_named() {
     let root = scratch("missing");
     let index = packed(&root, "1.0.0");
-    std::fs::remove_file(root.join("dist").join("@acme").join("@acme-hello-1.0.0.tgz"))
-        .expect("the tarball is gone");
+    std::fs::remove_file(
+        root.join("dist")
+            .join("@acme")
+            .join("@acme-hello-1.0.0.tgz"),
+    )
+    .expect("the tarball is gone");
 
-    let outcome = publish_plugin(&crate::args::PublishArgs { index, base: None, verify: false });
+    let outcome = publish_plugin(&crate::args::PublishArgs {
+        index,
+        base: None,
+        verify: false,
+    });
     let crate::run::Outcome::Reported { lines, failure, .. } = outcome else {
         panic!("expected a report");
     };
     assert!(failure);
-    assert!(lines.iter().any(|line| line.contains("1.0.0.tgz")), "{lines:?}");
+    assert!(
+        lines.iter().any(|line| line.contains("1.0.0.tgz")),
+        "{lines:?}"
+    );
     let _ = std::fs::remove_dir_all(&root);
 }
 
@@ -81,7 +99,10 @@ fn a_missing_tarball_is_named() {
 fn a_signature_that_no_longer_covers_the_tarball_is_refused() {
     let root = scratch("tampered");
     let index = packed(&root, "1.0.0");
-    let tarball = root.join("dist").join("@acme").join("@acme-hello-1.0.0.tgz");
+    let tarball = root
+        .join("dist")
+        .join("@acme")
+        .join("@acme-hello-1.0.0.tgz");
     // The manifest gains a permission after it was signed: the archive is well formed, the signature is genuine, and
     // it no longer covers what shipped.
     let mut changed: serde_json::Value =
@@ -96,7 +117,11 @@ fn a_signature_that_no_longer_covers_the_tarball_is_refused() {
     )
     .expect("the changed archive");
 
-    let outcome = publish_plugin(&crate::args::PublishArgs { index, base: None, verify: false });
+    let outcome = publish_plugin(&crate::args::PublishArgs {
+        index,
+        base: None,
+        verify: false,
+    });
     let crate::run::Outcome::Reported { lines, failure, .. } = outcome else {
         panic!("expected a report");
     };
@@ -117,8 +142,12 @@ fn verify_reads_the_bucket_back() {
     let root = scratch("verify");
     let index_path = packed(&root, "1.0.0");
     let index_bytes = std::fs::read(&index_path).expect("the index");
-    let tarball_bytes = std::fs::read(root.join("dist").join("@acme").join("@acme-hello-1.0.0.tgz"))
-        .expect("the tarball");
+    let tarball_bytes = std::fs::read(
+        root.join("dist")
+            .join("@acme")
+            .join("@acme-hello-1.0.0.tgz"),
+    )
+    .expect("the tarball");
     let base = serve(index_bytes, tarball_bytes);
 
     let outcome = publish_plugin(&crate::args::PublishArgs {
@@ -130,7 +159,10 @@ fn verify_reads_the_bucket_back() {
         panic!("expected a report");
     };
     assert_eq!(code, 0, "{lines:?}");
-    assert!(lines.iter().any(|line| line.contains("digest matches")), "{lines:?}");
+    assert!(
+        lines.iter().any(|line| line.contains("digest matches")),
+        "{lines:?}"
+    );
     let _ = std::fs::remove_dir_all(&root);
 
     fn serve(index: Vec<u8>, tarball: Vec<u8>) -> String {
@@ -138,7 +170,9 @@ fn verify_reads_the_bucket_back() {
         let base = format!("http://{}", listener.local_addr().expect("an address"));
         std::thread::spawn(move || {
             for _ in 0..2 {
-                let Ok((mut stream, _)) = listener.accept() else { return };
+                let Ok((mut stream, _)) = listener.accept() else {
+                    return;
+                };
                 let mut reader = BufReader::new(stream.try_clone().expect("a clone"));
                 let mut line = String::new();
                 let _ = reader.read_line(&mut line);
@@ -148,7 +182,11 @@ fn verify_reads_the_bucket_back() {
                         break;
                     }
                 }
-                let body = if line.contains(".json") { index.clone() } else { tarball.clone() };
+                let body = if line.contains(".json") {
+                    index.clone()
+                } else {
+                    tarball.clone()
+                };
                 let head = format!(
                     "HTTP/1.1 200 OK\r\ncontent-length: {}\r\nconnection: close\r\n\r\n",
                     body.len()
@@ -168,8 +206,12 @@ fn verify_refuses_a_bucket_that_serves_different_bytes() {
     let root = scratch("verify-tampered");
     let index_path = packed(&root, "1.0.0");
     let index_bytes = std::fs::read(&index_path).expect("the index");
-    let mut tarball_bytes = std::fs::read(root.join("dist").join("@acme").join("@acme-hello-1.0.0.tgz"))
-        .expect("the tarball");
+    let mut tarball_bytes = std::fs::read(
+        root.join("dist")
+            .join("@acme")
+            .join("@acme-hello-1.0.0.tgz"),
+    )
+    .expect("the tarball");
     if let Some(byte) = tarball_bytes.last_mut() {
         *byte ^= 0xFF;
     }
@@ -178,7 +220,9 @@ fn verify_refuses_a_bucket_that_serves_different_bytes() {
     let base = format!("http://{}", listener.local_addr().expect("an address"));
     std::thread::spawn(move || {
         for _ in 0..2 {
-            let Ok((mut stream, _)) = listener.accept() else { return };
+            let Ok((mut stream, _)) = listener.accept() else {
+                return;
+            };
             let mut reader = BufReader::new(stream.try_clone().expect("a clone"));
             let mut line = String::new();
             let _ = reader.read_line(&mut line);
@@ -188,7 +232,11 @@ fn verify_refuses_a_bucket_that_serves_different_bytes() {
                     break;
                 }
             }
-            let body = if line.contains(".json") { index_bytes.clone() } else { tarball_bytes.clone() };
+            let body = if line.contains(".json") {
+                index_bytes.clone()
+            } else {
+                tarball_bytes.clone()
+            };
             let head = format!(
                 "HTTP/1.1 200 OK\r\ncontent-length: {}\r\nconnection: close\r\n\r\n",
                 body.len()
@@ -213,7 +261,9 @@ fn verify_refuses_a_bucket_that_serves_different_bytes() {
     );
     // ★ The second half of the answer: which file, and where it goes.
     assert!(
-        lines.iter().any(|line| line.contains("re-upload") && line.contains("1.0.0")),
+        lines
+            .iter()
+            .any(|line| line.contains("re-upload") && line.contains("1.0.0")),
         "{lines:?}"
     );
     let _ = std::fs::remove_dir_all(&root);
@@ -222,14 +272,20 @@ fn verify_refuses_a_bucket_that_serves_different_bytes() {
 #[test]
 fn an_absolute_tarball_needs_the_base_to_be_found_locally() {
     let root = scratch("base");
-    assert!(validate(&crate::args::PublishArgs {
-        index: root.join("missing.json"),
-        base: None,
-        verify: false,
-    })
-    .is_err());
+    assert!(
+        validate(&crate::args::PublishArgs {
+            index: root.join("missing.json"),
+            base: None,
+            verify: false,
+        })
+        .is_err()
+    );
     assert_eq!(
-        local_tarball(&root, Some("https://bucket.example/plugins"), "https://bucket.example/plugins/x.tgz"),
+        local_tarball(
+            &root,
+            Some("https://bucket.example/plugins"),
+            "https://bucket.example/plugins/x.tgz"
+        ),
         Ok(root.join("x.tgz"))
     );
     assert!(local_tarball(&root, None, "https://bucket.example/x.tgz").is_err());

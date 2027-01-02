@@ -133,9 +133,9 @@ pub(super) fn handle(
                 // A failure to answer a plugin status request does not end the link:
                 // the dialer's own deadline already covers giving up, and closing the connection would
                 // take a transfer down for a reason the peer cannot see.
-                Err(error) => eprintln!(
-                    "synra-daemon: plugin status for {peer} could not be built: {error}"
-                ),
+                Err(error) => {
+                    eprintln!("synra-daemon: plugin status for {peer} could not be built: {error}")
+                }
             }
         }
         // Not a share, so there is still no event bus to deliver it to — and saying so is the honest

@@ -25,7 +25,11 @@ impl Runtime {
     /// # Errors
     ///
     /// [`Refusal`] naming what the user got wrong: the path, the device, or the transfer.
-    pub(super) fn command_send_file(&self, to: &str, path: &str) -> Result<serde_json::Value, Refusal> {
+    pub(super) fn command_send_file(
+        &self,
+        to: &str,
+        path: &str,
+    ) -> Result<serde_json::Value, Refusal> {
         self.send_a_file(to, path, None)
     }
 

@@ -17,6 +17,6 @@ where
         .expect("a message")
 }
 
-mod messages;
 mod framing;
+mod messages;
 mod version;

@@ -1,6 +1,6 @@
-use synra_plugin_api::publisher::PublisherTrustStore;
 use super::super::{Stage, VerifyError, verify};
 use super::{Fixture, importing_component, manifest_json};
+use synra_plugin_api::publisher::PublisherTrustStore;
 
 #[test]
 fn an_import_no_declared_capability_covers_stops_at_that_step() {
@@ -80,6 +80,7 @@ fn an_ungated_import_the_host_does_provide_passes() {
     let mut fixture = Fixture::new();
     fixture.manifest = manifest_json(&[]);
     fixture.artifact = importing_component("synra:plugin/host#env-sdk-version");
-    let report = verify(&fixture.candidate(None, false), &PublisherTrustStore::new()).expect("a report");
+    let report =
+        verify(&fixture.candidate(None, false), &PublisherTrustStore::new()).expect("a report");
     assert!(report.is_acceptable());
 }

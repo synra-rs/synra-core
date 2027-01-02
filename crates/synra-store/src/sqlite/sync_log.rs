@@ -15,7 +15,11 @@ impl SynraDb {
     /// # Errors
     ///
     /// As [`SynraDb::plugins`].
-    pub fn sync_log(&self, plugin_id: Option<&str>, limit: u32) -> Result<Vec<SyncLogRow>, DbError> {
+    pub fn sync_log(
+        &self,
+        plugin_id: Option<&str>,
+        limit: u32,
+    ) -> Result<Vec<SyncLogRow>, DbError> {
         let sql = format!(
             "SELECT {} FROM sync_log WHERE (?1 IS NULL OR plugin_id = ?1) \
              ORDER BY started_at_ms DESC LIMIT ?2",
@@ -24,7 +28,9 @@ impl SynraDb {
         let mut statement = self
             .connection
             .prepare(&sql)
-            .map_err(|error| DbError::Statement { why: error.to_string() })?;
+            .map_err(|error| DbError::Statement {
+                why: error.to_string(),
+            })?;
         let rows = statement
             .query_map(params![plugin_id, limit], |row| {
                 Ok(SyncLogRow::from_columns(
@@ -36,10 +42,16 @@ impl SynraDb {
                     row.get::<_, Option<String>>(5)?.as_deref(),
                 ))
             })
-            .map_err(|error| DbError::Statement { why: error.to_string() })?
+            .map_err(|error| DbError::Statement {
+                why: error.to_string(),
+            })?
             .collect::<Result<Vec<Result<SyncLogRow, RowError>>, _>>()
-            .map_err(|error| DbError::Statement { why: error.to_string() })?;
-        rows.into_iter().collect::<Result<Vec<SyncLogRow>, RowError>>().map_err(DbError::from)
+            .map_err(|error| DbError::Statement {
+                why: error.to_string(),
+            })?;
+        rows.into_iter()
+            .collect::<Result<Vec<SyncLogRow>, RowError>>()
+            .map_err(DbError::from)
     }
 
     /// Records a round, replacing any earlier row with the same identifier.

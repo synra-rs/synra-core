@@ -68,7 +68,10 @@ pub fn plan_blocks(byte_length: u64, chunk_size: u32) -> Result<Vec<Block>, Tran
         // A block count beyond what the sequence number can address is a file no protocol message could describe, and
         // `u32` blocks of 256 KiB is a petabyte — so this is a refusal rather than a truncation.
         let Ok(index) = u32::try_from(index) else {
-            return Err(TransferError::ChunkSize { size: chunk_size, max: MAX_CHUNK_SIZE as u32 });
+            return Err(TransferError::ChunkSize {
+                size: chunk_size,
+                max: MAX_CHUNK_SIZE as u32,
+            });
         };
         blocks.push(Block { index, offset, len });
     }

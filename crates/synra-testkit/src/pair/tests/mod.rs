@@ -9,9 +9,9 @@ use core::time::Duration;
 use crate::clock::MockClock;
 use crate::transport::{Fault, MemoryTransportLink};
 
-use synra_protocol::frame::{FrameBody, FrameKind};
-use crate::transport::TransportError;
 use crate::clock::Clock;
+use crate::transport::TransportError;
+use synra_protocol::frame::{FrameBody, FrameKind};
 
 /// A kernel for the fixture, which is just a name — the pair's job is the connection, not the kernel's logic.
 ///

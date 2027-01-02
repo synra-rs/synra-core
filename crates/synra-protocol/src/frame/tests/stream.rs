@@ -1,7 +1,9 @@
-use bytes::{Bytes, BytesMut};
-use crate::limits::FRAME_HEADER_LEN;
-use super::super::{ChunkFrame, Frame, FrameBody, FrameDecoder, FrameEncoder, FrameError, FrameKind};
+use super::super::{
+    ChunkFrame, Frame, FrameBody, FrameDecoder, FrameEncoder, FrameError, FrameKind,
+};
 use super::encode;
+use crate::limits::FRAME_HEADER_LEN;
+use bytes::{Bytes, BytesMut};
 
 #[test]
 fn a_whole_frame_is_sliced_not_copied() {
@@ -12,7 +14,10 @@ fn a_whole_frame_is_sliced_not_copied() {
     let frame_bytes = encode(&Frame {
         kind: FrameKind::Chunk,
         flags: 0,
-        body: FrameBody::Chunk(ChunkFrame { chunk_id: 1, data: Bytes::from_static(&PAYLOAD) }),
+        body: FrameBody::Chunk(ChunkFrame {
+            chunk_id: 1,
+            data: Bytes::from_static(&PAYLOAD),
+        }),
     });
     let input = Bytes::from(frame_bytes.to_vec());
     let base = input.as_ptr() as usize;
@@ -79,7 +84,10 @@ fn three_way_split_reassembles() {
         decoder.push_slice(piece).expect("push");
     }
     let frame = decoder.next_frame().expect("decodes").expect("one frame");
-    assert_eq!(frame.body, FrameBody::Envelope(Bytes::from_static(b"hello")));
+    assert_eq!(
+        frame.body,
+        FrameBody::Envelope(Bytes::from_static(b"hello"))
+    );
 }
 
 #[test]

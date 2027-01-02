@@ -22,11 +22,17 @@ struct Recorder {
 
 impl Recorder {
     fn printing(stdout: &str) -> Self {
-        Self { stdout: stdout.to_owned(), ..Self::default() }
+        Self {
+            stdout: stdout.to_owned(),
+            ..Self::default()
+        }
     }
 
     fn failing() -> Self {
-        Self { failing: true, ..Self::default() }
+        Self {
+            failing: true,
+            ..Self::default()
+        }
     }
 
     /// Every command that reached the runner, as `program arg arg`.
@@ -35,7 +41,11 @@ impl Recorder {
             .lock()
             .expect("not poisoned")
             .iter()
-            .map(|(program, arguments)| format!("{program} {}", arguments.join(" ")).trim().to_owned())
+            .map(|(program, arguments)| {
+                format!("{program} {}", arguments.join(" "))
+                    .trim()
+                    .to_owned()
+            })
             .collect()
     }
 
@@ -60,7 +70,10 @@ impl CommandRunner for Recorder {
             .expect("not poisoned")
             .push(input.map(str::to_owned));
         if let Ok(mut seen) = self.seen.lock() {
-            seen.push((program.to_owned(), arguments.iter().map(|value| (*value).to_owned()).collect()));
+            seen.push((
+                program.to_owned(),
+                arguments.iter().map(|value| (*value).to_owned()).collect(),
+            ));
         }
         if self.failing {
             return Err(PlatformError::RunnerFailed {
@@ -80,8 +93,7 @@ impl CommandRunner for Recorder {
 fn absolute(name: &str) -> std::path::PathBuf {
     if cfg!(windows) {
         std::path::PathBuf::from(format!("C:\\synra\\{name}"))
-    }
-    else {
+    } else {
         std::path::PathBuf::from(format!("/tmp/{name}"))
     }
 }
@@ -89,7 +101,10 @@ fn absolute(name: &str) -> std::path::PathBuf {
 /// The recorder and a platform over it, with the two kept apart so both can be borrowed.
 fn over_recorder(desktop: Desktop) -> (std::sync::Arc<Recorder>, CommandPlatform) {
     let recorder = std::sync::Arc::new(Recorder::default());
-    (std::sync::Arc::clone(&recorder), CommandPlatform::with(desktop, Box::new(Shared(recorder))))
+    (
+        std::sync::Arc::clone(&recorder),
+        CommandPlatform::with(desktop, Box::new(Shared(recorder))),
+    )
 }
 
 /// An `Arc<Recorder>` as a `CommandRunner`, so a test can keep the recorder and hand the platform a boxed copy.
@@ -112,11 +127,14 @@ impl CommandRunner for Shared {
 /// A platform whose runner prints `stdout`.
 fn over_printer(desktop: Desktop, stdout: &str) -> (std::sync::Arc<Recorder>, CommandPlatform) {
     let recorder = std::sync::Arc::new(Recorder::printing(stdout));
-    (std::sync::Arc::clone(&recorder), CommandPlatform::with(desktop, Box::new(Shared(recorder))))
+    (
+        std::sync::Arc::clone(&recorder),
+        CommandPlatform::with(desktop, Box::new(Shared(recorder))),
+    )
 }
 
 mod actions;
-mod clipboard;
-mod runner;
-mod notifications;
 mod capabilities;
+mod clipboard;
+mod notifications;
+mod runner;

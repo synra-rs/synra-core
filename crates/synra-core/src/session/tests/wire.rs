@@ -33,8 +33,14 @@ fn every_message_name_is_one_the_protocol_declares() {
 fn a_classified_message_is_recognised_and_a_stranger_is_not() {
     // ★ A link carries every kind of message, so a dispatcher that claimed an unrelated event would break whichever
     // feature owned it.
-    assert_eq!(classify(&envelope_of(Message::Request)), Some(Message::Request));
-    assert_eq!(classify(&envelope_of(Message::Progress)), Some(Message::Progress));
+    assert_eq!(
+        classify(&envelope_of(Message::Request)),
+        Some(Message::Request)
+    );
+    assert_eq!(
+        classify(&envelope_of(Message::Progress)),
+        Some(Message::Progress)
+    );
 
     let stranger = Envelope::outbound(
         OutboundSpec {

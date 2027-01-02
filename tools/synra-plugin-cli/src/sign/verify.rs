@@ -5,8 +5,8 @@ use std::path::Path;
 use ed25519_dalek::VerifyingKey;
 use synra_plugin_api::publisher::{self, Fingerprint, SignatureFile};
 
-use super::{SignError, collect_artifacts, read_manifest};
 use super::key::hex_decode;
+use super::{SignError, collect_artifacts, read_manifest};
 
 /// What a verification concluded.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -41,9 +41,10 @@ pub fn verify(
     root: &Path,
     trust: &publisher::PublisherTrustStore,
 ) -> Result<Verified, SignError> {
-    let document = SignatureFile::parse(document_text).map_err(|error| SignError::DocumentUnreadable {
-        reason: error.to_string(),
-    })?;
+    let document =
+        SignatureFile::parse(document_text).map_err(|error| SignError::DocumentUnreadable {
+            reason: error.to_string(),
+        })?;
 
     let (manifest, manifest_digest) = read_manifest(root)?;
     if !document.subject.covers(&manifest).is_empty() {
@@ -59,9 +60,11 @@ pub fn verify(
     }
 
     let publisher::VerifyOutcome::Good { fingerprint } =
-        document.verify().map_err(|error| SignError::DocumentUnreadable {
-            reason: error.to_string(),
-        })?
+        document
+            .verify()
+            .map_err(|error| SignError::DocumentUnreadable {
+                reason: error.to_string(),
+            })?
     else {
         return Err(SignError::Mismatch);
     };
@@ -94,7 +97,7 @@ pub fn expected_fingerprint(root: &Path) -> Option<Fingerprint> {
     let text = std::fs::read_to_string(path).ok()?;
     let bytes = hex_decode(text.trim()).ok()?;
     let array: [u8; 32] = bytes.as_slice().try_into().ok()?;
-    VerifyingKey::from_bytes(&array).ok().map(|key| Fingerprint::of(&key))
+    VerifyingKey::from_bytes(&array)
+        .ok()
+        .map(|key| Fingerprint::of(&key))
 }
-
-

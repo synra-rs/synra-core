@@ -2,13 +2,11 @@
 
 use std::path::Path;
 
+use crate::KeyChord;
 use crate::actions::{MAX_CLIPBOARD_BYTES, PlatformAction, Policies};
 use crate::error::PlatformError;
-use crate::guard::{
-    PathUse, check_clipboard_text, check_notification, check_path, check_url,
-};
+use crate::guard::{PathUse, check_clipboard_text, check_notification, check_path, check_url};
 use crate::host::Platform;
-use crate::KeyChord;
 
 use super::super::powershell;
 use super::{CommandPlatform, Desktop};
@@ -67,7 +65,8 @@ impl Platform for CommandPlatform {
         if !self.policies.allows_simulate_keys() {
             return Err(PlatformError::SimulateKeysNotGranted);
         }
-        self.limiter.admit(PlatformAction::SimulateKeys, Self::now_ms())?;
+        self.limiter
+            .admit(PlatformAction::SimulateKeys, Self::now_ms())?;
         self.emit_chord(*chord)
     }
 

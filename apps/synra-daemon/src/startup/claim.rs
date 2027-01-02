@@ -15,11 +15,17 @@ use super::{Startup, now_ms};
 pub fn startup(args: &DaemonArgs, now_ms: u64) -> Startup {
     let parsed = match Parsed::resolve(args) {
         Ok(parsed) => parsed,
-        Err(error) => return Startup::Refused { reason: error.to_string() },
+        Err(error) => {
+            return Startup::Refused {
+                reason: error.to_string(),
+            };
+        }
     };
 
     if parsed.dry_run {
-        return Startup::DryRun { plan: Box::new(parsed.plan) };
+        return Startup::DryRun {
+            plan: Box::new(parsed.plan),
+        };
     }
 
     let path = parsed.plan.lock_path();
@@ -27,7 +33,11 @@ pub fn startup(args: &DaemonArgs, now_ms: u64) -> Startup {
         Ok(existing) => existing,
         // A claim file that exists and cannot be interpreted is refused rather than treated as absent, because it
         // might be a live owner's — and starting over a running daemon is what the lock exists to prevent.
-        Err(error) => return Startup::Refused { reason: error.to_string() },
+        Err(error) => {
+            return Startup::Refused {
+                reason: error.to_string(),
+            };
+        }
     };
 
     // A diagnostic run reads the claim and does not take it: a user who wants to see what a running daemon thinks
@@ -35,10 +45,13 @@ pub fn startup(args: &DaemonArgs, now_ms: u64) -> Startup {
     let claim = if parsed.plan.exclusive {
         match existing.decide(now_ms, &path) {
             Ok(claim) => claim,
-            Err(error) => return Startup::Refused { reason: error.to_string() },
+            Err(error) => {
+                return Startup::Refused {
+                    reason: error.to_string(),
+                };
+            }
         }
-    }
-    else {
+    } else {
         Claim::Taken
     };
 
@@ -57,9 +70,9 @@ pub fn startup(args: &DaemonArgs, now_ms: u64) -> Startup {
         }
         return Startup::AlreadyRunning {
             lines,
-            reason: claim
-                .refusal()
-                .unwrap_or_else(|| "another synra-daemon is already using this data directory".to_owned()),
+            reason: claim.refusal().unwrap_or_else(|| {
+                "another synra-daemon is already using this data directory".to_owned()
+            }),
         };
     }
 
@@ -107,7 +120,12 @@ pub fn begin(args: &DaemonArgs, pid: u32, now_ms: u64) -> Startup {
         // The written claim goes back to the caller, because a clean shutdown has to mark *this* claim rather than
         // write a new one — and only the value knows the claimed-at reading and the pid.
         Ok(lock) => match decision {
-            Startup::Ready { plan, claim, reclaimed_from, .. } => Startup::Ready {
+            Startup::Ready {
+                plan,
+                claim,
+                reclaimed_from,
+                ..
+            } => Startup::Ready {
                 plan,
                 claim,
                 written: Some(Box::new(lock)),
@@ -115,7 +133,9 @@ pub fn begin(args: &DaemonArgs, pid: u32, now_ms: u64) -> Startup {
             },
             other => other,
         },
-        Err(error) => Startup::Refused { reason: error.to_string() },
+        Err(error) => Startup::Refused {
+            reason: error.to_string(),
+        },
     }
 }
 
@@ -131,7 +151,12 @@ pub fn begin(args: &DaemonArgs, pid: u32, now_ms: u64) -> Startup {
 /// user ninety seconds of waiting and it writes "the previous session ended without shutting down" into the log for a
 /// session that ended perfectly well. Removing it on the way out is what makes that message mean something.
 pub fn release(decision: &Startup) -> Result<(), LockError> {
-    let Startup::Ready { plan, written: Some(lock), .. } = decision else {
+    let Startup::Ready {
+        plan,
+        written: Some(lock),
+        ..
+    } = decision
+    else {
         // A diagnostic run wrote no claim, and a decision that never took one has nothing to mark. Returning `Ok`
         // rather than an error is right: the caller wanted the claim released and it is not there.
         return Ok(());

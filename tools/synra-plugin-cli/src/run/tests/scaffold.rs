@@ -22,8 +22,14 @@ fn a_scaffold_decides_a_root_and_a_file_list() {
     let Outcome::Scaffold { files, .. } = &outcome else {
         panic!("expected a scaffold, got {outcome:?}");
     };
-    assert!(files.iter().any(|(path, _)| path == "manifest.json"), "{files:?}");
-    assert!(files.iter().all(|(path, _)| !path.starts_with('/')), "{files:?}");
+    assert!(
+        files.iter().any(|(path, _)| path == "manifest.json"),
+        "{files:?}"
+    );
+    assert!(
+        files.iter().all(|(path, _)| !path.starts_with('/')),
+        "{files:?}"
+    );
 }
 
 #[test]
@@ -34,18 +40,28 @@ fn the_root_defaults_to_the_wire_slug() {
     let Outcome::Scaffold { root, files, .. } = &outcome else {
         panic!("expected a scaffold");
     };
-    assert_eq!(root, &PathBuf::from("example"), "the root is not the wire slug");
+    assert_eq!(
+        root,
+        &PathBuf::from("example"),
+        "the root is not the wire slug"
+    );
     // And every path inside it is relative, so no message about a file mentions the author's home directory.
     for (path, _) in files {
         assert!(!path.contains('@'), "{path} is not a plain path");
-        assert!(!std::path::Path::new(path).is_absolute(), "{path} is absolute");
+        assert!(
+            !std::path::Path::new(path).is_absolute(),
+            "{path} is absolute"
+        );
     }
 }
 
 #[test]
 fn an_explicit_directory_is_used() {
     // So an author can scaffold into a monorepo without a move afterwards.
-    let dir = tempfile::Builder::new().prefix("explicit").tempdir().expect("a temporary directory");
+    let dir = tempfile::Builder::new()
+        .prefix("explicit")
+        .tempdir()
+        .expect("a temporary directory");
     let outcome = new_plugin(&new_args(Some(dir.path().to_path_buf()), false)).expect("builds");
     let Outcome::Scaffold { root, .. } = &outcome else {
         panic!("expected a scaffold");
@@ -60,17 +76,34 @@ fn a_dry_run_decides_no_files_but_the_same_listing() {
     let dry = new_plugin(&new_args(None, true)).expect("builds");
     let real = new_plugin(&new_args(None, false)).expect("builds");
 
-    let Outcome::Scaffold { files: dry_files, lines: dry_lines, .. } = &dry else {
+    let Outcome::Scaffold {
+        files: dry_files,
+        lines: dry_lines,
+        ..
+    } = &dry
+    else {
         panic!("expected a scaffold");
     };
-    let Outcome::Scaffold { files: real_files, lines: real_lines, .. } = &real else {
+    let Outcome::Scaffold {
+        files: real_files,
+        lines: real_lines,
+        ..
+    } = &real
+    else {
         panic!("expected a scaffold");
     };
 
-    assert!(dry_files.is_empty(), "a dry run decided to write {} files", dry_files.len());
+    assert!(
+        dry_files.is_empty(),
+        "a dry run decided to write {} files",
+        dry_files.len()
+    );
     assert!(!real_files.is_empty());
     // The listing is the same, minus the closing sentence.
-    assert_eq!(dry_lines[..dry_lines.len() - 1], real_lines[..real_lines.len() - 1]);
+    assert_eq!(
+        dry_lines[..dry_lines.len() - 1],
+        real_lines[..real_lines.len() - 1]
+    );
     assert!(dry_lines.last().expect("a line").contains("dry run"));
 }
 
@@ -79,8 +112,14 @@ fn the_listing_marks_generated_files_apart_from_authored_ones() {
     // The distinction that decides what a rebase will conflict with.
     let outcome = new_plugin(&new_args(None, false)).expect("builds");
     let lines = outcome.lines();
-    assert!(lines.iter().any(|line| line.starts_with("gen")), "{lines:?}");
-    assert!(lines.iter().any(|line| line.starts_with("   ")), "{lines:?}");
+    assert!(
+        lines.iter().any(|line| line.starts_with("gen")),
+        "{lines:?}"
+    );
+    assert!(
+        lines.iter().any(|line| line.starts_with("   ")),
+        "{lines:?}"
+    );
 }
 
 #[test]

@@ -3,8 +3,12 @@ use super::*;
 #[test]
 fn an_expectation_holds_when_the_frame_was_sent() {
     let pair = pair();
-    pair.send(Side::Near, envelope("device.hello")).expect("sends");
-    assert_eq!(check(&pair, &[Expectation::event(Side::Near, "device.hello")]), Ok(()));
+    pair.send(Side::Near, envelope("device.hello"))
+        .expect("sends");
+    assert_eq!(
+        check(&pair, &[Expectation::event(Side::Near, "device.hello")]),
+        Ok(())
+    );
 }
 
 #[test]
@@ -24,9 +28,12 @@ fn a_missing_expectation_names_what_was_expected() {
 fn a_wrong_event_is_distinguished_from_a_missing_frame() {
     // The usual cause of a failed handshake assertion: the frame arrived and carried something else.
     let pair = pair();
-    pair.send(Side::Near, envelope("device.bye")).expect("sends");
+    pair.send(Side::Near, envelope("device.bye"))
+        .expect("sends");
     match check(&pair, &[Expectation::event(Side::Near, "device.hello")]) {
-        Err(ExpectationError::WrongEvent { found, expected, .. }) => {
+        Err(ExpectationError::WrongEvent {
+            found, expected, ..
+        }) => {
             assert_eq!(found, "device.bye");
             assert_eq!(expected, "device.hello");
         }
@@ -42,7 +49,10 @@ fn every_expectation_is_checked_in_order() {
     assert_eq!(
         check(
             &pair,
-            &[Expectation::event(Side::Near, "a"), Expectation::event(Side::Near, "b")]
+            &[
+                Expectation::event(Side::Near, "a"),
+                Expectation::event(Side::Near, "b")
+            ]
         ),
         Ok(())
     );
@@ -52,9 +62,14 @@ fn every_expectation_is_checked_in_order() {
     // empty record, which is the case below.
     match check(
         &pair,
-        &[Expectation::event(Side::Near, "a"), Expectation::event(Side::Near, "missing")],
+        &[
+            Expectation::event(Side::Near, "a"),
+            Expectation::event(Side::Near, "missing"),
+        ],
     ) {
-        Err(ExpectationError::WrongEvent { found, expected, .. }) => {
+        Err(ExpectationError::WrongEvent {
+            found, expected, ..
+        }) => {
             assert_eq!(found, "a", "the message should name what arrived");
             assert_eq!(expected, "missing");
         }
@@ -67,7 +82,10 @@ fn every_expectation_is_checked_in_order() {
     let nothing_recorded = KernelPair::with_clock(|_clock, _link| {
         (FakeKernel { name: "near" }, FakeKernel { name: "far" })
     });
-    match check(&nothing_recorded, &[Expectation::event(Side::Near, "anything")]) {
+    match check(
+        &nothing_recorded,
+        &[Expectation::event(Side::Near, "anything")],
+    ) {
         Err(ExpectationError::NeverArrived { expected, .. }) => assert_eq!(expected, "anything"),
         other => panic!("expected a missing frame, got {other:?}"),
     }
@@ -76,14 +94,21 @@ fn every_expectation_is_checked_in_order() {
 #[test]
 fn a_frame_expectation_does_not_need_an_event() {
     let pair = pair();
-    pair.send(Side::Near, Frame::empty(FrameKind::Ping)).expect("sends");
-    assert_eq!(check(&pair, &[Expectation::frame(Side::Near, FrameKind::Ping)]), Ok(()));
+    pair.send(Side::Near, Frame::empty(FrameKind::Ping))
+        .expect("sends");
+    assert_eq!(
+        check(&pair, &[Expectation::frame(Side::Near, FrameKind::Ping)]),
+        Ok(())
+    );
 }
 
 #[test]
 fn expectation_errors_explain_themselves() {
     let errors = [
-        ExpectationError::NeverArrived { from: "near", expected: "device.hello".to_owned() },
+        ExpectationError::NeverArrived {
+            from: "near",
+            expected: "device.hello".to_owned(),
+        },
         ExpectationError::WrongEvent {
             from: "near",
             kind: "envelope",

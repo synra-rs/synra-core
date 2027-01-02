@@ -51,7 +51,10 @@ pub(crate) use network::NetworkFetch;
 /// [`Refusal`] with `DeviceOffline` when no mirror answered, `Unsupported` when the version or its integrity is absent,
 /// `IntegrityMismatch` when the bytes do not match the declared digest, and the installer's own code when the package it
 /// unpacked is refused.
-#[allow(clippy::too_many_arguments, reason = "the pipeline's inputs: the store, the host, two paths, the network, the package, the version and the clock")]
+#[allow(
+    clippy::too_many_arguments,
+    reason = "the pipeline's inputs: the store, the host, two paths, the network, the package, the version and the clock"
+)]
 pub(crate) fn install_from_registry(
     db: &mut SynraDb,
     backend: &synra_plugin_host::Backend,
@@ -123,8 +126,14 @@ pub(crate) fn install_from_registry(
             staging_root,
             now_ms,
         )
-        .map_err(|refusal| Refusal::new(refusal.code(), format!("{}: {}", refusal.stage, refusal.reason)))?;
-        let outcome = super::install_from_directory(db, backend, plugins_dir, unpacked.path(), now_ms);
+        .map_err(|refusal| {
+            Refusal::new(
+                refusal.code(),
+                format!("{}: {}", refusal.stage, refusal.reason),
+            )
+        })?;
+        let outcome =
+            super::install_from_directory(db, backend, plugins_dir, unpacked.path(), now_ms);
         // ★ Removed whether the install worked or not: after a success it is a second copy nothing reads, and after a
         // failure it is a directory the next attempt would refuse.
         unpacked.cleanup();

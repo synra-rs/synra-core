@@ -1,7 +1,7 @@
-use crate::args::Parsed;
-use crate::lock::HEARTBEAT_STALE_AFTER_MS;
 use super::super::startup;
 use super::{Cleanup, args};
+use crate::args::Parsed;
+use crate::lock::HEARTBEAT_STALE_AFTER_MS;
 
 #[test]
 fn a_free_directory_is_claimed_and_the_daemon_runs() {
@@ -10,7 +10,11 @@ fn a_free_directory_is_claimed_and_the_daemon_runs() {
     assert!(startup.may_run(), "{startup:?}");
     assert_eq!(startup.exit_code(), 0);
     assert!(startup.failure().is_none());
-    assert!(startup.lines().iter().any(|line| line.contains("claimed")), "{:?}", startup.lines());
+    assert!(
+        startup.lines().iter().any(|line| line.contains("claimed")),
+        "{:?}",
+        startup.lines()
+    );
 }
 
 #[test]
@@ -20,9 +24,15 @@ fn the_lines_name_the_installation_being_started() {
     let startup = startup(&args(&dir.data(), &[]), 0);
     let lines = startup.lines();
     assert!(lines[0].contains("synra-daemon"), "{lines:?}");
-    assert!(lines.iter().any(|line| line.contains("transport port")), "{lines:?}");
+    assert!(
+        lines.iter().any(|line| line.contains("transport port")),
+        "{lines:?}"
+    );
     // The heartbeat interval, because it is the number that decides how long a dead daemon blocks the next start.
-    assert!(lines.iter().any(|line| line.contains("heartbeat every")), "{lines:?}");
+    assert!(
+        lines.iter().any(|line| line.contains("heartbeat every")),
+        "{lines:?}"
+    );
 }
 
 // ── A live owner ──────────────────────────────────────────────────────────────────────────────
@@ -39,7 +49,8 @@ fn a_live_owner_stops_a_second_start() {
     let from_args = Parsed::resolve(&a).expect("resolves").plan.lock_path();
     let expected = dir.lock_path();
     assert_eq!(
-        from_args, expected,
+        from_args,
+        expected,
         "the daemon looks at {} and the fixture wrote {}",
         from_args.display(),
         expected.display()
@@ -93,8 +104,14 @@ fn a_reclaim_is_reported_differently_from_taking_a_free_directory() {
     let free_lines = startup(&args(&free.data(), &[]), 0).lines();
     let stale_lines = startup(&args(&stale.data(), &[]), HEARTBEAT_STALE_AFTER_MS + 1).lines();
 
-    assert!(!free_lines.iter().any(|line| line.contains("reclaimed")), "{free_lines:?}");
-    assert!(stale_lines.iter().any(|line| line.contains("reclaimed")), "{stale_lines:?}");
+    assert!(
+        !free_lines.iter().any(|line| line.contains("reclaimed")),
+        "{free_lines:?}"
+    );
+    assert!(
+        stale_lines.iter().any(|line| line.contains("reclaimed")),
+        "{stale_lines:?}"
+    );
 }
 
 // ── A claim that cannot be read ───────────────────────────────────────────────────────────────

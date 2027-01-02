@@ -1,7 +1,7 @@
-use std::path::Path;
-use crate::paths::PathError;
 use super::super::FILES;
 use super::Fixture;
+use crate::paths::PathError;
+use std::path::Path;
 
 #[test]
 fn an_absolute_path_is_refused() {

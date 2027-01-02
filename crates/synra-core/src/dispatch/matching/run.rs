@@ -1,4 +1,4 @@
-use super::{MatchReport, Misbehaviour, Proposal, CAN_HANDLE_BUDGET_MS};
+use super::{CAN_HANDLE_BUDGET_MS, MatchReport, Misbehaviour, Proposal};
 use crate::dispatch::plugins::{PluginSet, PluginSetError};
 use crate::intent::Board;
 use synra_protocol::ids::PluginId;

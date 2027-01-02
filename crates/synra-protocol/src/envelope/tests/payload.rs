@@ -1,14 +1,13 @@
-use serde_json::json;
-use crate::limits::{MAX_PAYLOAD_DEPTH, MAX_PAYLOAD_LEN};
 use super::super::{Envelope, EnvelopeError};
 use super::{device, round_trip, spec};
+use crate::limits::{MAX_PAYLOAD_DEPTH, MAX_PAYLOAD_LEN};
+use serde_json::json;
 
 #[test]
 fn a_payload_survives_as_its_original_text() {
     let (a, b) = (device(), device());
     let payload = json!({ "body": "hi", "n": 3 });
-    let envelope =
-        Envelope::outbound(spec("device.ping", a, b), Some(&payload)).expect("builds");
+    let envelope = Envelope::outbound(spec("device.ping", a, b), Some(&payload)).expect("builds");
 
     let text = envelope.payload_str().expect("has a payload");
     // Not a re-serialised tree: the consumer parses exactly once.

@@ -28,11 +28,11 @@ use parking_lot::Mutex;
 mod epoch;
 mod pool;
 
-pub use epoch::{EPOCH_PERIOD, Epoch, EpochTicker};
-#[cfg(feature = "wasm-runtime")]
-pub(super) use epoch::ticks_for;
 #[cfg(test)]
 pub(super) use epoch::next_tick;
+#[cfg(feature = "wasm-runtime")]
+pub(super) use epoch::ticks_for;
+pub use epoch::{EPOCH_PERIOD, Epoch, EpochTicker};
 pub use pool::{ExecutorRefusal, MAX_THREADS, ThreadPool};
 
 /// The pair of things a plugin call needs: threads to run on, and an epoch to be interrupted by.
@@ -58,7 +58,11 @@ impl WasmExecutor {
     pub fn start(threads: usize, queue_per_thread: usize) -> Result<Self, ExecutorRefusal> {
         let epoch = Epoch::new();
         let ticker = EpochTicker::start(epoch.clone());
-        Ok(Self { pool: ThreadPool::new(threads, queue_per_thread)?, epoch, ticker: Mutex::new(Some(ticker)) })
+        Ok(Self {
+            pool: ThreadPool::new(threads, queue_per_thread)?,
+            epoch,
+            ticker: Mutex::new(Some(ticker)),
+        })
     }
 
     /// The epoch, which every instance's store is given.
@@ -73,7 +77,10 @@ impl WasmExecutor {
     /// host that is about to run untrusted code, and reported rather than assumed.
     #[must_use]
     pub fn enforces_timeouts(&self) -> bool {
-        self.ticker.lock().as_ref().is_some_and(EpochTicker::is_running)
+        self.ticker
+            .lock()
+            .as_ref()
+            .is_some_and(EpochTicker::is_running)
     }
 
     /// Stops the ticker, leaving the pool usable.

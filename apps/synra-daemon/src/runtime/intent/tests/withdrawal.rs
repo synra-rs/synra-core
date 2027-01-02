@@ -1,7 +1,7 @@
-use std::sync::Arc;
-use parking_lot::Mutex;
 use super::super::{cancel, decide, dispatch};
 use super::{invocation, item, local_device, set_that_accepts, set_that_accepts_without_a_place};
+use parking_lot::Mutex;
+use std::sync::Arc;
 
 #[test]
 fn cancelling_a_dispatched_intent_produces_a_withdrawal_for_the_far_side() {
@@ -21,11 +21,24 @@ fn cancelling_a_dispatched_intent_produces_a_withdrawal_for_the_far_side() {
     let intent = routed["intent"].as_str().expect("an id").to_owned();
     let phone = "00000000-0000-4000-8000-0000000000ff";
 
-    let _ = decide(&plugins, &board, local_device(), &intent, None, Some(phone), 2_000)
-        .expect("dispatched");
+    let _ = decide(
+        &plugins,
+        &board,
+        local_device(),
+        &intent,
+        None,
+        Some(phone),
+        2_000,
+    )
+    .expect("dispatched");
 
-    let change = cancel(&board, local_device(), &intent, "the user changed their mind")
-        .expect("cancelled");
+    let change = cancel(
+        &board,
+        local_device(),
+        &intent,
+        "the user changed their mind",
+    )
+    .expect("cancelled");
     let rendered = change.to_json();
 
     assert_eq!(rendered["state"], "cancelled", "{rendered}");
@@ -73,18 +86,23 @@ fn a_withdrawal_from_another_device_stops_work_that_has_not_run_yet() {
     let withdrawal = synra_core::intent::remote::cancel(
         phone,
         local_device(),
-        &synra_core::intent::remote::Cancel { reason: "the user changed their mind".to_owned() },
+        &synra_core::intent::remote::Cancel {
+            reason: "the user changed their mind".to_owned(),
+        },
         request,
         synra_protocol::ids::TraceId::new(),
         3_000,
     )
     .expect("an envelope");
 
-    let cancelled = synra_core::dispatch::orchestrate::accept_cancel(&board, &withdrawal)
-        .expect("handled");
+    let cancelled =
+        synra_core::dispatch::orchestrate::accept_cancel(&board, &withdrawal).expect("handled");
 
     assert_eq!(cancelled, Some(id), "it found the work that request raised");
-    let state = board.lock().get(id).map(|intent| intent.state.kind().to_owned());
+    let state = board
+        .lock()
+        .get(id)
+        .map(|intent| intent.state.kind().to_owned());
     assert_eq!(state.as_deref(), Some("cancelled"), "and stopped it");
 }
 
@@ -114,7 +132,9 @@ fn a_withdrawal_that_arrives_after_the_work_finished_does_not_undo_it() {
     let withdrawal = synra_core::intent::remote::cancel(
         phone,
         local_device(),
-        &synra_core::intent::remote::Cancel { reason: "too late".to_owned() },
+        &synra_core::intent::remote::Cancel {
+            reason: "too late".to_owned(),
+        },
         request,
         synra_protocol::ids::TraceId::new(),
         3_000,
@@ -125,8 +145,15 @@ fn a_withdrawal_that_arrives_after_the_work_finished_does_not_undo_it() {
         .expect("handled")
         .expect("the work this request raised");
 
-    let state = board.lock().get(found).map(|intent| intent.state.kind().to_owned());
-    assert_eq!(state.as_deref(), Some("succeeded"), "the outcome stands: it ran");
+    let state = board
+        .lock()
+        .get(found)
+        .map(|intent| intent.state.kind().to_owned());
+    assert_eq!(
+        state.as_deref(),
+        Some("succeeded"),
+        "the outcome stands: it ran"
+    );
 }
 
 #[test]
@@ -136,8 +163,12 @@ fn a_withdrawal_for_work_this_device_never_raised_is_not_an_error() {
     let board = Arc::new(Mutex::new(synra_core::intent::Board::new()));
     let withdrawal = synra_core::intent::remote::cancel(
         local_device(),
-        "00000000-0000-4000-8000-0000000000ff".parse().expect("a device id"),
-        &synra_core::intent::remote::Cancel { reason: "never mind".to_owned() },
+        "00000000-0000-4000-8000-0000000000ff"
+            .parse()
+            .expect("a device id"),
+        &synra_core::intent::remote::Cancel {
+            reason: "never mind".to_owned(),
+        },
         synra_protocol::ids::RequestId::new(),
         synra_protocol::ids::TraceId::new(),
         3_000,

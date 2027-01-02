@@ -139,5 +139,3 @@ pub enum PublisherAction {
         fingerprint: String,
     },
 }
-
-

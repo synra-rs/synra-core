@@ -8,7 +8,8 @@ struct Tree(PathBuf);
 
 impl Tree {
     fn new(label: &str) -> Self {
-        let path = std::env::temp_dir().join(format!("synra-doc-links-{label}-{}", std::process::id()));
+        let path =
+            std::env::temp_dir().join(format!("synra-doc-links-{label}-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&path);
         std::fs::create_dir_all(&path).expect("a temporary tree");
         Self(path)
@@ -50,9 +51,17 @@ fn a_link_to_a_file_that_is_not_there_is_reported() {
     let mut cache = BTreeMap::new();
     let problems = check_file(&a, &tree.0, &mut cache);
     assert_eq!(problems.len(), 1, "{problems:?}");
-    assert!(problems[0].render().contains("there is no `gone.md`"), "{}", problems[0].render());
+    assert!(
+        problems[0].render().contains("there is no `gone.md`"),
+        "{}",
+        problems[0].render()
+    );
     // And it says which line, so the reader can go there.
-    assert!(problems[0].render().ends_with(":1: there is no `gone.md`"), "{}", problems[0].render());
+    assert!(
+        problems[0].render().ends_with(":1: there is no `gone.md`"),
+        "{}",
+        problems[0].render()
+    );
 }
 
 #[test]
@@ -64,7 +73,13 @@ fn an_anchor_that_matches_no_heading_is_reported() {
     let mut cache = BTreeMap::new();
     let problems = check_file(&a, &tree.0, &mut cache);
     assert_eq!(problems.len(), 1, "{problems:?}");
-    assert!(problems[0].render().contains("has no heading `#not-a-heading`"), "{}", problems[0].render());
+    assert!(
+        problems[0]
+            .render()
+            .contains("has no heading `#not-a-heading`"),
+        "{}",
+        problems[0].render()
+    );
 }
 
 #[test]
@@ -94,7 +109,10 @@ fn a_same_file_anchor_is_checked_against_that_file() {
     let mut cache = BTreeMap::new();
     let problems = check_file(&a, &tree.0, &mut cache);
     assert_eq!(problems.len(), 1, "{problems:?}");
-    assert!(matches!(&problems[0], Problem::MissingAnchor { .. }), "{problems:?}");
+    assert!(
+        matches!(&problems[0], Problem::MissingAnchor { .. }),
+        "{problems:?}"
+    );
 }
 
 #[test]
@@ -106,7 +124,10 @@ fn a_heading_keeps_the_words_inside_its_backticks() {
     // anchors as `10-2--can_handle-的边界`. Blanking the span computed `10-2---的边界` instead, and the
     // tool reported a broken anchor against a heading sitting on the page.
     assert!(anchors_in("## What `is` it?\n").contains("what-is-it"));
-    assert_eq!(anchor_of("10-2 ★★ `can_handle` 的批量"), "10-2--can_handle-的批量");
+    assert_eq!(
+        anchor_of("10-2 ★★ `can_handle` 的批量"),
+        "10-2--can_handle-的批量"
+    );
 }
 
 #[test]
@@ -166,7 +187,10 @@ fn walking_a_tree_finds_the_markdown_and_skips_the_build_output() {
     tree.write("notes.txt", "not markdown\n");
 
     let files = markdown_files(&tree.0);
-    let names: Vec<String> = files.iter().map(|p| p.file_name().unwrap().to_string_lossy().into_owned()).collect();
+    let names: Vec<String> = files
+        .iter()
+        .map(|p| p.file_name().unwrap().to_string_lossy().into_owned())
+        .collect();
     assert_eq!(names, vec!["a.md", "b.md"], "{names:?}");
 }
 

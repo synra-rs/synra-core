@@ -1,5 +1,5 @@
-use synra_capability::Capability;
 use super::super::error::ManifestError;
+use synra_capability::Capability;
 
 #[test]
 fn every_error_variant_explains_itself() {

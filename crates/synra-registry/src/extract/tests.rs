@@ -14,9 +14,15 @@ fn tgz(entries: &[(&str, &[u8])]) -> Vec<u8> {
         header.set_mode(0o644);
         header.set_entry_type(tar::EntryType::Regular);
         header.set_cksum();
-        builder.append_data(&mut header, name, *bytes).expect("an entry");
+        builder
+            .append_data(&mut header, name, *bytes)
+            .expect("an entry");
     }
-    builder.into_inner().expect("the encoder").finish().expect("a gzip tail")
+    builder
+        .into_inner()
+        .expect("the encoder")
+        .finish()
+        .expect("a gzip tail")
 }
 
 fn scratch(label: &str) -> std::path::PathBuf {
@@ -82,15 +88,25 @@ fn raw_tar(entries: &[(&str, &[u8])]) -> Vec<u8> {
 fn an_entry_that_escapes_the_directory_is_refused_and_nothing_is_left() {
     // ★ The entry is after a legitimate one, so this also proves the cleanup: `a.txt` was written before the escape
     // was seen, and a refused archive must not leave it behind.
-    let archive = gzipped(&raw_tar(&[("a.txt", b"kept?"), ("../escape.txt", b"outside")]));
+    let archive = gzipped(&raw_tar(&[
+        ("a.txt", b"kept?"),
+        ("../escape.txt", b"outside"),
+    ]));
     let destination = scratch("escape");
     let parent = destination.parent().expect("a parent").to_path_buf();
 
-    let refused = extract_tgz(&archive, &destination, None, Limits::default()).expect_err("the entry escapes");
+    let refused = extract_tgz(&archive, &destination, None, Limits::default())
+        .expect_err("the entry escapes");
 
     assert!(matches!(refused, ExtractError::BadPath { .. }), "{refused}");
-    assert!(!parent.join("escape.txt").exists(), "the entry was written outside the destination");
-    assert!(!destination.join("a.txt").exists(), "the cleanup missed a written file");
+    assert!(
+        !parent.join("escape.txt").exists(),
+        "the entry was written outside the destination"
+    );
+    assert!(
+        !destination.join("a.txt").exists(),
+        "the cleanup missed a written file"
+    );
     let _ = std::fs::remove_dir_all(&destination);
 }
 
@@ -100,19 +116,28 @@ fn a_symlink_is_refused_by_its_type() {
     let mut header = tar::Header::new_gnu();
     header.set_size(0);
     header.set_entry_type(tar::EntryType::Symlink);
-    header.set_link_name("manifest.json").expect("a link target");
+    header
+        .set_link_name("manifest.json")
+        .expect("a link target");
     header.set_mode(0o777);
     header.set_cksum();
     builder
         .append_data(&mut header, "package/link", std::io::empty())
         .expect("an entry");
-    let archive = builder.into_inner().expect("the encoder").finish().expect("a gzip tail");
+    let archive = builder
+        .into_inner()
+        .expect("the encoder")
+        .finish()
+        .expect("a gzip tail");
     let destination = scratch("link");
 
     let refused = extract_tgz(&archive, &destination, Some("package"), Limits::default())
         .expect_err("a link is not a file");
 
-    assert!(matches!(refused, ExtractError::RefusedKind { .. }), "{refused}");
+    assert!(
+        matches!(refused, ExtractError::RefusedKind { .. }),
+        "{refused}"
+    );
     let _ = std::fs::remove_dir_all(&destination);
 }
 
@@ -120,11 +145,25 @@ fn a_symlink_is_refused_by_its_type() {
 fn a_file_over_the_per_file_ceiling_is_refused_before_it_is_written() {
     let archive = tgz(&[("package/big.bin", b"12345")]);
     let destination = scratch("size");
-    let limits = Limits { max_single_file: 4, ..Limits::default() };
+    let limits = Limits {
+        max_single_file: 4,
+        ..Limits::default()
+    };
 
-    let refused = extract_tgz(&archive, &destination, Some("package"), limits).expect_err("too big");
+    let refused =
+        extract_tgz(&archive, &destination, Some("package"), limits).expect_err("too big");
 
-    assert!(matches!(refused, ExtractError::TooLarge { found: 5, limit: 4, .. }), "{refused}");
+    assert!(
+        matches!(
+            refused,
+            ExtractError::TooLarge {
+                found: 5,
+                limit: 4,
+                ..
+            }
+        ),
+        "{refused}"
+    );
     assert!(!destination.join("big.bin").exists());
     let _ = std::fs::remove_dir_all(&destination);
 }
@@ -145,5 +184,8 @@ fn a_tarball_that_does_not_use_the_prefix_is_refused_rather_than_unpacked_at_the
 fn gzip_corruption_is_a_named_error() {
     let mut not_gzip = Vec::new();
     not_gzip.write_all(b"not a gzip stream").expect("bytes");
-    assert!(matches!(super::decompress(&not_gzip), Err(ExtractError::Gzip(_))));
+    assert!(matches!(
+        super::decompress(&not_gzip),
+        Err(ExtractError::Gzip(_))
+    ));
 }

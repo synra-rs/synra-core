@@ -50,7 +50,11 @@ fn only_the_whitelisted_host_events_are_plugin_emittable() {
     let chat = slug("chat");
     for allowed in PLUGIN_EMITTABLE {
         let name = EventName::parse(allowed).expect("valid");
-        assert_eq!(name.check_emittable_by(&chat), Ok(()), "{allowed} should be allowed");
+        assert_eq!(
+            name.check_emittable_by(&chat),
+            Ok(()),
+            "{allowed} should be allowed"
+        );
     }
 }
 
@@ -158,7 +162,10 @@ fn transport_events_the_kernel_owns_are_never_plugin_subscribable() {
         builtin::HOST_FOREGROUND,
         builtin::NETWORK_CHANGED,
     ] {
-        assert!(name.starts_with(SYSTEM_PREFIX), "{name} is not under {SYSTEM_PREFIX}");
+        assert!(
+            name.starts_with(SYSTEM_PREFIX),
+            "{name} is not under {SYSTEM_PREFIX}"
+        );
     }
 }
 

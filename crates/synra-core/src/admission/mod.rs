@@ -34,7 +34,7 @@ mod context;
 mod decision;
 
 pub use context::AdmissionContext;
-pub use decision::{admit, check, host_requirement, AdmissionRefusal, AdmissionStep, PluginKey};
+pub use decision::{AdmissionRefusal, AdmissionStep, PluginKey, admit, check, host_requirement};
 
 #[cfg(test)]
 mod proptests;

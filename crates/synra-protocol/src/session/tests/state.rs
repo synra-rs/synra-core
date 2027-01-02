@@ -1,5 +1,5 @@
-use crate::ids::RequestId;
 use super::super::{OutstandingRequests, SessionState};
+use crate::ids::RequestId;
 
 #[test]
 fn session_states_know_which_are_terminal() {

@@ -7,7 +7,10 @@ use super::limits::{ArtifactError, MAX_ARTIFACT_PATH_LEN, PathRefusal};
 ///
 /// [`ArtifactError::BadPath`] naming the reason.
 pub fn check_path(path: &str) -> Result<(), ArtifactError> {
-    let refuse = |reason: PathRefusal| ArtifactError::BadPath { path: path.to_owned(), reason };
+    let refuse = |reason: PathRefusal| ArtifactError::BadPath {
+        path: path.to_owned(),
+        reason,
+    };
 
     if path.is_empty() {
         return Err(refuse(PathRefusal::Empty));

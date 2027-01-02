@@ -36,7 +36,10 @@ impl DependencyGraph {
     /// Appends rather than replaces, so a caller can build the graph one declaration at a time — which is what reading
     /// a package's manifest per plugin produces.
     pub fn add(&mut self, plugin: impl Into<String>, dependency: impl Into<String>) {
-        self.0.entry(plugin.into()).or_default().push(dependency.into());
+        self.0
+            .entry(plugin.into())
+            .or_default()
+            .push(dependency.into());
     }
 
     /// Records every dependency of one plugin at once.
@@ -109,8 +112,11 @@ impl DependencyGraph {
             stack.push((node, next + 1));
             if on_path.contains(&child) {
                 // The path from the child's first appearance is the cycle, and it ends where it starts.
-                let mut cycle: Vec<String> =
-                    path.iter().skip_while(|node| **node != child).cloned().collect();
+                let mut cycle: Vec<String> = path
+                    .iter()
+                    .skip_while(|node| **node != child)
+                    .cloned()
+                    .collect();
                 cycle.push(child);
                 return Some(cycle);
             }
@@ -183,13 +189,21 @@ mod tests {
     #[test]
     fn a_plugin_that_depends_on_itself_is_a_cycle() {
         let built = graph(&[("a", &["a"])]);
-        assert_eq!(built.cycle_from("a"), Some(vec!["a".to_owned(), "a".to_owned()]));
+        assert_eq!(
+            built.cycle_from("a"),
+            Some(vec!["a".to_owned(), "a".to_owned()])
+        );
     }
 
     #[test]
     fn a_cycle_the_start_is_not_part_of_is_not_its_problem() {
         // The question is "would installing this loop". A cycle among plugins it does not depend on would not.
-        let built = graph(&[("mine", &["good"]), ("good", &[]), ("x", &["y"]), ("y", &["x"])]);
+        let built = graph(&[
+            ("mine", &["good"]),
+            ("good", &[]),
+            ("x", &["y"]),
+            ("y", &["x"]),
+        ]);
         assert_eq!(built.cycle_from("mine"), None);
         assert!(built.cycle_from("x").is_some(), "but the cycle is there");
     }

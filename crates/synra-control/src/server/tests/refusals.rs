@@ -29,8 +29,7 @@ fn a_refusal_converts_to_the_response_a_client_reads() {
 
 #[test]
 fn a_refusal_explains_itself() {
-    let text =
-        Refusal::new(ErrorCode::DeviceOffline, "the device is not reachable").to_string();
+    let text = Refusal::new(ErrorCode::DeviceOffline, "the device is not reachable").to_string();
     assert!(text.contains("not reachable"), "{text}");
     assert!(!text.contains('{'), "{text}");
 }

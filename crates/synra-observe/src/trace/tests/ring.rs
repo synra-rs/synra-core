@@ -10,7 +10,11 @@ fn the_ring_keeps_only_the_most_recent_spans() {
 
     assert_eq!(ring.len(), 3);
     assert_eq!(ring.dropped(), 2);
-    let names: Vec<String> = ring.steps_for(context.trace_id).into_iter().map(|s| s.name).collect();
+    let names: Vec<String> = ring
+        .steps_for(context.trace_id)
+        .into_iter()
+        .map(|s| s.name)
+        .collect();
     assert_eq!(names, vec!["step2", "step3", "step4"]);
 }
 
@@ -54,7 +58,11 @@ fn steps_are_ordered_by_when_they_ran() {
     ring.record(Span::start(root, "root", 10));
     ring.record(Span::start(child, "child", 20));
 
-    let names: Vec<String> = ring.steps_for(root.trace_id).into_iter().map(|s| s.name).collect();
+    let names: Vec<String> = ring
+        .steps_for(root.trace_id)
+        .into_iter()
+        .map(|s| s.name)
+        .collect();
     assert_eq!(names, vec!["root", "child", "grandchild"]);
 }
 
@@ -69,7 +77,11 @@ fn recent_traces_are_listed_newest_first() {
     ring.record(Span::start(second, "c", 2));
 
     let recent = ring.recent_traces(10);
-    assert_eq!(recent.first(), Some(&second.trace_id), "the newest trace comes first");
+    assert_eq!(
+        recent.first(),
+        Some(&second.trace_id),
+        "the newest trace comes first"
+    );
     // De-duplicated: two steps of one trace are one entry.
     assert_eq!(recent.len(), 2);
 }

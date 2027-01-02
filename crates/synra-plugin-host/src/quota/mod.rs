@@ -12,9 +12,9 @@
 //! | `ledger` | the token bucket, the refusals that persist, and the window arithmetic |
 //! | `budget` | the budget, the health it reaches, and the report it produces |
 
-mod limits;
-mod ledger;
 pub mod budget;
+mod ledger;
+mod limits;
 
 #[cfg(test)]
 mod tests;

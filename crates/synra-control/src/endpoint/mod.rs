@@ -199,4 +199,3 @@ pub use listener::{Listener, serve_stream};
 
 #[cfg(test)]
 mod tests;
-

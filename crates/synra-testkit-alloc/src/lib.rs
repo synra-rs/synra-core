@@ -42,7 +42,9 @@ pub fn record_allocation(bytes: usize) {
             && counters.active
         {
             counters.allocations = counters.allocations.saturating_add(1);
-            counters.bytes = counters.bytes.saturating_add(u64::try_from(bytes).unwrap_or(u64::MAX));
+            counters.bytes = counters
+                .bytes
+                .saturating_add(u64::try_from(bytes).unwrap_or(u64::MAX));
         }
     });
 }
@@ -71,7 +73,11 @@ pub struct AllocationCount {
 
 impl AllocationCount {
     /// Nothing was counted.
-    pub const ZERO: Self = Self { allocations: 0, frees: 0, bytes: 0 };
+    pub const ZERO: Self = Self {
+        allocations: 0,
+        frees: 0,
+        bytes: 0,
+    };
 
     /// The net allocations, which may be negative for a scope that freed more than it allocated.
     ///
@@ -154,12 +160,22 @@ impl CounterGuard {
             let installed = !counters.active;
             counters.active = true;
             counters.depth = counters.depth.saturating_add(1);
-            (counters.allocations, counters.frees, counters.bytes, installed)
+            (
+                counters.allocations,
+                counters.frees,
+                counters.bytes,
+                installed,
+            )
         });
         if installed {
             INSTALLED.fetch_add(1, core::sync::atomic::Ordering::Relaxed);
         }
-        Self { allocations, frees, bytes, installed }
+        Self {
+            allocations,
+            frees,
+            bytes,
+            installed,
+        }
     }
 
     /// Runs a closure and reports what it allocated.
@@ -231,7 +247,10 @@ pub struct AllocationBudget {
 
 impl AllocationBudget {
     /// Nothing at all, for a hot path.
-    pub const NONE: Self = Self { allocations: 0, bytes: 0 };
+    pub const NONE: Self = Self {
+        allocations: 0,
+        bytes: 0,
+    };
 
     /// A budget in allocations and bytes.
     #[must_use]

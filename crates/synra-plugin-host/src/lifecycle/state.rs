@@ -142,21 +142,28 @@ impl State {
     #[must_use]
     pub fn describe(&self) -> String {
         match self {
-            Self::Installed { version } => format!("version {version} is installed and not yet checked"),
+            Self::Installed { version } => {
+                format!("version {version} is installed and not yet checked")
+            }
             Self::Validated { version, .. } => format!("version {version} has been checked"),
-            Self::Granted { version, partially_denied, .. } => {
+            Self::Granted {
+                version,
+                partially_denied,
+                ..
+            } => {
                 if *partially_denied {
                     format!("version {version} may run with fewer permissions than it asked for")
-                }
-                else {
+                } else {
                     format!("version {version} may run")
                 }
             }
-            Self::Active { version, partially_denied } => {
+            Self::Active {
+                version,
+                partially_denied,
+            } => {
                 if *partially_denied {
                     format!("version {version} is running with fewer permissions than it asked for")
-                }
-                else {
+                } else {
                     format!("version {version} is running")
                 }
             }

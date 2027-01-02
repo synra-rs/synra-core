@@ -21,7 +21,11 @@ impl StopRecord {
     /// A record for a version that has not stopped.
     #[must_use]
     pub fn new(version: impl Into<String>) -> Self {
-        Self { version: version.into(), unexpected_stops: 0, last_reason: None }
+        Self {
+            version: version.into(),
+            unexpected_stops: 0,
+            last_reason: None,
+        }
     }
 
     /// Records a stop the host did not choose.

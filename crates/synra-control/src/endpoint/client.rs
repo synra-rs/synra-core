@@ -1,13 +1,13 @@
 //! Client-side request and response exchange over the local control socket.
 
-use std::io::{Read, Write};
-use std::path::Path;
-use interprocess::local_socket::traits::Stream as _;
 use interprocess::local_socket::Stream;
+use interprocess::local_socket::traits::Stream as _;
 #[cfg(unix)]
 use interprocess::local_socket::{GenericFilePath, ToFsName};
 #[cfg(windows)]
 use interprocess::local_socket::{GenericNamespaced, ToNsName};
+use std::io::{Read, Write};
+use std::path::Path;
 
 #[cfg(windows)]
 use super::namespaced_name;
@@ -151,5 +151,3 @@ impl Client {
         Ok(response)
     }
 }
-
-

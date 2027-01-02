@@ -1,8 +1,8 @@
 //! The quota module's property tests.
 
+use super::in_window;
 use super::*;
 use proptest::prelude::*;
-use super::in_window;
 
 use core::time::Duration;
 

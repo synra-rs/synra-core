@@ -1,13 +1,16 @@
-use serde_json::json;
 use super::super::{Config, ConfigError};
 use super::{catalog, key};
+use serde_json::json;
 
 #[test]
 fn a_file_round_trips_through_the_text() {
     let mut config = Config::new(catalog());
     config
         .apply(
-            &[(key("ui.locale"), json!("zh")), (key("companion.showAvatar"), json!(false))],
+            &[
+                (key("ui.locale"), json!("zh")),
+                (key("companion.showAvatar"), json!(false)),
+            ],
             &[],
         )
         .expect("apply");
@@ -16,7 +19,10 @@ fn a_file_round_trips_through_the_text() {
     let mut reloaded = Config::new(catalog());
     assert_eq!(reloaded.load_json(&text).expect("load"), 2);
     assert_eq!(reloaded.get(&key("ui.locale")), Some(&json!("zh")));
-    assert_eq!(reloaded.get(&key("companion.showAvatar")), Some(&json!(false)));
+    assert_eq!(
+        reloaded.get(&key("companion.showAvatar")),
+        Some(&json!(false))
+    );
 }
 
 #[test]
@@ -94,7 +100,9 @@ fn the_written_file_holds_only_the_overrides() {
     // ★ Not the defaults. A file that wrote every default would turn "the user has chosen nothing" into "the user
     // has chosen every value", so a default changed in a later version would never reach an existing user.
     let mut config = Config::new(catalog());
-    config.apply(&[(key("ui.locale"), json!("zh"))], &[]).expect("apply");
+    config
+        .apply(&[(key("ui.locale"), json!("zh"))], &[])
+        .expect("apply");
 
     let text = config.to_json().expect("serialise");
     assert!(text.contains("ui.locale"), "{text}");
@@ -108,7 +116,9 @@ fn the_written_file_holds_only_the_overrides() {
 fn loading_a_file_replaces_the_previous_overrides_for_its_keys() {
     // A file is the whole of what the user chose, so a key it carries wins over what was loaded before.
     let mut config = Config::new(catalog());
-    config.apply(&[(key("ui.locale"), json!("zh"))], &[]).expect("apply");
+    config
+        .apply(&[(key("ui.locale"), json!("zh"))], &[])
+        .expect("apply");
     config.load_json(r#"{"ui.locale": "fr"}"#).expect("load");
     assert_eq!(config.get(&key("ui.locale")), Some(&json!("fr")));
     assert_eq!(config.override_count(), 1);

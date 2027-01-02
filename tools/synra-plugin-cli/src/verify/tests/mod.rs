@@ -47,7 +47,7 @@ fn component(bytes: u64, imports: &[&str]) -> Result<ComponentInfo, String> {
     })
 }
 
-mod manifest;
 mod artifacts;
 mod imports;
+mod manifest;
 mod report;

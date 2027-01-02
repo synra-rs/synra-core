@@ -76,7 +76,11 @@ fn a_limit_stops_a_test_running_past_its_own_deadline() {
         }
         other => panic!("expected a limit refusal, got {other:?}"),
     }
-    assert_eq!(clock.now_ms(), 600, "the reading moved past the limit anyway");
+    assert_eq!(
+        clock.now_ms(),
+        600,
+        "the reading moved past the limit anyway"
+    );
 }
 
 #[test]
@@ -92,7 +96,10 @@ fn the_limit_includes_the_instant_it_names() {
 fn a_limit_behind_the_current_reading_is_refused() {
     // It would make the next advance fail for a reason the test did not intend.
     let clock = MockClock::starting_at(500);
-    assert!(matches!(clock.set_limit(400), Err(ClockError::Backwards { .. })));
+    assert!(matches!(
+        clock.set_limit(400),
+        Err(ClockError::Backwards { .. })
+    ));
 }
 
 #[test]
@@ -160,7 +167,10 @@ fn the_system_clock_starts_near_zero_and_moves_forward() {
     // represent exactly — the places a duration ends up in JSON.
     let clock = SystemClock::new();
     let first = clock.now_ms();
-    assert!(first < 1_000, "the origin is not the process start: {first}");
+    assert!(
+        first < 1_000,
+        "the origin is not the process start: {first}"
+    );
     let second = clock.now_ms();
     assert!(second >= first);
     assert_eq!(clock.now(), Duration::from_millis(second));
@@ -180,8 +190,14 @@ fn the_system_clock_is_a_clock() {
 fn clock_errors_explain_themselves() {
     let errors = [
         ClockError::Backwards { from: 500, to: 400 },
-        ClockError::Overflow { from: u64::MAX, by: 1 },
-        ClockError::PastTheLimit { to: 1_200, limit: 1_000 },
+        ClockError::Overflow {
+            from: u64::MAX,
+            by: 1,
+        },
+        ClockError::PastTheLimit {
+            to: 1_200,
+            limit: 1_000,
+        },
     ];
     for error in errors {
         let text = error.to_string();

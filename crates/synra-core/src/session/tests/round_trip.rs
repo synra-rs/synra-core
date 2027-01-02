@@ -53,8 +53,7 @@ fn a_receiver_waits_out_a_quiet_link_rather_than_abandoning_the_transfer() {
 
 /// Two connected links under given flags.
 fn connected_with(flags: Flags) -> (PeerLink, PeerLink) {
-    let listener =
-        std::net::TcpListener::bind((std::net::Ipv4Addr::LOCALHOST, 0)).expect("binds");
+    let listener = std::net::TcpListener::bind((std::net::Ipv4Addr::LOCALHOST, 0)).expect("binds");
     let address = listener.local_addr().expect("an address");
     let dialer = std::net::TcpStream::connect(address).expect("connects");
     let (accepted, _) = listener.accept().expect("accepts");
@@ -98,10 +97,12 @@ fn a_file_moves_and_the_sender_is_told_it_arrived() {
         let mut receiving = Receiving::accept(&envelope, &target, trace).expect("accepts");
         let generous = || std::time::Instant::now() + std::time::Duration::from_secs(60);
         loop {
-            match receiving.absorb(&mut side_b, 0, generous()).expect("absorbs") {
+            match receiving
+                .absorb(&mut side_b, 0, generous())
+                .expect("absorbs")
+            {
                 Received::Block { .. } => {
-                    report_progress(&mut side_b, receiving.receiver(), trace, 0)
-                        .expect("reports");
+                    report_progress(&mut side_b, receiving.receiver(), trace, 0).expect("reports");
                     reports_in.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
                 }
                 Received::Verified { digest, .. } => return digest,
@@ -122,7 +123,9 @@ fn a_file_moves_and_the_sender_is_told_it_arrived() {
 
     let digest = receiver.join().expect("the receiver finished");
     assert!(
-        events.iter().any(|event| matches!(event, SessionEvent::Verified { .. })),
+        events
+            .iter()
+            .any(|event| matches!(event, SessionEvent::Verified { .. })),
         "the sender was never told the file arrived: {events:?}"
     );
     assert_eq!(std::fs::read(&destination).expect("reads back"), content);

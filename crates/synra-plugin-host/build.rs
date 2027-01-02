@@ -42,7 +42,10 @@ fn main() {
     println!("cargo::rerun-if-changed={}", generated.display());
     if let Some(directory) = contract_path.parent() {
         for fragment in WORKSPACE_FRAGMENTS {
-            println!("cargo::rerun-if-changed={}", directory.join(fragment).display());
+            println!(
+                "cargo::rerun-if-changed={}",
+                directory.join(fragment).display()
+            );
         }
     }
 

@@ -131,7 +131,11 @@ fn faulted_is_not_climbed_out_of_by_arithmetic() {
     for window in 12..30u64 {
         budget.tick(in_window(window));
     }
-    assert_eq!(budget.health(), Health::Faulted, "faulted climbed back down on its own");
+    assert_eq!(
+        budget.health(),
+        Health::Faulted,
+        "faulted climbed back down on its own"
+    );
 }
 
 #[test]
@@ -149,7 +153,10 @@ fn a_user_can_clear_a_faulted_plugin() {
     assert_eq!(budget.health(), Health::Good);
     // And the buckets are full, so a plugin that was disabled for a while is not refused immediately for a
     // bucket that never refilled while it was not running.
-    assert_eq!(budget.consume(RateKind::HostCalls, 1, in_window(100)), Ok(()));
+    assert_eq!(
+        budget.consume(RateKind::HostCalls, 1, in_window(100)),
+        Ok(())
+    );
 }
 
 #[test]
@@ -181,7 +188,10 @@ fn degradation_never_reaches_zero_and_leaves_the_timeout_alone() {
     };
     let reduced = tiny.degraded();
     assert_eq!(reduced.max_instances, 1);
-    assert_eq!(reduced.max_open_transfers, 0, "zero transfers is a limit, not a crash");
+    assert_eq!(
+        reduced.max_open_transfers, 0,
+        "zero transfers is a limit, not a crash"
+    );
     assert_eq!(reduced.host_calls_per_sec, 1);
     assert_eq!(reduced.events_per_sec, 1);
     assert_eq!(reduced.call_timeout_ms, tiny.call_timeout_ms);
@@ -192,7 +202,10 @@ fn degradation_never_reaches_zero_and_leaves_the_timeout_alone() {
 #[test]
 fn the_quota_in_force_follows_the_health() {
     let budget = refusal_budget();
-    assert_eq!(budget.quota().host_calls_per_sec, refusal_quota().host_calls_per_sec);
+    assert_eq!(
+        budget.quota().host_calls_per_sec,
+        refusal_quota().host_calls_per_sec
+    );
 
     // Walk to exactly `Degraded` rather than counting windows by hand, then assert the quota moved with it.
     let mut window = 0u64;
@@ -203,7 +216,11 @@ fn the_quota_in_force_follows_the_health() {
     assert_eq!(budget.health(), Health::Degraded);
     // The degraded quota halves the *default* rate, not the test's zero — `degraded` floors a rate at one, because
     // a limit of zero would disable the plugin and that is the faulted rung's job.
-    assert_eq!(budget.quota().host_calls_per_sec, 1, "the degraded rate is floored at one, not zero");
+    assert_eq!(
+        budget.quota().host_calls_per_sec,
+        1,
+        "the degraded rate is floored at one, not zero"
+    );
 }
 
 #[test]

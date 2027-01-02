@@ -45,4 +45,3 @@ pub const CRASH_DIR: &str = "crash";
 mod proptests;
 #[cfg(test)]
 mod tests;
-

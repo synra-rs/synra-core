@@ -22,10 +22,14 @@ fn a_tarball_that_does_not_hash_to_what_was_declared_is_refused() {
 
     let declared = format!(
         "sha512-{}",
-        base64::engine::general_purpose::STANDARD_NO_PAD.encode(Sha512::digest(b"the published bytes"))
+        base64::engine::general_purpose::STANDARD_NO_PAD
+            .encode(Sha512::digest(b"the published bytes"))
     );
     match check_integrity("https://r", &declared, b"the substituted bytes") {
-        Err(FetchFailure::IntegrityMismatch { registry, declared: reported }) => {
+        Err(FetchFailure::IntegrityMismatch {
+            registry,
+            declared: reported,
+        }) => {
             assert_eq!(registry, "https://r");
             assert_eq!(reported, declared);
         }
@@ -43,25 +47,54 @@ fn an_integrity_failure_is_the_one_failure_that_never_falls_through() {
         declared: "sha512-x".to_owned(),
     };
     assert!(!mismatch.allows_fallback());
-    assert!(!mismatch.is_retryable_here(), "the same bytes hash the same way");
+    assert!(
+        !mismatch.is_retryable_here(),
+        "the same bytes hash the same way"
+    );
     assert_eq!(mismatch.registry(), "https://r");
 
     // And the failures that do fall through, each for its own reason.
-    let network = FetchFailure::Network { registry: "https://r".to_owned(), reason: "timed out".to_owned() };
+    let network = FetchFailure::Network {
+        registry: "https://r".to_owned(),
+        reason: "timed out".to_owned(),
+    };
     assert!(network.allows_fallback());
     assert!(network.is_retryable_here());
-    assert!(FetchFailure::NotFound { registry: "r".to_owned(), package: "p".to_owned() }.allows_fallback());
     assert!(
-        FetchFailure::RateLimited { registry: "r".to_owned(), retry_after_secs: Some(30) }.allows_fallback()
+        FetchFailure::NotFound {
+            registry: "r".to_owned(),
+            package: "p".to_owned()
+        }
+        .allows_fallback()
     );
-    assert!(FetchFailure::Malformed { registry: "r".to_owned(), reason: "x".to_owned() }.allows_fallback());
+    assert!(
+        FetchFailure::RateLimited {
+            registry: "r".to_owned(),
+            retry_after_secs: Some(30)
+        }
+        .allows_fallback()
+    );
+    assert!(
+        FetchFailure::Malformed {
+            registry: "r".to_owned(),
+            reason: "x".to_owned()
+        }
+        .allows_fallback()
+    );
     let missing = FetchFailure::NoSuchVersion {
         package: "p".to_owned(),
         wanted: "2".to_owned(),
         available: "1".to_owned(),
     };
-    assert!(!missing.allows_fallback(), "every mirror has the same versions");
-    assert_eq!(missing.registry(), "", "a missing version is not a mirror's fault");
+    assert!(
+        !missing.allows_fallback(),
+        "every mirror has the same versions"
+    );
+    assert_eq!(
+        missing.registry(),
+        "",
+        "a missing version is not a mirror's fault"
+    );
     assert!(!missing.is_retryable_here());
 }
 
@@ -74,12 +107,24 @@ fn every_algorithm_npm_publishes_is_one_this_build_computes() {
 
     let bytes = b"x";
     for (algorithm, digest) in [
-        ("sha256", base64::engine::general_purpose::STANDARD_NO_PAD.encode(Sha256::digest(bytes))),
-        ("sha384", base64::engine::general_purpose::STANDARD_NO_PAD.encode(Sha384::digest(bytes))),
-        ("sha512", base64::engine::general_purpose::STANDARD_NO_PAD.encode(Sha512::digest(bytes))),
+        (
+            "sha256",
+            base64::engine::general_purpose::STANDARD_NO_PAD.encode(Sha256::digest(bytes)),
+        ),
+        (
+            "sha384",
+            base64::engine::general_purpose::STANDARD_NO_PAD.encode(Sha384::digest(bytes)),
+        ),
+        (
+            "sha512",
+            base64::engine::general_purpose::STANDARD_NO_PAD.encode(Sha512::digest(bytes)),
+        ),
     ] {
         let declared = format!("{algorithm}-{digest}");
-        assert!(check_integrity("https://r", &declared, bytes).is_ok(), "{algorithm}");
+        assert!(
+            check_integrity("https://r", &declared, bytes).is_ok(),
+            "{algorithm}"
+        );
     }
 }
 
@@ -115,7 +160,10 @@ fn a_digest_with_padding_is_the_same_digest() {
     let bytes = b"the bytes";
     let unpadded = base64::engine::general_purpose::STANDARD_NO_PAD.encode(Sha512::digest(bytes));
     let padded = base64::engine::general_purpose::STANDARD.encode(Sha512::digest(bytes));
-    assert!(padded.ends_with('='), "the fixture must have padding to be about padding");
+    assert!(
+        padded.ends_with('='),
+        "the fixture must have padding to be about padding"
+    );
 
     let declared = format!("sha512-{padded}");
     let parsed = Integrity::parse("https://r", &declared).expect("it parses");
@@ -136,18 +184,36 @@ fn the_algorithm_is_read_from_the_digest_and_not_guessed() {
     assert!(parsed.matches(bytes));
 
     // The same digest under the wrong name does not match, because the check uses the named algorithm.
-    let wrong = Integrity { algorithm: "sha512".to_owned(), digest: as_sha256 };
+    let wrong = Integrity {
+        algorithm: "sha512".to_owned(),
+        digest: as_sha256,
+    };
     assert!(!wrong.matches(bytes));
 }
 
 #[test]
 fn every_failure_explains_itself() {
     let failures = [
-        FetchFailure::Network { registry: "https://r".to_owned(), reason: "timed out".to_owned() },
-        FetchFailure::NotFound { registry: "https://r".to_owned(), package: "@a/b".to_owned() },
-        FetchFailure::RateLimited { registry: "https://r".to_owned(), retry_after_secs: Some(30) },
-        FetchFailure::IntegrityMismatch { registry: "https://r".to_owned(), declared: "sha512-x".to_owned() },
-        FetchFailure::Malformed { registry: "https://r".to_owned(), reason: "not json".to_owned() },
+        FetchFailure::Network {
+            registry: "https://r".to_owned(),
+            reason: "timed out".to_owned(),
+        },
+        FetchFailure::NotFound {
+            registry: "https://r".to_owned(),
+            package: "@a/b".to_owned(),
+        },
+        FetchFailure::RateLimited {
+            registry: "https://r".to_owned(),
+            retry_after_secs: Some(30),
+        },
+        FetchFailure::IntegrityMismatch {
+            registry: "https://r".to_owned(),
+            declared: "sha512-x".to_owned(),
+        },
+        FetchFailure::Malformed {
+            registry: "https://r".to_owned(),
+            reason: "not json".to_owned(),
+        },
         FetchFailure::NoSuchVersion {
             package: "@a/b".to_owned(),
             wanted: "2.0.0".to_owned(),

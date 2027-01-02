@@ -33,7 +33,8 @@ pub use tail::{DEFAULT_TAIL_LINES, LogTail, newest_file, tail};
 /// word. A `contains` also matches a *message* that happens to name a level, which is the other half of the bug.
 #[must_use]
 pub fn is_debug_or_trace(line: &str) -> bool {
-    line.split_whitespace().any(|word| word == "DEBUG" || word == "TRACE")
+    line.split_whitespace()
+        .any(|word| word == "DEBUG" || word == "TRACE")
 }
 
 /// Whether a line passes the level and trace filters.

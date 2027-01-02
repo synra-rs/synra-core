@@ -1,7 +1,7 @@
 use std::collections::HashSet;
 
 use crate::manifest::error::ManifestError;
-use crate::manifest::types::{Manifest, MAX_DESCRIPTION_LEN, MAX_NAME_LEN, MAX_TITLE_LEN};
+use crate::manifest::types::{MAX_DESCRIPTION_LEN, MAX_NAME_LEN, MAX_TITLE_LEN, Manifest};
 
 impl Manifest {
     /// Names within the manifest.

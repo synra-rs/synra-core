@@ -39,7 +39,9 @@ fn a_key_file_that_is_not_a_key_is_refused_by_name() {
     }
     // And hex is case-insensitive, because a key written down by hand may be either.
     assert_eq!(
-        SigningKeyFile::parse(&key(7).to_hex().to_uppercase()).expect("parses").to_hex(),
+        SigningKeyFile::parse(&key(7).to_hex().to_uppercase())
+            .expect("parses")
+            .to_hex(),
         key(7).to_hex()
     );
 }

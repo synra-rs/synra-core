@@ -139,7 +139,10 @@ impl Expansion {
     /// The files, which is what a manifest's artifact list is checked against.
     #[must_use]
     pub fn files(&self) -> Vec<&Entry> {
-        self.entries.iter().filter(|entry| entry.kind == EntryKind::File).collect()
+        self.entries
+            .iter()
+            .filter(|entry| entry.kind == EntryKind::File)
+            .collect()
     }
 }
 
@@ -159,7 +162,10 @@ pub fn plan(entries: &[Entry], limits: ArchiveLimits) -> Result<Expansion, Artif
         return Err(ArtifactError::Empty);
     }
     if entries.len() > limits.max_entries {
-        return Err(ArtifactError::TooManyFiles { found: entries.len(), limit: limits.max_entries });
+        return Err(ArtifactError::TooManyFiles {
+            found: entries.len(),
+            limit: limits.max_entries,
+        });
     }
 
     let mut seen: HashMap<String, EntryKind> = HashMap::with_capacity(entries.len());
@@ -193,12 +199,20 @@ pub fn plan(entries: &[Entry], limits: ArchiveLimits) -> Result<Expansion, Artif
 
     // Saturating rather than summing: an archive that declares `u64::MAX` for two entries would overflow, and a
     // saturated total is above every bound — which is the answer an overflow should produce.
-    let total_bytes = entries.iter().fold(0u64, |total, entry| total.saturating_add(entry.size));
+    let total_bytes = entries
+        .iter()
+        .fold(0u64, |total, entry| total.saturating_add(entry.size));
     if total_bytes > limits.max_total_uncompressed {
-        return Err(ArtifactError::TooLarge { found: total_bytes, limit: limits.max_total_uncompressed });
+        return Err(ArtifactError::TooLarge {
+            found: total_bytes,
+            limit: limits.max_total_uncompressed,
+        });
     }
 
-    Ok(Expansion { entries: entries.to_vec(), total_bytes })
+    Ok(Expansion {
+        entries: entries.to_vec(),
+        total_bytes,
+    })
 }
 
 /// Checks one entry, which is the whole of the path arithmetic.
@@ -229,7 +243,10 @@ fn check_entry(entry: &Entry, limits: ArchiveLimits) -> Result<(), ArtifactError
         reason: refusal_for(&entry.path),
     })?;
     if entry.size > limits.max_single_file {
-        return Err(ArtifactError::TooLarge { found: entry.size, limit: limits.max_single_file });
+        return Err(ArtifactError::TooLarge {
+            found: entry.size,
+            limit: limits.max_single_file,
+        });
     }
     if entry.expands_too_far(limits.max_compression_ratio) {
         return Err(ArtifactError::CompressionBomb {
@@ -273,4 +290,3 @@ fn refusal_for(path: &str) -> PathRefusal {
 
 #[cfg(test)]
 mod tests;
-

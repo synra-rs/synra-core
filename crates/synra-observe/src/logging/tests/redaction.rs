@@ -46,7 +46,10 @@ fn a_url_query_is_stripped_from_a_formatted_line() {
     let (redacted, count) = redact_line(line, DEFAULT_REDACTED_FIELDS, true);
 
     assert!(!redacted.contains("ghp_abc"), "{redacted}");
-    assert!(redacted.contains("https://api.github.com/repos"), "{redacted}");
+    assert!(
+        redacted.contains("https://api.github.com/repos"),
+        "{redacted}"
+    );
     assert!(redacted.contains("status=200"), "{redacted}");
     assert_eq!(count, 1);
 }
@@ -75,7 +78,12 @@ fn several_secrets_on_one_line_are_all_replaced() {
 fn a_line_with_no_equals_sign_survives_intact() {
     // A panic message, a stack frame, a blank line: none of them have the shape this looks for, and
     // mangling them would lose the diagnostic.
-    for line in ["thread 'main' panicked at src/lib.rs:1", "", "---- ---- ----", "  at foo"] {
+    for line in [
+        "thread 'main' panicked at src/lib.rs:1",
+        "",
+        "---- ---- ----",
+        "  at foo",
+    ] {
         let (redacted, count) = redact_line(line, DEFAULT_REDACTED_FIELDS, true);
         assert_eq!(redacted, line, "{line:?}");
         assert_eq!(count, 0, "{line:?}");
@@ -86,7 +94,10 @@ fn a_line_with_no_equals_sign_survives_intact() {
 fn a_field_at_the_start_of_a_line_is_found() {
     // The name search runs back to a space, and there is none at the start of the line.
     let (redacted, count) = redact_line("token=abc rest=1", DEFAULT_REDACTED_FIELDS, true);
-    assert!(redacted.starts_with(&format!("token={REDACTED}")), "{redacted}");
+    assert!(
+        redacted.starts_with(&format!("token={REDACTED}")),
+        "{redacted}"
+    );
     assert_eq!(count, 1);
 }
 
@@ -122,7 +133,10 @@ fn a_truncated_url_is_counted_and_a_truncated_value_is_not() {
 
     // The URL's query was removed, which *is* a redaction.
     assert_eq!(count, 1, "{redacted}");
-    assert!(redacted.contains("len="), "the value was also truncated: {redacted}");
+    assert!(
+        redacted.contains("len="),
+        "the value was also truncated: {redacted}"
+    );
     assert!(redacted.contains("note=ok"), "{redacted}");
 
     // A long value that is not a URL is truncated without being counted. The value is a repeated

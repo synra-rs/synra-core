@@ -1,10 +1,10 @@
-use core::time::Duration;
-use crate::error::SynraError;
-use crate::ids::{DeviceId, IntentId, PluginId};
-use crate::limits;
 use super::super::{
     IntentDisplay, IntentInvocation, IntentOutcome, PeerProfile, PlatformKind, SessionTimeouts,
 };
+use crate::error::SynraError;
+use crate::ids::{DeviceId, IntentId, PluginId};
+use crate::limits;
+use core::time::Duration;
 
 fn profile() -> PeerProfile {
     PeerProfile {
@@ -42,8 +42,14 @@ fn an_idle_timeout_longer_than_the_total_is_refused() {
 #[test]
 fn zero_session_timeouts_are_refused() {
     for timeouts in [
-        SessionTimeouts { pairing: Duration::ZERO, ..SessionTimeouts::default() },
-        SessionTimeouts { intent: Duration::ZERO, ..SessionTimeouts::default() },
+        SessionTimeouts {
+            pairing: Duration::ZERO,
+            ..SessionTimeouts::default()
+        },
+        SessionTimeouts {
+            intent: Duration::ZERO,
+            ..SessionTimeouts::default()
+        },
     ] {
         assert!(timeouts.validate().is_err());
     }
@@ -67,7 +73,6 @@ fn a_profile_needs_a_usable_name() {
     profile.app_version = String::new();
     assert!(profile.validate().is_err());
 }
-
 
 #[test]
 fn an_intent_invocation_round_trips_with_its_raw_args() {

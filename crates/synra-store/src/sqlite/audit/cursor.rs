@@ -8,7 +8,9 @@ pub struct AuditCursor {
     id: i64,
 }
 
-pub(super) fn read_record(row: &rusqlite::Row<'_>) -> rusqlite::Result<Result<AuditRecord, RowError>> {
+pub(super) fn read_record(
+    row: &rusqlite::Row<'_>,
+) -> rusqlite::Result<Result<AuditRecord, RowError>> {
     Ok(AuditRecord::from_columns(
         row.get::<_, Option<String>>(0)?.as_deref(),
         row.get::<_, Option<String>>(1)?.as_deref(),
@@ -32,15 +34,26 @@ impl SynraDb {
         before: Option<AuditCursor>,
         limit: u32,
     ) -> Result<Vec<(AuditCursor, AuditRecord)>, DbError> {
-        let bound = if before.is_some() { "AND (at_ms, id) < (?3, ?4)" } else { "" };
+        let bound = if before.is_some() {
+            "AND (at_ms, id) < (?3, ?4)"
+        } else {
+            ""
+        };
         let sql = format!(
             "SELECT {}, id FROM plugin_audit WHERE plugin_id = ?1 {bound} ORDER BY at_ms DESC, id DESC LIMIT ?2",
             columns::AUDIT.join(", ")
         );
-        let statement_error = |error: rusqlite::Error| DbError::Statement { why: error.to_string() };
-        let mut statement = self.connection.prepare_cached(&sql).map_err(statement_error)?;
+        let statement_error = |error: rusqlite::Error| DbError::Statement {
+            why: error.to_string(),
+        };
+        let mut statement = self
+            .connection
+            .prepare_cached(&sql)
+            .map_err(statement_error)?;
         let mut rows = match before {
-            Some(cursor) => statement.query(rusqlite::params![plugin_id, limit, cursor.at_ms, cursor.id]),
+            Some(cursor) => {
+                statement.query(rusqlite::params![plugin_id, limit, cursor.at_ms, cursor.id])
+            }
             None => statement.query(rusqlite::params![plugin_id, limit]),
         }
         .map_err(statement_error)?;
@@ -48,7 +61,13 @@ impl SynraDb {
         while let Some(row) = rows.next().map_err(statement_error)? {
             let record = read_record(row).map_err(statement_error)??;
             let id = row.get(columns::AUDIT.len()).map_err(statement_error)?;
-            entries.push((AuditCursor { at_ms: record.at_ms, id }, record));
+            entries.push((
+                AuditCursor {
+                    at_ms: record.at_ms,
+                    id,
+                },
+                record,
+            ));
         }
         Ok(entries)
     }
@@ -82,7 +101,10 @@ mod tests {
         append("@demo/a", 11, "third")?;
         append("@demo/a", 12, "newest")?;
         let rest = db.audit_page_for("@demo/a", Some(*cursor), 3)?;
-        let labels: Vec<_> = rest.iter().map(|(_, row)| row.capability.as_str()).collect();
+        let labels: Vec<_> = rest
+            .iter()
+            .map(|(_, row)| row.capability.as_str())
+            .collect();
         assert_eq!(labels, ["first", "older"]);
         Ok(())
     }

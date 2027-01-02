@@ -1,8 +1,8 @@
-use std::sync::Arc;
-use parking_lot::Mutex;
-use synra_protocol::ids::DeviceId;
 use super::super::{decide, dispatch, handle_event, snapshot};
 use super::{invocation, item, local_device, set_that_accepts, set_that_accepts_without_a_place};
+use parking_lot::Mutex;
+use std::sync::Arc;
+use synra_protocol::ids::DeviceId;
 
 #[test]
 fn a_request_from_another_device_runs_here_and_answers_with_the_outcome() {
@@ -16,13 +16,27 @@ fn a_request_from_another_device_runs_here_and_answers_with_the_outcome() {
     let board = Arc::new(Mutex::new(synra_core::intent::Board::new()));
     let request = synra_protocol::ids::RequestId::new();
 
-    let answer = synra_core::dispatch::orchestrate::accept_remote(&plugins, &board, local_device(), &invocation(request), 2_000)
-        .expect("handled")
-        .expect("an answer to send");
+    let answer = synra_core::dispatch::orchestrate::accept_remote(
+        &plugins,
+        &board,
+        local_device(),
+        &invocation(request),
+        2_000,
+    )
+    .expect("handled")
+    .expect("an answer to send");
 
     assert_eq!(answer.event.as_str(), "_synra.intent.result");
-    assert_eq!(answer.target, local_device(), "it goes back to whoever asked");
-    assert_eq!(answer.reply_to, Some(request), "and it says which request it answers");
+    assert_eq!(
+        answer.target,
+        local_device(),
+        "it goes back to whoever asked"
+    );
+    assert_eq!(
+        answer.reply_to,
+        Some(request),
+        "and it says which request it answers"
+    );
     let payload = synra_core::intent::remote::result_from(&answer).expect("a readable result");
     assert!(payload.is_ok(), "{payload:?}");
     assert_eq!(
@@ -44,12 +58,24 @@ fn the_same_request_twice_runs_once_and_answers_twice() {
     let board = Arc::new(Mutex::new(synra_core::intent::Board::new()));
     let request = synra_protocol::ids::RequestId::new();
 
-    let first = synra_core::dispatch::orchestrate::accept_remote(&plugins, &board, local_device(), &invocation(request), 2_000)
-        .expect("handled")
-        .expect("an answer");
-    let second = synra_core::dispatch::orchestrate::accept_remote(&plugins, &board, local_device(), &invocation(request), 3_000)
-        .expect("handled")
-        .expect("an answer again");
+    let first = synra_core::dispatch::orchestrate::accept_remote(
+        &plugins,
+        &board,
+        local_device(),
+        &invocation(request),
+        2_000,
+    )
+    .expect("handled")
+    .expect("an answer");
+    let second = synra_core::dispatch::orchestrate::accept_remote(
+        &plugins,
+        &board,
+        local_device(),
+        &invocation(request),
+        3_000,
+    )
+    .expect("handled")
+    .expect("an answer again");
 
     // ★ The structural fact first, because it is the one that says whether the resend was recognised at all.
     //
@@ -73,9 +99,18 @@ fn an_invocation_this_build_cannot_read_is_refused_rather_than_guessed_at() {
     let mut empty = invocation(synra_protocol::ids::RequestId::new());
     empty.payload = None;
 
-    let refused = synra_core::dispatch::orchestrate::accept_remote(&plugins, &board, local_device(), &empty, 2_000);
+    let refused = synra_core::dispatch::orchestrate::accept_remote(
+        &plugins,
+        &board,
+        local_device(),
+        &empty,
+        2_000,
+    );
 
-    assert!(refused.is_err(), "an unreadable invocation is not a request");
+    assert!(
+        refused.is_err(),
+        "an unreadable invocation is not a request"
+    );
 }
 
 #[test]
@@ -121,21 +156,30 @@ fn a_share_aimed_at_another_device_produces_an_envelope_instead_of_a_refusal() {
     let outbound = decided.outbound.as_ref().expect("an envelope to send");
     assert_eq!(outbound.to.to_string(), phone);
     assert_eq!(outbound.envelope.event.as_str(), "_synra.intent.invoke");
-    assert_eq!(outbound.request_id, decided.request_id, "the id a resend is recognised by");
+    assert_eq!(
+        outbound.request_id, decided.request_id,
+        "the id a resend is recognised by"
+    );
     // ★ And the envelope says so too. It used to carry a freshly minted id while the board kept `confirm`'s, so the
     // reply came back addressed to a request nothing on this side was waiting for.
     assert_eq!(
         outbound.envelope.request_id, decided.request_id,
         "the envelope carries the request id the board records"
     );
-    let payload = synra_core::intent::remote::invoke_from(&outbound.envelope)
-        .expect("a readable invocation");
+    let payload =
+        synra_core::intent::remote::invoke_from(&outbound.envelope).expect("a readable invocation");
     assert_eq!(payload.action, "open");
-    assert_eq!(payload.args, serde_json::json!({ "url": "https://example.com" }));
+    assert_eq!(
+        payload.args,
+        serde_json::json!({ "url": "https://example.com" })
+    );
 
     // And the plugin did not run: its scripted backend would have answered "opened" had it been called.
     let snapshot = snapshot(&board, &intent).expect("a snapshot");
-    assert_eq!(snapshot["state"], "dispatching", "and it stays in flight: {snapshot}");
+    assert_eq!(
+        snapshot["state"], "dispatching",
+        "and it stays in flight: {snapshot}"
+    );
 }
 
 #[test]
@@ -149,9 +193,21 @@ fn a_remote_answer_turns_the_dispatch_into_the_outcome_it_reports() {
     let phone = "00000000-0000-4000-8000-0000000000ff";
     let target: DeviceId = phone.parse().expect("a device id");
 
-    let decided = decide(&plugins, &board, local_device(), &intent, None, Some(phone), 2_000)
-        .expect("dispatched rather than refused");
-    assert_eq!(decided.to_json()["state"], "dispatching", "nothing has happened yet");
+    let decided = decide(
+        &plugins,
+        &board,
+        local_device(),
+        &intent,
+        None,
+        Some(phone),
+        2_000,
+    )
+    .expect("dispatched rather than refused");
+    assert_eq!(
+        decided.to_json()["state"],
+        "dispatching",
+        "nothing has happened yet"
+    );
     let outbound = decided.outbound.expect("an envelope to send");
     let invoke = outbound.envelope;
 
@@ -169,7 +225,10 @@ fn a_remote_answer_turns_the_dispatch_into_the_outcome_it_reports() {
 
     let applied = synra_core::dispatch::orchestrate::apply_result(&board, &reply)
         .expect("the answer applies");
-    assert_eq!(applied.map(|id| id.to_string()).as_deref(), Some(intent.as_str()));
+    assert_eq!(
+        applied.map(|id| id.to_string()).as_deref(),
+        Some(intent.as_str())
+    );
 
     let after = snapshot(&board, &intent).expect("a snapshot");
     assert_eq!(after["state"], "succeeded", "{after}");
@@ -193,8 +252,16 @@ fn a_late_answer_from_another_device_is_applied_by_the_listener_callback() {
     let phone = "00000000-0000-4000-8000-0000000000ff";
     let target: DeviceId = phone.parse().expect("a device id");
 
-    let decided = decide(&plugins, &board, local_device(), &intent, None, Some(phone), 2_000)
-        .expect("dispatched rather than refused");
+    let decided = decide(
+        &plugins,
+        &board,
+        local_device(),
+        &intent,
+        None,
+        Some(phone),
+        2_000,
+    )
+    .expect("dispatched rather than refused");
     let invoke = decided.outbound.expect("an envelope to send").envelope;
     let mut reply = synra_core::intent::remote::result(
         target,
@@ -220,5 +287,8 @@ fn a_late_answer_from_another_device_is_applied_by_the_listener_callback() {
     // ★ And a second copy of the same answer is still `Handled`: `apply_result` finds nothing in flight and ignores
     // it. Reporting that as a refusal would make a harmless duplicate look like a protocol error.
     let repeat = handle_event(&plugins, &board, local_device(), &reply, 3_600);
-    assert!(matches!(repeat, synra_core::listener::KernelEventOutcome::Handled), "{repeat:?}");
+    assert!(
+        matches!(repeat, synra_core::listener::KernelEventOutcome::Handled),
+        "{repeat:?}"
+    );
 }

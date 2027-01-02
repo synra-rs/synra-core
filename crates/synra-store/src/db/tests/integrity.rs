@@ -39,7 +39,10 @@ fn the_version_table_statement_is_idempotent() {
 
 #[test]
 fn a_migration_outcome_displays_its_summary() {
-    let outcome = MigrationOutcome { applied: vec![1, 2], version: 2 };
+    let outcome = MigrationOutcome {
+        applied: vec![1, 2],
+        version: 2,
+    };
     assert_eq!(outcome.to_string(), outcome.describe());
     assert!(outcome.describe().contains('2'));
 }

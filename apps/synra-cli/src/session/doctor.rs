@@ -6,10 +6,13 @@ use synra_observe::diagnostics::{BundlePlan, BundleSources};
 use synra_observe::doctor::{HostFacts, ProbeReport, ProbeTargets, run_probes};
 use synra_store::Paths;
 
-use super::{data_root, CommandOutcome};
+use super::{CommandOutcome, data_root};
 
 /// Runs the probes and formats the report.
-pub(crate) fn doctor_outcome(format: Option<OutputFormat>, args: &crate::args::DoctorArgs) -> CommandOutcome {
+pub(crate) fn doctor_outcome(
+    format: Option<OutputFormat>,
+    args: &crate::args::DoctorArgs,
+) -> CommandOutcome {
     let paths = Paths::under(data_root());
     let targets = ProbeTargets {
         data_dir: paths.data_dir().to_path_buf(),
@@ -50,8 +53,7 @@ pub(crate) fn doctor_outcome(format: Option<OutputFormat>, args: &crate::args::D
             Ok(json) => {
                 if report.is_healthy() {
                     CommandOutcome::json(json)
-                }
-                else {
+                } else {
                     CommandOutcome::json_failure(json)
                 }
             }

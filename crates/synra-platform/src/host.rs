@@ -9,9 +9,7 @@ use std::path::Path;
 
 use super::actions::{PlatformAction, Policies};
 use super::error::PlatformError;
-use super::guard::{
-    PathUse, check_clipboard_text, check_notification, check_path, check_url,
-};
+use super::guard::{PathUse, check_clipboard_text, check_notification, check_path, check_url};
 use crate::KeyChord;
 
 /// What a host can do.
@@ -50,11 +48,7 @@ pub trait Platform: Send + Sync {
     /// # Errors
     ///
     /// [`PlatformError::BadPath`] if the path is refused.
-    fn reveal_path(
-        &self,
-        path: &Path,
-        sandbox_root: Option<&Path>,
-    ) -> Result<(), PlatformError> {
+    fn reveal_path(&self, path: &Path, sandbox_root: Option<&Path>) -> Result<(), PlatformError> {
         check_path(path, PathUse::Reveal, self.policies(), sandbox_root)
     }
 
@@ -126,7 +120,9 @@ impl HeadlessPlatform {
     /// A headless host with the default policies.
     #[must_use]
     pub fn new() -> Self {
-        Self { policies: Policies::new() }
+        Self {
+            policies: Policies::new(),
+        }
     }
 
     /// A headless host with the given policies.

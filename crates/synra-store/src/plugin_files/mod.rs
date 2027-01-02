@@ -129,7 +129,10 @@ impl PluginFiles {
             .iter()
             .map(|path| directory_size(path))
             .fold(0, u64::saturating_add);
-        Ok(Removal { bytes_freed: before.saturating_sub(remaining), leftovers })
+        Ok(Removal {
+            bytes_freed: before.saturating_sub(remaining),
+            leftovers,
+        })
     }
 
     /// How many bytes a removal would free: the artifacts, plus the data when `remove_data` is true.
@@ -167,8 +170,10 @@ impl PluginFiles {
     /// leftover in the answer, not an error — the sweep is best effort about files, exact about what it left.
     pub fn sweep_orphans(&self, installed: &[String]) -> Result<Sweep, PathError> {
         let root = self.paths.plugins_dir();
-        let expected: std::collections::HashSet<std::path::PathBuf> =
-            installed.iter().map(|id| self.paths.plugin_dir(id)).collect();
+        let expected: std::collections::HashSet<std::path::PathBuf> = installed
+            .iter()
+            .map(|id| self.paths.plugin_dir(id))
+            .collect();
         let entries = std::fs::read_dir(&root).map_err(|error| PathError::Unresolvable {
             path: root.display().to_string(),
             detail: error.to_string(),
@@ -186,8 +191,7 @@ impl PluginFiles {
             if leftovers.is_empty() {
                 sweep.removed.push(path);
                 sweep.bytes_freed = sweep.bytes_freed.saturating_add(held);
-            }
-            else {
+            } else {
                 sweep.leftovers.extend(leftovers);
             }
         }

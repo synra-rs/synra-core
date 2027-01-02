@@ -99,7 +99,10 @@ impl VerifyReport {
     /// How many findings reported a failure.
     #[must_use]
     pub fn failures(&self) -> usize {
-        self.findings.iter().filter(|finding| finding.verdict.is_failure()).count()
+        self.findings
+            .iter()
+            .filter(|finding| finding.verdict.is_failure())
+            .count()
     }
 
     /// How many reported something that will bite later.

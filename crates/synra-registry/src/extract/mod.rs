@@ -144,12 +144,16 @@ fn extract_into(
 
     let decoder = GzDecoder::new(bytes);
     let mut archive = tar::Archive::new(decoder);
-    let entries = archive.entries().map_err(|error| ExtractError::Tar(error.to_string()))?;
+    let entries = archive
+        .entries()
+        .map_err(|error| ExtractError::Tar(error.to_string()))?;
     let mut total: u64 = 0;
 
     for entry in entries {
         let mut entry = entry.map_err(|error| ExtractError::Tar(error.to_string()))?;
-        let path = entry.path().map_err(|error| ExtractError::Tar(error.to_string()))?;
+        let path = entry
+            .path()
+            .map_err(|error| ExtractError::Tar(error.to_string()))?;
         let raw = path.display().to_string();
         let kind = entry.header().entry_type();
         // ★ The type is checked before the name: a symlink named `manifest.json` is the attack that looks ordinary, and
@@ -160,7 +164,10 @@ fn extract_into(
 
         let relative = relative_path(&path, strip_prefix)?;
         if written.len() >= limits.max_entries {
-            return Err(ExtractError::TooMany { found: written.len() + 1, limit: limits.max_entries });
+            return Err(ExtractError::TooMany {
+                found: written.len() + 1,
+                limit: limits.max_entries,
+            });
         }
 
         let target = destination.join(&relative);
@@ -182,7 +189,9 @@ fn extract_into(
         }
         total = total.saturating_add(size);
         if total > limits.max_total_uncompressed {
-            return Err(ExtractError::PackageTooLarge { limit: limits.max_total_uncompressed });
+            return Err(ExtractError::PackageTooLarge {
+                limit: limits.max_total_uncompressed,
+            });
         }
 
         if let Some(parent) = target.parent() {
@@ -211,10 +220,12 @@ fn extract_into(
 fn relative_path(path: &Path, strip_prefix: Option<&str>) -> Result<PathBuf, ExtractError> {
     let raw = path.display().to_string();
     let stripped = match strip_prefix {
-        Some(prefix) => path.strip_prefix(prefix).map_err(|_| ExtractError::BadPath {
-            path: raw.clone(),
-            reason: "it is not under the package prefix",
-        })?,
+        Some(prefix) => path
+            .strip_prefix(prefix)
+            .map_err(|_| ExtractError::BadPath {
+                path: raw.clone(),
+                reason: "it is not under the package prefix",
+            })?,
         None => path,
     };
 
@@ -232,7 +243,10 @@ fn relative_path(path: &Path, strip_prefix: Option<&str>) -> Result<PathBuf, Ext
         }
     }
     if clean.as_os_str().is_empty() {
-        return Err(ExtractError::BadPath { path: raw, reason: "it names no file" });
+        return Err(ExtractError::BadPath {
+            path: raw,
+            reason: "it names no file",
+        });
     }
     Ok(clean)
 }

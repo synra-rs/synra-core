@@ -3,9 +3,11 @@
 use std::sync::Arc;
 use std::sync::atomic::Ordering;
 
-use super::super::types::{BackendError, BackendKind, CallBudget, CallOutcome, CompiledArtifact, PluginInstance, Work};
-use super::types::{Scripted, raise};
+use super::super::types::{
+    BackendError, BackendKind, CallBudget, CallOutcome, CompiledArtifact, PluginInstance, Work,
+};
 use super::backend::Shared;
+use super::types::{Scripted, raise};
 
 /// A compiled artefact this backend made.
 #[derive(Debug)]
@@ -103,7 +105,3 @@ impl PluginInstance for ScriptedInstance {
         })
     }
 }
-
-
-
-

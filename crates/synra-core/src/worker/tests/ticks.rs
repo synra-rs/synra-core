@@ -1,5 +1,5 @@
-use std::time::{Duration, Instant};
 use super::{A, host, service};
+use std::time::{Duration, Instant};
 
 #[test]
 fn the_first_tick_broadcasts_because_a_kernel_that_just_started_has_nothing() {

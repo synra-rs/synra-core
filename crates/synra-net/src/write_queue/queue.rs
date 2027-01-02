@@ -26,7 +26,11 @@ impl<T> WriteQueue<T> {
     /// A queue with an explicit capacity.
     #[must_use]
     pub fn with_capacity(capacity: usize) -> Self {
-        Self { items: std::collections::VecDeque::with_capacity(capacity.min(1024)), capacity, closed: None }
+        Self {
+            items: std::collections::VecDeque::with_capacity(capacity.min(1024)),
+            capacity,
+            closed: None,
+        }
     }
 
     /// The bound.
@@ -75,16 +79,20 @@ impl<T> WriteQueue<T> {
             let queued = self.items.len();
             self.items.clear();
             self.closed = Some(CloseReason::Overflow);
-            return Err(QueueRefusal::Full { queued, capacity: self.capacity });
+            return Err(QueueRefusal::Full {
+                queued,
+                capacity: self.capacity,
+            });
         }
 
         self.items.push_back(item);
 
         let percent = self.fill_percent();
         if percent >= LinkHealth::CONGESTED_PERCENT {
-            Ok(QueueOutcome::QueuedCongested { queue_percent: percent })
-        }
-        else {
+            Ok(QueueOutcome::QueuedCongested {
+                queue_percent: percent,
+            })
+        } else {
             Ok(QueueOutcome::Queued)
         }
     }
@@ -97,12 +105,14 @@ impl<T> WriteQueue<T> {
         let discarded_before = self.items.len();
         match self.push(item) {
             Ok(outcome) => outcome,
-            Err(QueueRefusal::Closed { .. }) => {
-                QueueOutcome::Overflowed { queued: discarded_before, discarded: 0 }
-            }
-            Err(QueueRefusal::Full { queued, .. }) => {
-                QueueOutcome::Overflowed { queued, discarded: discarded_before }
-            }
+            Err(QueueRefusal::Closed { .. }) => QueueOutcome::Overflowed {
+                queued: discarded_before,
+                discarded: 0,
+            },
+            Err(QueueRefusal::Full { queued, .. }) => QueueOutcome::Overflowed {
+                queued,
+                discarded: discarded_before,
+            },
         }
     }
 

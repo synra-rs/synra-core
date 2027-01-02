@@ -1,8 +1,8 @@
 use proptest::prelude::*;
 use proptest::test_runner::FileFailurePersistence;
 
+use super::{EventId, EventRegistry, MAX_DISTINCT_NAMES, PluginKey, RouteOutcome};
 use synra_protocol::inbound::{HandlePattern, MAX_WILDCARD_RULES};
-use super::{EventId, EventRegistry, MAX_DISTINCT_NAMES, RouteOutcome, PluginKey};
 
 /// A plugin name.
 fn arbitrary_plugin() -> impl Strategy<Value = PluginKey> {

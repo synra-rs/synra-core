@@ -18,7 +18,9 @@ impl SynraDb {
         let mut statement = self
             .connection
             .prepare(&sql)
-            .map_err(|error| DbError::Statement { why: error.to_string() })?;
+            .map_err(|error| DbError::Statement {
+                why: error.to_string(),
+            })?;
         let rows = statement
             .query_map([], |row| {
                 Ok(ConfigRow::from_columns(
@@ -27,11 +29,17 @@ impl SynraDb {
                     row.get::<_, Option<i64>>(2)?,
                 ))
             })
-            .map_err(|error| DbError::Statement { why: error.to_string() })?
+            .map_err(|error| DbError::Statement {
+                why: error.to_string(),
+            })?
             .collect::<Result<Vec<Result<ConfigRow, RowError>>, _>>()
-            .map_err(|error| DbError::Statement { why: error.to_string() })?;
+            .map_err(|error| DbError::Statement {
+                why: error.to_string(),
+            })?;
 
-        rows.into_iter().collect::<Result<Vec<ConfigRow>, RowError>>().map_err(DbError::from)
+        rows.into_iter()
+            .collect::<Result<Vec<ConfigRow>, RowError>>()
+            .map_err(DbError::from)
     }
 
     /// Writes a setting, replacing whatever was there.
@@ -45,7 +53,12 @@ impl SynraDb {
     /// # Errors
     ///
     /// [`DbError::Statement`] when the write is refused, and [`DbError::NotJson`] when the value is not JSON text.
-    pub fn set_config(&self, key: &str, value: &serde_json::Value, now_ms: i64) -> Result<(), DbError> {
+    pub fn set_config(
+        &self,
+        key: &str,
+        value: &serde_json::Value,
+        now_ms: i64,
+    ) -> Result<(), DbError> {
         timed_write!(self, "config", {
             // ★ Serialised here rather than by the caller.
             //
@@ -53,14 +66,18 @@ impl SynraDb {
             // under a published migration. Whoever writes it must not get to choose how — a caller writing
             // `value.to_string()` on a string produces `Study PC`, which parses as nothing and is why this returns
             // `DbError::NotJson` on the way out.
-            let text = serde_json::to_string(value).map_err(|error| DbError::NotJson { why: error.to_string() })?;
+            let text = serde_json::to_string(value).map_err(|error| DbError::NotJson {
+                why: error.to_string(),
+            })?;
             self.connection
                 .execute(
                     "INSERT INTO config (key, value, updated_ms) VALUES (?1, ?2, ?3) \
                      ON CONFLICT (key) DO UPDATE SET value = ?2, updated_ms = ?3",
                     params![key, text, now_ms],
                 )
-                .map_err(|error| DbError::Statement { why: error.to_string() })?;
+                .map_err(|error| DbError::Statement {
+                    why: error.to_string(),
+                })?;
             Ok(())
         })
     }
@@ -79,7 +96,9 @@ impl SynraDb {
             let removed = self
                 .connection
                 .execute("DELETE FROM config WHERE key = ?1", params![key])
-                .map_err(|error| DbError::Statement { why: error.to_string() })?;
+                .map_err(|error| DbError::Statement {
+                    why: error.to_string(),
+                })?;
             Ok(removed > 0)
         })
     }

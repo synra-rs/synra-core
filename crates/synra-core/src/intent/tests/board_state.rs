@@ -1,10 +1,10 @@
-use std::time::Duration;
-use synra_protocol::error::ErrorCode;
-use synra_protocol::ids::{DeviceId, IntentId, RequestId};
-use synra_protocol::SynraError;
 use super::super::board::Board;
 use super::super::types::{Choice, IntentState};
-use super::{NOW, share, candidate, board};
+use super::{NOW, board, candidate, share};
+use std::time::Duration;
+use synra_protocol::SynraError;
+use synra_protocol::error::ErrorCode;
+use synra_protocol::ids::{DeviceId, IntentId, RequestId};
 
 #[test]
 fn a_live_list_is_ordered_and_excludes_what_ended() {
@@ -14,8 +14,16 @@ fn a_live_list_is_ordered_and_excludes_what_ended() {
     let _ = board.conclude(first, Ok(serde_json::json!(1)), 1);
 
     let live: Vec<IntentId> = board.live().iter().map(|intent| intent.id).collect();
-    assert_eq!(live, vec![second], "the ended one is not live and the order is by age");
-    assert_eq!(board.len(), 2, "but it is still held, so a repeat can be answered from it");
+    assert_eq!(
+        live,
+        vec![second],
+        "the ended one is not live and the order is by age"
+    );
+    assert_eq!(
+        board.len(),
+        2,
+        "but it is still held, so a repeat can be answered from it"
+    );
 }
 
 #[test]
@@ -36,8 +44,14 @@ fn the_sweep_drops_the_oldest_finished_intents_and_nothing_else() {
     let dropped = board.forget_ended_before(NOW + 4, Duration::from_millis(1));
     assert_eq!(dropped, 3, "the three stale ones go and the newest stays");
     assert!(board.get(live).is_some(), "a live intent was dropped");
-    assert!(board.get(*ended.last().expect("one")).is_some(), "the newest finished intent was dropped");
-    assert!(board.get(ended[0]).is_none(), "the oldest finished intent was kept");
+    assert!(
+        board.get(*ended.last().expect("one")).is_some(),
+        "the newest finished intent was dropped"
+    );
+    assert!(
+        board.get(ended[0]).is_none(),
+        "the oldest finished intent was kept"
+    );
     assert_eq!(board.len(), 2, "the live one and the newest finished one");
 }
 
@@ -60,7 +74,10 @@ fn an_empty_board_says_so() {
     assert!(board.live().is_empty());
     assert_eq!(board.ended_count(), 0);
     // And the default window is the one the design document names, so a caller that does not care gets a real value.
-    assert_eq!(Board::new().matching_window(), super::super::board::MATCHING_WINDOW);
+    assert_eq!(
+        Board::new().matching_window(),
+        super::super::board::MATCHING_WINDOW
+    );
 }
 
 #[test]
@@ -68,21 +85,34 @@ fn every_state_has_a_name_and_a_defined_end() {
     // The property an interface depends on: every state can be labelled, and "is it over?" is a question with an
     // answer for each — an unhandled variant would be a spinner that never stops.
     let states = [
-        IntentState::Matching { deadline_ms: 0, candidates: Vec::new() },
-        IntentState::Choosing { candidates: Vec::new() },
-        IntentState::Confirming { candidate: candidate("@a/b", "x", None), target: DeviceId::new() },
+        IntentState::Matching {
+            deadline_ms: 0,
+            candidates: Vec::new(),
+        },
+        IntentState::Choosing {
+            candidates: Vec::new(),
+        },
+        IntentState::Confirming {
+            candidate: candidate("@a/b", "x", None),
+            target: DeviceId::new(),
+        },
         IntentState::Dispatching {
             candidate: candidate("@a/b", "x", None),
             target: DeviceId::new(),
             request_id: RequestId::new(),
         },
-        IntentState::Succeeded { result: serde_json::Value::Null, elapsed_ms: 0 },
+        IntentState::Succeeded {
+            result: serde_json::Value::Null,
+            elapsed_ms: 0,
+        },
         IntentState::Failed {
             error: SynraError::new(ErrorCode::Internal, "x"),
             elapsed_ms: 0,
         },
         IntentState::NoHandler,
-        IntentState::TimedOut { after: Duration::from_millis(1) },
+        IntentState::TimedOut {
+            after: Duration::from_millis(1),
+        },
         IntentState::Refused {
             refusal: crate::admission::AdmissionRefusal {
                 step: crate::admission::AdmissionStep::SenderPaired,
@@ -90,7 +120,9 @@ fn every_state_has_a_name_and_a_defined_end() {
                 code: ErrorCode::NotPaired,
             },
         },
-        IntentState::Cancelled { reason: "x".to_owned() },
+        IntentState::Cancelled {
+            reason: "x".to_owned(),
+        },
     ];
 
     let mut seen = Vec::new();
@@ -103,7 +135,10 @@ fn every_state_has_a_name_and_a_defined_end() {
     assert!(!states[0].is_final(), "matching is not final");
     assert!(states[4].is_final(), "success is final");
     assert!(states[3].is_running(), "dispatching is running");
-    assert!(!states[0].is_running(), "matching is not running a plugin yet");
+    assert!(
+        !states[0].is_running(),
+        "matching is not running a plugin yet"
+    );
 }
 
 #[test]
@@ -126,26 +161,45 @@ fn the_finished_kinds_are_exactly_the_states_that_are_final() {
     let candidate = candidate("@acme/browser", "open", None);
 
     let every = [
-        IntentState::Matching { deadline_ms: NOW, candidates: Vec::new() },
-        IntentState::Choosing { candidates: vec![candidate.clone()] },
-        IntentState::Confirming { candidate: candidate.clone(), target: DeviceId::new() },
+        IntentState::Matching {
+            deadline_ms: NOW,
+            candidates: Vec::new(),
+        },
+        IntentState::Choosing {
+            candidates: vec![candidate.clone()],
+        },
+        IntentState::Confirming {
+            candidate: candidate.clone(),
+            target: DeviceId::new(),
+        },
         IntentState::Dispatching {
             candidate,
             target: DeviceId::new(),
             request_id: RequestId::new(),
         },
-        IntentState::Succeeded { result: serde_json::json!({}), elapsed_ms: 1 },
+        IntentState::Succeeded {
+            result: serde_json::json!({}),
+            elapsed_ms: 1,
+        },
         IntentState::Failed {
             error: SynraError::new(ErrorCode::Internal, "broke"),
             elapsed_ms: 1,
         },
         IntentState::NoHandler,
-        IntentState::TimedOut { after: Duration::from_millis(1) },
+        IntentState::TimedOut {
+            after: Duration::from_millis(1),
+        },
         IntentState::Refused { refusal },
-        IntentState::Cancelled { reason: "no".to_owned() },
+        IntentState::Cancelled {
+            reason: "no".to_owned(),
+        },
     ];
     // And that this list is the whole enum: a variant missing from it would be a variant nobody checked.
-    assert_eq!(every.len(), 10, "the enum has ten states; a new one needs adding here and to one of the lists");
+    assert_eq!(
+        every.len(),
+        10,
+        "the enum has ten states; a new one needs adding here and to one of the lists"
+    );
 
     for state in &every {
         assert_eq!(

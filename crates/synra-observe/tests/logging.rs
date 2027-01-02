@@ -20,9 +20,14 @@
 //! the daemon's `synra logs` read a file nothing created, and `--follow` and `--trace` had nothing to filter.
 
 // A test file that cannot unwrap a fixture is a test file that reports its own bug as a mystery.
-#![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic, clippy::indexing_slicing)]
+#![allow(
+    clippy::unwrap_used,
+    clippy::expect_used,
+    clippy::panic,
+    clippy::indexing_slicing
+)]
 
-use synra_observe::logging::{LOG_FILE_NAME, LogConfig, LogLevel, LogError, init};
+use synra_observe::logging::{LOG_FILE_NAME, LogConfig, LogError, LogLevel, init};
 
 /// A directory that removes itself.
 struct TempDir(std::path::PathBuf);
@@ -75,10 +80,17 @@ fn a_log_line_reaches_the_file_with_its_secrets_removed() {
         .flush_handle()
         .expect("a running writer has a flush handle")
         .flush();
-    let text = std::fs::read_to_string(&path).expect("the log file exists after a line was written");
+    let text =
+        std::fs::read_to_string(&path).expect("the log file exists after a line was written");
 
-    assert!(text.contains("a device was paired"), "the message never reached the file: {text}");
-    assert!(text.contains("phone"), "the field never reached the file: {text}");
+    assert!(
+        text.contains("a device was paired"),
+        "the message never reached the file: {text}"
+    );
+    assert!(
+        text.contains("phone"),
+        "the field never reached the file: {text}"
+    );
     assert!(
         !text.contains("hunter2"),
         "the secret reached the disk, which is the one thing the redacting writer exists to prevent: {text}"
@@ -96,10 +108,16 @@ fn a_log_line_reaches_the_file_with_its_secrets_removed() {
     // lines unconditionally — which is the failure mode this is here to catch, because a log that is always verbose is
     // a log that fills a disk on a machine nobody is watching.
     tracing::debug!("before the raise, which must not be kept");
-    assert!(!guard.verbosity().is_raised(), "nothing has asked for more yet");
+    assert!(
+        !guard.verbosity().is_raised(),
+        "nothing has asked for more yet"
+    );
 
     guard.verbosity().raise_for_a_while(LogLevel::Debug);
-    assert!(guard.verbosity().is_raised(), "the raise has to take effect");
+    assert!(
+        guard.verbosity().is_raised(),
+        "the raise has to take effect"
+    );
     assert_eq!(
         guard.verbosity().effective(),
         LogLevel::Debug,
@@ -129,7 +147,9 @@ fn a_log_line_reaches_the_file_with_its_secrets_removed() {
         Err(other) => panic!("a second init failed for the wrong reason: {other}"),
         // `LogGuard` is deliberately not `Debug` — it holds a writer, and a rendering of it would be a rendering of a
         // file handle. So the success arm is named rather than formatted.
-        Ok(_) => panic!("a second init succeeded, which means two subscribers are writing to one file"),
+        Ok(_) => {
+            panic!("a second init succeeded, which means two subscribers are writing to one file")
+        }
     }
 }
 
@@ -141,7 +161,8 @@ fn the_file_rotates_and_keeps_the_newest_under_its_own_name() {
     use std::io::Write;
 
     let dir = TempDir::new("rotate");
-    let mut file = synra_observe::logging::RotatingFile::open(dir.path(), 200, 2).expect("a log file");
+    let mut file =
+        synra_observe::logging::RotatingFile::open(dir.path(), 200, 2).expect("a log file");
 
     // Enough lines to rotate twice at 200 bytes a file.
     for index in 0..12 {
@@ -150,7 +171,10 @@ fn the_file_rotates_and_keeps_the_newest_under_its_own_name() {
     file.flush().expect("flushes");
 
     let active = dir.path().join(LOG_FILE_NAME);
-    assert!(active.is_file(), "the active file keeps the plain name so a reader finds it");
+    assert!(
+        active.is_file(),
+        "the active file keeps the plain name so a reader finds it"
+    );
     assert!(
         dir.path().join(format!("{LOG_FILE_NAME}.1")).is_file(),
         "the first rotation did not happen"
@@ -162,5 +186,8 @@ fn the_file_rotates_and_keeps_the_newest_under_its_own_name() {
         !dir.path().join(format!("{LOG_FILE_NAME}.3")).exists(),
         "a file past the keep limit was left behind, so the cap does not bound anything"
     );
-    assert!(file.keep() == 2, "the writer should report the keep limit it was given");
+    assert!(
+        file.keep() == 2,
+        "the writer should report the keep limit it was given"
+    );
 }

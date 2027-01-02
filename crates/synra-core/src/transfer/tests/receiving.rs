@@ -14,12 +14,14 @@ fn a_whole_transfer_arrives_intact() {
 
     let sender = TransferSender::open(&source, 512).expect("opens");
     let destination = dir.path().join("copy.bin");
-    let mut receiver =
-        TransferReceiver::accept(&sender.request(), &destination).expect("accepts");
+    let mut receiver = TransferReceiver::accept(&sender.request(), &destination).expect("accepts");
 
     for block in sender.blocks() {
         let data = sender.read_block(block.index).expect("reads");
-        assert_eq!(receiver.absorb(block.index, &data).expect("absorbs"), Absorbed::Stored);
+        assert_eq!(
+            receiver.absorb(block.index, &data).expect("absorbs"),
+            Absorbed::Stored
+        );
     }
 
     let digest = receiver.finish(sender.digest().as_sri()).expect("finishes");
@@ -35,13 +37,22 @@ fn a_duplicate_block_is_accepted_and_changes_nothing() {
     let source = file(&dir, "source.bin", b"abcdefgh");
     let sender = TransferSender::open(&source, 4).expect("opens");
     let destination = dir.path().join("copy.bin");
-    let mut receiver =
-        TransferReceiver::accept(&sender.request(), &destination).expect("accepts");
+    let mut receiver = TransferReceiver::accept(&sender.request(), &destination).expect("accepts");
 
     let first = sender.read_block(0).expect("reads");
-    assert_eq!(receiver.absorb(0, &first).expect("absorbs"), Absorbed::Stored);
-    assert_eq!(receiver.absorb(0, &first).expect("absorbs"), Absorbed::Duplicate);
-    assert_eq!(receiver.received_count(), 1, "a duplicate did not count twice");
+    assert_eq!(
+        receiver.absorb(0, &first).expect("absorbs"),
+        Absorbed::Stored
+    );
+    assert_eq!(
+        receiver.absorb(0, &first).expect("absorbs"),
+        Absorbed::Duplicate
+    );
+    assert_eq!(
+        receiver.received_count(),
+        1,
+        "a duplicate did not count twice"
+    );
     assert_eq!(receiver.bytes_received(), 4);
 }
 
@@ -58,14 +69,18 @@ fn a_duplicate_with_different_bytes_does_not_overwrite_the_first() {
     let source = file(&dir, "source.bin", b"aaaabbbb");
     let sender = TransferSender::open(&source, 4).expect("opens");
     let destination = dir.path().join("copy.bin");
-    let mut receiver =
-        TransferReceiver::accept(&sender.request(), &destination).expect("accepts");
+    let mut receiver = TransferReceiver::accept(&sender.request(), &destination).expect("accepts");
 
     receiver.absorb(0, b"aaaa").expect("absorbs");
     receiver.absorb(1, b"bbbb").expect("absorbs");
     // The second copy of block 0 disagrees with the first, and the first is what stays.
-    assert_eq!(receiver.absorb(0, b"zzzz").expect("absorbs"), Absorbed::Duplicate);
-    receiver.finish(sender.digest().as_sri()).expect("the first copy was right");
+    assert_eq!(
+        receiver.absorb(0, b"zzzz").expect("absorbs"),
+        Absorbed::Duplicate
+    );
+    receiver
+        .finish(sender.digest().as_sri())
+        .expect("the first copy was right");
     assert_eq!(std::fs::read(&destination).expect("reads"), b"aaaabbbb");
 }
 
@@ -78,8 +93,7 @@ fn blocks_that_arrive_out_of_order_are_written_where_they_belong() {
     let source = file(&dir, "source.bin", &content);
     let sender = TransferSender::open(&source, 256).expect("opens");
     let destination = dir.path().join("copy.bin");
-    let mut receiver =
-        TransferReceiver::accept(&sender.request(), &destination).expect("accepts");
+    let mut receiver = TransferReceiver::accept(&sender.request(), &destination).expect("accepts");
 
     // Backwards.
     for block in sender.blocks().iter().rev() {
@@ -101,8 +115,7 @@ fn a_receiver_can_be_asked_whether_a_frame_belongs_to_it() {
     let source = file(&dir, "source.bin", b"abcdefgh");
     let sender = TransferSender::open(&source, 4).expect("opens");
     let destination = dir.path().join("copy.bin");
-    let receiver =
-        TransferReceiver::accept(&sender.request(), &destination).expect("accepts");
+    let receiver = TransferReceiver::accept(&sender.request(), &destination).expect("accepts");
 
     assert_eq!(receiver.transfer_id(), sender.transfer_id());
     // A different transfer's id, which is what a spliced frame carries.
@@ -118,8 +131,7 @@ fn a_block_longer_than_the_agreed_chunk_size_is_refused() {
     let source = file(&dir, "source.bin", b"abcdefghijklmnop");
     let sender = TransferSender::open(&source, 4).expect("opens");
     let destination = dir.path().join("copy.bin");
-    let mut receiver =
-        TransferReceiver::accept(&sender.request(), &destination).expect("accepts");
+    let mut receiver = TransferReceiver::accept(&sender.request(), &destination).expect("accepts");
 
     match receiver.absorb(0, b"toolongblock") {
         Err(TransferError::BlockTooLong { len, size }) => {
@@ -136,8 +148,7 @@ fn a_block_past_the_end_of_the_object_is_refused() {
     let source = file(&dir, "source.bin", b"abcd");
     let sender = TransferSender::open(&source, 4).expect("opens");
     let destination = dir.path().join("copy.bin");
-    let mut receiver =
-        TransferReceiver::accept(&sender.request(), &destination).expect("accepts");
+    let mut receiver = TransferReceiver::accept(&sender.request(), &destination).expect("accepts");
 
     assert!(matches!(
         receiver.absorb(99, b"abcd"),
@@ -153,8 +164,7 @@ fn a_transfer_that_is_missing_blocks_says_how_many() {
     let source = file(&dir, "source.bin", b"abcdefghijkl");
     let sender = TransferSender::open(&source, 4).expect("opens");
     let destination = dir.path().join("copy.bin");
-    let mut receiver =
-        TransferReceiver::accept(&sender.request(), &destination).expect("accepts");
+    let mut receiver = TransferReceiver::accept(&sender.request(), &destination).expect("accepts");
 
     receiver.absorb(0, b"abcd").expect("absorbs");
     match receiver.finish(sender.digest().as_sri()) {
@@ -174,8 +184,7 @@ fn a_completion_naming_a_different_digest_is_refused_without_reading_the_file() 
     let source = file(&dir, "source.bin", b"abcd");
     let sender = TransferSender::open(&source, 4).expect("opens");
     let destination = dir.path().join("copy.bin");
-    let mut receiver =
-        TransferReceiver::accept(&sender.request(), &destination).expect("accepts");
+    let mut receiver = TransferReceiver::accept(&sender.request(), &destination).expect("accepts");
     receiver.absorb(0, b"abcd").expect("absorbs");
 
     let other = ObjectDigest::of(b"something else").as_sri().clone();
@@ -196,8 +205,7 @@ fn bytes_that_arrive_wrong_are_caught_by_the_digest() {
     let source = file(&dir, "source.bin", b"abcdefgh");
     let sender = TransferSender::open(&source, 4).expect("opens");
     let destination = dir.path().join("copy.bin");
-    let mut receiver =
-        TransferReceiver::accept(&sender.request(), &destination).expect("accepts");
+    let mut receiver = TransferReceiver::accept(&sender.request(), &destination).expect("accepts");
 
     receiver.absorb(0, b"abcd").expect("absorbs");
     // The right length, the wrong content.
@@ -231,8 +239,7 @@ fn an_empty_file_transfers_as_one_empty_block() {
     let source = file(&dir, "empty.bin", b"");
     let sender = TransferSender::open(&source, 256).expect("opens");
     let destination = dir.path().join("copy.bin");
-    let mut receiver =
-        TransferReceiver::accept(&sender.request(), &destination).expect("accepts");
+    let mut receiver = TransferReceiver::accept(&sender.request(), &destination).expect("accepts");
 
     assert_eq!(sender.blocks().len(), 1);
     receiver.absorb(0, b"").expect("absorbs nothing");
@@ -248,8 +255,7 @@ fn the_receivers_bitmap_is_what_the_progress_message_carries() {
     let source = file(&dir, "source.bin", b"abcdefghijkl");
     let sender = TransferSender::open(&source, 4).expect("opens");
     let destination = dir.path().join("copy.bin");
-    let mut receiver =
-        TransferReceiver::accept(&sender.request(), &destination).expect("accepts");
+    let mut receiver = TransferReceiver::accept(&sender.request(), &destination).expect("accepts");
 
     receiver.absorb(0, b"abcd").expect("absorbs");
     receiver.absorb(2, b"ijkl").expect("absorbs");
@@ -267,8 +273,7 @@ fn a_receivers_debug_form_omits_the_path() {
     let source = file(&dir, "source.bin", b"abcd");
     let sender = TransferSender::open(&source, 4).expect("opens");
     let destination = dir.path().join("secret-name.bin");
-    let receiver =
-        TransferReceiver::accept(&sender.request(), &destination).expect("accepts");
+    let receiver = TransferReceiver::accept(&sender.request(), &destination).expect("accepts");
     let text = format!("{receiver:?}");
     assert!(!text.contains("secret-name"), "{text}");
     assert!(text.contains("total"), "{text}");

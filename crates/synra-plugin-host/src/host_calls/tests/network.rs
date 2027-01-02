@@ -1,8 +1,8 @@
-use synra_observe::audit::AuditOutcome;
 use super::super::CallError;
+use super::{budget, granted, session};
 use crate::host_surface;
 use crate::test_host::Stub;
-use super::{budget, granted, session};
+use synra_observe::audit::AuditOutcome;
 
 #[test]
 fn scoped_network_import_is_loadable_with_a_specific_host() {

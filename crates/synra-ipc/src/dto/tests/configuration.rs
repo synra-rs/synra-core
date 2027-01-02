@@ -3,7 +3,9 @@ use super::super::{ConfigPatch, ConfigSnapshot};
 #[test]
 fn a_patch_sets_and_unsets_keys() {
     let mut patch = ConfigPatch::default();
-    patch.set.insert("ui.theme".to_owned(), serde_json::json!("dark"));
+    patch
+        .set
+        .insert("ui.theme".to_owned(), serde_json::json!("dark"));
     patch.unset.push("ui.locale".to_owned());
 
     assert!(!patch.is_empty());
@@ -23,7 +25,9 @@ fn a_key_that_is_both_set_and_unset_is_reported() {
     // Refused rather than resolved by precedence: the caller meant one of the two, and picking for them
     // produces a setting that is the opposite of what they asked for half the time.
     let mut patch = ConfigPatch::default();
-    patch.set.insert("ui.theme".to_owned(), serde_json::json!("dark"));
+    patch
+        .set
+        .insert("ui.theme".to_owned(), serde_json::json!("dark"));
     patch.unset.push("ui.theme".to_owned());
     assert_eq!(patch.has_conflict(), Some("ui.theme"));
 }

@@ -1,6 +1,6 @@
-use serde_json::json;
 use super::super::{Catalog, Config, ConfigError, Setting, SettingKind};
 use super::{catalog, key};
+use serde_json::json;
 
 #[test]
 fn an_empty_catalogue_accepts_everything() {
@@ -11,7 +11,10 @@ fn an_empty_catalogue_accepts_everything() {
     config
         .apply(&[(key("anything.atAll"), json!({"nested": true}))], &[])
         .expect("apply");
-    assert_eq!(config.get(&key("anything.atAll")), Some(&json!({"nested": true})));
+    assert_eq!(
+        config.get(&key("anything.atAll")),
+        Some(&json!({"nested": true}))
+    );
 }
 
 #[test]
@@ -30,12 +33,10 @@ fn the_catalogue_is_iterable_in_key_order() {
 fn registering_the_same_key_twice_replaces_it() {
     // A build that overrides a default registers again, and that is not a mistake to refuse.
     let mut catalog = Catalog::new();
-    catalog.register(
-        Setting::new("a.b", SettingKind::Integer, json!(1), "first").expect("setting"),
-    );
-    catalog.register(
-        Setting::new("a.b", SettingKind::Integer, json!(2), "second").expect("setting"),
-    );
+    catalog
+        .register(Setting::new("a.b", SettingKind::Integer, json!(1), "first").expect("setting"));
+    catalog
+        .register(Setting::new("a.b", SettingKind::Integer, json!(2), "second").expect("setting"));
     assert_eq!(catalog.len(), 1);
     assert_eq!(
         catalog.get(&key("a.b")).expect("the setting").default,
@@ -48,7 +49,11 @@ fn a_setting_that_is_not_registered_is_not_checked() {
     // The catalogue is the kernel's knowledge and not a whitelist.
     let catalog = catalog();
     assert!(catalog.get(&key("nobody.knows")).is_none());
-    assert!(catalog.check(&key("nobody.knows"), &json!({"anything": 1})).is_ok());
+    assert!(
+        catalog
+            .check(&key("nobody.knows"), &json!({"anything": 1}))
+            .is_ok()
+    );
 }
 
 #[test]
@@ -68,11 +73,21 @@ fn a_check_names_what_it_expected_and_what_it_found() {
 #[test]
 fn every_error_explains_itself() {
     let errors = [
-        ConfigError::BadKey { key: "a..b".to_owned(), why: "it has an empty segment".to_owned() },
-        ConfigError::SetAndUnset { key: "a.b".to_owned() },
-        ConfigError::Unreadable { why: "expected value".to_owned() },
+        ConfigError::BadKey {
+            key: "a..b".to_owned(),
+            why: "it has an empty segment".to_owned(),
+        },
+        ConfigError::SetAndUnset {
+            key: "a.b".to_owned(),
+        },
+        ConfigError::Unreadable {
+            why: "expected value".to_owned(),
+        },
         ConfigError::NotAnObject { found: "a list" },
-        ConfigError::Reserved { key: "a.b".to_owned(), why: "the kernel computes it" },
+        ConfigError::Reserved {
+            key: "a.b".to_owned(),
+            why: "the kernel computes it",
+        },
     ];
     for error in &errors {
         let text = error.to_string();

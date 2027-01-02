@@ -1,4 +1,6 @@
-use super::super::{EventVerdict, KernelEvent, KernelEventEnvelope, SequenceReport, SequenceTracker};
+use super::super::{
+    EventVerdict, KernelEvent, KernelEventEnvelope, SequenceReport, SequenceTracker,
+};
 
 #[test]
 fn the_first_event_is_applied_rather_than_called_a_gap() {

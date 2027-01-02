@@ -156,10 +156,11 @@ impl SignedContent {
 /// digest computed from a parsed-and-printed form would be a digest of something nobody downloaded.
 pub(super) fn read_manifest(root: &Path) -> Result<(Manifest, String), SignError> {
     let path = root.join("manifest.json");
-    let text = crate::verify::read_manifest(root).map_err(|error| SignError::ManifestUnreadable {
-        path: path.display().to_string(),
-        reason: error,
-    })?;
+    let text =
+        crate::verify::read_manifest(root).map_err(|error| SignError::ManifestUnreadable {
+            path: path.display().to_string(),
+            reason: error,
+        })?;
     let manifest = Manifest::from_json(&text).map_err(|error| SignError::ManifestUnreadable {
         path: path.display().to_string(),
         reason: error.to_string(),
@@ -181,10 +182,12 @@ pub(super) fn collect_artifacts(
                 path: path.display().to_string(),
             });
         }
-        let bytes = crate::verify::read_component(root, &name)
-            .map_err(|reason| SignError::ArtifactUnreadable {
-                path: path.display().to_string(), reason,
-            })?;
+        let bytes = crate::verify::read_component(root, &name).map_err(|reason| {
+            SignError::ArtifactUnreadable {
+                path: path.display().to_string(),
+                reason,
+            }
+        })?;
         artifacts.insert(name, ObjectDigest::of(&bytes).as_sri().to_string());
     }
     Ok(artifacts)

@@ -1,11 +1,11 @@
-use std::net::{Ipv4Addr, SocketAddr};
-use std::time::{Duration, Instant};
-use synra_protocol::discovery::TrustLevel;
-use crate::discovery::{Absorbed, DiscoveryTable};
-use crate::socket::DiscoverySocket;
 use super::super::is_visible;
 use super::super::runner::heard_now;
 use super::{A, B, announcement, device, host, service};
+use crate::discovery::{Absorbed, DiscoveryTable};
+use crate::socket::DiscoverySocket;
+use std::net::{Ipv4Addr, SocketAddr};
+use std::time::{Duration, Instant};
+use synra_protocol::discovery::TrustLevel;
 
 #[test]
 fn a_device_heard_over_the_network_is_not_visible_until_it_is_handshaked() {

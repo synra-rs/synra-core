@@ -17,12 +17,16 @@ fn refusal_budget() -> Budget {
 
 /// The quota `refusal_budget` was built from, for asserting what is in force.
 fn refusal_quota() -> Quota {
-    Quota { host_calls_burst: 1, host_calls_per_sec: 0, ..Quota::default() }
+    Quota {
+        host_calls_burst: 1,
+        host_calls_per_sec: 0,
+        ..Quota::default()
+    }
 }
 
 mod buckets;
+mod escalation;
 mod limits;
 mod rates;
-mod escalation;
 mod reporting;
 mod traps;

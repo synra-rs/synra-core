@@ -110,5 +110,3 @@ pub enum BackupError {
     #[error("{0:?} is not a Synra backup")]
     Format(String),
 }
-
-

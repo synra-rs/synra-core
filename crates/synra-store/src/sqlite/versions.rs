@@ -121,10 +121,7 @@ impl SynraDb {
     ///
     /// [`DbError::Statement`] when either write is refused. The transaction is dropped unfinished, so nothing changed — in
     /// particular the plugin keeps whatever version it had.
-    pub fn record_plugin_version(
-        &self,
-        record: &PluginVersionRecord<'_>,
-    ) -> Result<(), DbError> {
+    pub fn record_plugin_version(&self, record: &PluginVersionRecord<'_>) -> Result<(), DbError> {
         self.store_version(record, false)
     }
 
@@ -137,13 +134,19 @@ impl SynraDb {
         self.store_version(record, true)
     }
 
-    fn store_version(&self, record: &PluginVersionRecord<'_>, register: bool) -> Result<(), DbError> {
+    fn store_version(
+        &self,
+        record: &PluginVersionRecord<'_>,
+        register: bool,
+    ) -> Result<(), DbError> {
         let plugin_id = record.plugin_id;
         timed_write!(self, "plugin", {
-            let transaction = self
-                .connection
-                .unchecked_transaction()
-                .map_err(|error| DbError::Statement { why: error.to_string() })?;
+            let transaction =
+                self.connection
+                    .unchecked_transaction()
+                    .map_err(|error| DbError::Statement {
+                        why: error.to_string(),
+                    })?;
             if register {
                 self.insert_plugin(
                     plugin_id,
@@ -154,11 +157,14 @@ impl SynraDb {
                     record.installed_ms,
                 )?;
             }
-            record.activate(&transaction)
-                .map_err(|error| DbError::Statement { why: error.to_string() })?;
-            transaction
-                .commit()
-                .map_err(|error| DbError::Statement { why: error.to_string() })?;
+            record
+                .activate(&transaction)
+                .map_err(|error| DbError::Statement {
+                    why: error.to_string(),
+                })?;
+            transaction.commit().map_err(|error| DbError::Statement {
+                why: error.to_string(),
+            })?;
             Ok(())
         })
     }
@@ -174,30 +180,53 @@ impl SynraDb {
     /// # Errors
     ///
     /// [`DbError::Statement`] when the row cannot be read, which for a migrated database means the table is absent.
-    pub fn active_plugin(&self, plugin_id: &str) -> Result<Option<crate::records::ActiveVersion>, DbError> {
+    pub fn active_plugin(
+        &self,
+        plugin_id: &str,
+    ) -> Result<Option<crate::records::ActiveVersion>, DbError> {
         let mut statement = self
             .connection
             .prepare(
                 "SELECT version, artifact, digest, publisher_id, fingerprint \
                  FROM plugin_versions WHERE plugin_id = ?1 AND active = 1",
             )
-            .map_err(|error| DbError::Statement { why: error.to_string() })?;
+            .map_err(|error| DbError::Statement {
+                why: error.to_string(),
+            })?;
         let mut rows = statement
             .query([plugin_id])
-            .map_err(|error| DbError::Statement { why: error.to_string() })?;
-        let row = rows.next().map_err(|error| DbError::Statement { why: error.to_string() })?;
+            .map_err(|error| DbError::Statement {
+                why: error.to_string(),
+            })?;
+        let row = rows.next().map_err(|error| DbError::Statement {
+            why: error.to_string(),
+        })?;
 
         let Some(row) = row else {
             return Ok(None);
         };
-        let version: String = row.get(0).map_err(|error| DbError::Statement { why: error.to_string() })?;
-        let artifact: String = row.get(1).map_err(|error| DbError::Statement { why: error.to_string() })?;
-        let digest: String = row.get(2).map_err(|error| DbError::Statement { why: error.to_string() })?;
-        let publisher_id: Option<String> =
-            row.get(3).map_err(|error| DbError::Statement { why: error.to_string() })?;
-        let fingerprint: Option<String> =
-            row.get(4).map_err(|error| DbError::Statement { why: error.to_string() })?;
-        Ok(Some(crate::records::ActiveVersion { version, artifact, digest, publisher_id, fingerprint }))
+        let version: String = row.get(0).map_err(|error| DbError::Statement {
+            why: error.to_string(),
+        })?;
+        let artifact: String = row.get(1).map_err(|error| DbError::Statement {
+            why: error.to_string(),
+        })?;
+        let digest: String = row.get(2).map_err(|error| DbError::Statement {
+            why: error.to_string(),
+        })?;
+        let publisher_id: Option<String> = row.get(3).map_err(|error| DbError::Statement {
+            why: error.to_string(),
+        })?;
+        let fingerprint: Option<String> = row.get(4).map_err(|error| DbError::Statement {
+            why: error.to_string(),
+        })?;
+        Ok(Some(crate::records::ActiveVersion {
+            version,
+            artifact,
+            digest,
+            publisher_id,
+            fingerprint,
+        }))
     }
 
     /// The installed plugins whose active version was signed by this key.
@@ -218,12 +247,18 @@ impl SynraDb {
                 "SELECT plugin_id FROM plugin_versions \
                  WHERE active = 1 AND fingerprint = ?1 ORDER BY plugin_id",
             )
-            .map_err(|error| DbError::Statement { why: error.to_string() })?;
+            .map_err(|error| DbError::Statement {
+                why: error.to_string(),
+            })?;
         let rows = statement
             .query_map([fingerprint], |row| row.get::<_, String>(0))
-            .map_err(|error| DbError::Statement { why: error.to_string() })?;
+            .map_err(|error| DbError::Statement {
+                why: error.to_string(),
+            })?;
         rows.collect::<Result<Vec<_>, _>>()
-            .map_err(|error| DbError::Statement { why: error.to_string() })
+            .map_err(|error| DbError::Statement {
+                why: error.to_string(),
+            })
     }
 
     /// The version and artifact digest of the plugin's active row, or `None` when it has no active version.
@@ -237,7 +272,10 @@ impl SynraDb {
     /// # Errors
     ///
     /// [`DbError::Statement`] when the row cannot be read, which for a migrated database means the table is absent.
-    pub fn active_plugin_version(&self, plugin_id: &str) -> Result<Option<(String, String)>, DbError> {
+    pub fn active_plugin_version(
+        &self,
+        plugin_id: &str,
+    ) -> Result<Option<(String, String)>, DbError> {
         Ok(self
             .active_plugin(plugin_id)?
             .map(|active| (active.version, active.digest)))

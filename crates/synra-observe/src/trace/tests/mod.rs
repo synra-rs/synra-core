@@ -20,5 +20,5 @@ fn envelope_with_trace(trace_id: TraceId) -> Envelope {
 }
 
 mod context;
-mod sampling;
 mod ring;
+mod sampling;

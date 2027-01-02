@@ -29,5 +29,3 @@ pub enum ChannelError {
         kernel: u16,
     },
 }
-
-

@@ -31,7 +31,10 @@ fn parsing_rejects_non_uuids() {
     assert_eq!("not-a-uuid".parse::<DeviceId>(), Err(IdError::NotUuid));
     assert_eq!("".parse::<DeviceId>(), Err(IdError::NotUuid));
     // A valid-looking but truncated uuid.
-    assert_eq!("0193abcd-0000-7000".parse::<DeviceId>(), Err(IdError::NotUuid));
+    assert_eq!(
+        "0193abcd-0000-7000".parse::<DeviceId>(),
+        Err(IdError::NotUuid)
+    );
 }
 
 #[test]

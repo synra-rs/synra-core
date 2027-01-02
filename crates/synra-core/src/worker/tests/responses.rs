@@ -1,8 +1,8 @@
-use std::net::{Ipv4Addr, SocketAddr};
-use std::time::{Duration, Instant};
+use super::{A, B, device, host, service};
 use crate::discovery::Absorbed;
 use crate::socket::DiscoverySocket;
-use super::{A, B, device, host, service};
+use std::net::{Ipv4Addr, SocketAddr};
+use std::time::{Duration, Instant};
 
 #[test]
 fn a_timeout_on_a_read_is_not_reported_as_a_fault() {

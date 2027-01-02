@@ -6,16 +6,26 @@ use proptest::prelude::*;
 /// A transition to try, generated without its payload.
 fn arbitrary_transition() -> impl Strategy<Value = Transition> {
     prop_oneof![
-        Just(Transition::Validate { manifest_digest: "d".to_owned() }),
-        Just(Transition::Grant { partially_denied: false }),
-        Just(Transition::Grant { partially_denied: true }),
+        Just(Transition::Validate {
+            manifest_digest: "d".to_owned()
+        }),
+        Just(Transition::Grant {
+            partially_denied: false
+        }),
+        Just(Transition::Grant {
+            partially_denied: true
+        }),
         Just(Transition::Activate),
         Just(Transition::Deactivate),
-        Just(Transition::Fault { reason: "r".to_owned() }),
+        Just(Transition::Fault {
+            reason: "r".to_owned()
+        }),
         Just(Transition::Park),
         Just(Transition::ClearFault),
         Just(Transition::Uninstall),
-        Just(Transition::Upgrade { version: "2.0.0".to_owned() }),
+        Just(Transition::Upgrade {
+            version: "2.0.0".to_owned()
+        }),
     ]
 }
 

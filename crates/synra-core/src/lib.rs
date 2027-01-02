@@ -52,8 +52,8 @@
 
 pub mod admission;
 mod bounded_file;
-pub mod bus;
 pub mod build_info;
+pub mod bus;
 pub mod config;
 pub mod consent;
 pub mod discovery;
@@ -107,11 +107,11 @@ pub use transfer::{
 };
 pub use worker::{DiscoveryService, QUERY_INTERVAL, Ticked, is_visible, run};
 // The two halves of a dial, so a caller can perform the handshake **outside** whatever lock it holds on the host.
+pub use build_info::BuildInfo;
 pub use bus::{
     Delivery, EventBus, Judgement, SUBSCRIBER_QUEUE_CAPACITY, SequenceTracker, SubscriberId,
     SubscriberReport,
 };
-pub use build_info::BuildInfo;
 pub use config::{Catalog, Config, ConfigError, ConfigSnapshot, Setting, SettingKey, SettingKind};
 pub use discovery::{
     Absorbed, CANDIDATE_TTL, Candidate, DiscoveryTable, UNUSABLE_NAME, announced_address,

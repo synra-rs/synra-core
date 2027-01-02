@@ -1,11 +1,14 @@
-use synra_plugin_api::publisher::PublisherTrustStore;
-use super::super::{Candidate, HostFacts, Stage, Verdict, VerifyError, host_surface, host_world, verify};
+use super::super::{
+    Candidate, HostFacts, Stage, Verdict, VerifyError, host_surface, host_world, verify,
+};
 use super::Fixture;
+use synra_plugin_api::publisher::PublisherTrustStore;
 
 #[test]
 fn a_good_package_passes_every_check_in_order() {
     let fixture = Fixture::new();
-    let report = verify(&fixture.candidate(None, false), &PublisherTrustStore::new()).expect("a report");
+    let report =
+        verify(&fixture.candidate(None, false), &PublisherTrustStore::new()).expect("a report");
 
     assert!(report.is_acceptable());
     assert!(report.warnings().is_empty());
@@ -15,7 +18,11 @@ fn a_good_package_passes_every_check_in_order() {
     // And they ran in the order the design document gives, which is the argument the pipeline makes.
     let ran: Vec<Stage> = report.steps.iter().map(|step| step.stage).collect();
     assert_eq!(ran, Stage::ALL.to_vec());
-    assert!(report.describe().contains("11 checks"), "{}", report.describe());
+    assert!(
+        report.describe().contains("11 checks"),
+        "{}",
+        report.describe()
+    );
 }
 
 #[test]
@@ -25,7 +32,10 @@ fn every_stage_has_a_name_and_a_number() {
     let mut seen: Vec<&str> = Vec::new();
     for (index, stage) in Stage::ALL.iter().enumerate() {
         assert_eq!(stage.number(), index + 1, "{stage:?}");
-        assert!(!seen.contains(&stage.as_str()), "{stage:?} names two stages");
+        assert!(
+            !seen.contains(&stage.as_str()),
+            "{stage:?} names two stages"
+        );
         seen.push(stage.as_str());
     }
     assert_eq!(Stage::ALL.len(), 11, "the design document lists eleven");
@@ -37,7 +47,10 @@ fn every_stage_has_a_name_and_a_number() {
 fn an_artifact_that_is_not_the_one_declared_stops_at_the_digest() {
     let mut fixture = Fixture::new();
     fixture.digest = "sha256-abc".to_owned();
-    let candidate = Candidate { actual_digest: "sha256-other", ..fixture.candidate(None, false) };
+    let candidate = Candidate {
+        actual_digest: "sha256-other",
+        ..fixture.candidate(None, false)
+    };
 
     match verify(&candidate, &PublisherTrustStore::new()) {
         Err((stage, VerifyError::DigestMismatch)) => assert_eq!(stage, Stage::Digest),
@@ -50,10 +63,20 @@ fn a_source_that_declared_no_digest_is_not_a_mismatch() {
     // A local build an author is testing has nothing to compare against, and treating "no claim" as "the claim was
     // wrong" would make local plugins uninstallable.
     let fixture = Fixture::new();
-    let candidate = Candidate { declared_digest: None, ..fixture.candidate(None, false) };
+    let candidate = Candidate {
+        declared_digest: None,
+        ..fixture.candidate(None, false)
+    };
     let report = verify(&candidate, &PublisherTrustStore::new()).expect("a report");
     assert!(report.is_acceptable());
-    assert!(report.steps.first().expect("a step").detail.contains("no digest"));
+    assert!(
+        report
+            .steps
+            .first()
+            .expect("a step")
+            .detail
+            .contains("no digest")
+    );
 }
 
 #[test]
@@ -61,7 +84,9 @@ fn an_empty_inventory_stops_at_the_archive_step() {
     let mut fixture = Fixture::new();
     fixture.artifacts.clear();
     match verify(&fixture.candidate(None, false), &PublisherTrustStore::new()) {
-        Err((stage, VerifyError::ArchiveTooLarge { .. })) => assert_eq!(stage, Stage::ArchiveLimits),
+        Err((stage, VerifyError::ArchiveTooLarge { .. })) => {
+            assert_eq!(stage, Stage::ArchiveLimits)
+        }
         other => panic!("expected an archive refusal, got {other:?}"),
     }
 }
@@ -71,7 +96,8 @@ fn a_refusal_names_the_stage_and_the_step_it_stopped_at() {
     // What a caller reports: "refused at manifest-schema" is actionable; "invalid package" is not.
     let mut fixture = Fixture::new();
     fixture.manifest = "{}".to_owned();
-    let Err((stage, error)) = verify(&fixture.candidate(None, false), &PublisherTrustStore::new()) else {
+    let Err((stage, error)) = verify(&fixture.candidate(None, false), &PublisherTrustStore::new())
+    else {
         panic!("a manifest of `{{}}` must be refused");
     };
     assert_eq!(stage, Stage::ManifestSchema);
@@ -82,7 +108,14 @@ fn a_refusal_names_the_stage_and_the_step_it_stopped_at() {
 #[test]
 fn the_host_world_is_the_one_the_contract_declares() {
     // Read from the generated table, so a contract version bump cannot leave the compatibility check behind.
-    assert_eq!(host_world(), format!("{}@{}", host_surface::PACKAGE, host_surface::PACKAGE_VERSION));
+    assert_eq!(
+        host_world(),
+        format!(
+            "{}@{}",
+            host_surface::PACKAGE,
+            host_surface::PACKAGE_VERSION
+        )
+    );
     assert!(HostFacts::desktop().wit == host_world());
     assert!(HostFacts::headless().actions.is_empty());
     assert!(!HostFacts::headless().has_network);
@@ -92,15 +125,32 @@ fn the_host_world_is_the_one_the_contract_declares() {
 fn every_refusal_and_verdict_explains_itself() {
     let refusals = [
         VerifyError::DigestMismatch,
-        VerifyError::BadSignature { reason: "the bytes changed".to_owned() },
+        VerifyError::BadSignature {
+            reason: "the bytes changed".to_owned(),
+        },
         VerifyError::Unsigned,
-        VerifyError::UnknownCapability { capability: "storag:local:read".to_owned() },
-        VerifyError::WitIncompatible { required: "a".to_owned(), provided: "b".to_owned() },
-        VerifyError::UndeclaredImport { import: "x".to_owned() },
-        VerifyError::ForbiddenImport { import: "y".to_owned() },
-        VerifyError::DependencyCycle { cycle: vec!["a".to_owned(), "b".to_owned(), "a".to_owned()] },
-        VerifyError::ArchiveTooLarge { detail: "the artifact is empty".to_owned() },
-        VerifyError::PlatformUnsupported { needed: "z".to_owned() },
+        VerifyError::UnknownCapability {
+            capability: "storag:local:read".to_owned(),
+        },
+        VerifyError::WitIncompatible {
+            required: "a".to_owned(),
+            provided: "b".to_owned(),
+        },
+        VerifyError::UndeclaredImport {
+            import: "x".to_owned(),
+        },
+        VerifyError::ForbiddenImport {
+            import: "y".to_owned(),
+        },
+        VerifyError::DependencyCycle {
+            cycle: vec!["a".to_owned(), "b".to_owned(), "a".to_owned()],
+        },
+        VerifyError::ArchiveTooLarge {
+            detail: "the artifact is empty".to_owned(),
+        },
+        VerifyError::PlatformUnsupported {
+            needed: "z".to_owned(),
+        },
     ];
     for refusal in &refusals {
         let sentence = refusal.to_string();
@@ -109,7 +159,11 @@ fn every_refusal_and_verdict_explains_itself() {
         assert!(!sentence.contains('}'), "{sentence}");
     }
     // The two that name something name it, which is what an author needs.
-    assert!(refusals[7].to_string().contains("a -> b -> a"), "{}", refusals[7]);
+    assert!(
+        refusals[7].to_string().contains("a -> b -> a"),
+        "{}",
+        refusals[7]
+    );
     assert!(refusals[2].to_string().contains("unsigned"));
 
     for verdict in [Verdict::Pass, Verdict::Warn, Verdict::Fail] {

@@ -20,7 +20,8 @@ fn a_network_with_more_devices_than_the_ceiling_keeps_the_most_recent() {
     // on a shared one this table is the GC target that genuinely fills up — and until this existed nothing emptied it.
     let db = migrated();
     for (index, name) in ["one", "two", "three", "four", "five"].iter().enumerate() {
-        db.record_seen_device(&heard(name, 1_000 + (index as i64) * 10)).expect("heard");
+        db.record_seen_device(&heard(name, 1_000 + (index as i64) * 10))
+            .expect("heard");
     }
 
     let removed = db.forget_seen_devices_beyond(3).expect("collected");
@@ -33,7 +34,10 @@ fn a_network_with_more_devices_than_the_ceiling_keeps_the_most_recent() {
         .map(|row| row.display_name)
         .collect();
     // Listed newest first, so the surviving three are in that order.
-    assert_eq!(left, vec!["five".to_owned(), "four".to_owned(), "three".to_owned()]);
+    assert_eq!(
+        left,
+        vec!["five".to_owned(), "four".to_owned(), "three".to_owned()]
+    );
 }
 
 #[test]
@@ -92,7 +96,8 @@ fn a_device_that_was_seen_again_counts_as_recent() {
     let db = migrated();
     let mut familiar = heard("familiar", 1_000);
     db.record_seen_device(&familiar).expect("heard");
-    db.record_seen_device(&heard("passer-by", 2_000)).expect("heard");
+    db.record_seen_device(&heard("passer-by", 2_000))
+        .expect("heard");
 
     familiar.seen_at_ms = 9_000;
     db.record_seen_device(&familiar).expect("heard again");

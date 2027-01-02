@@ -9,28 +9,52 @@ fn a_redirect_is_checked_like_the_request_it_replaces() {
     // The first hop, twice, is fine.
     assert!(guard.next_hop(0, "https://api.example.com/next").is_ok());
 
-    let refused = guard.next_hop(0, "https://evil.example/").expect_err("not granted");
-    assert_eq!(refused.code, synra_protocol::error::ErrorCode::HostNotAllowed, "{refused}");
+    let refused = guard
+        .next_hop(0, "https://evil.example/")
+        .expect_err("not granted");
+    assert_eq!(
+        refused.code,
+        synra_protocol::error::ErrorCode::HostNotAllowed,
+        "{refused}"
+    );
 
     // And a hop to a refused scheme is refused for that reason rather than for the host.
-    let refused = guard.next_hop(0, "file:///etc/passwd").expect_err("not a scheme");
-    assert_eq!(refused.code, synra_protocol::error::ErrorCode::SchemeNotAllowed, "{refused}");
+    let refused = guard
+        .next_hop(0, "file:///etc/passwd")
+        .expect_err("not a scheme");
+    assert_eq!(
+        refused.code,
+        synra_protocol::error::ErrorCode::SchemeNotAllowed,
+        "{refused}"
+    );
 }
 
 #[test]
 fn redirects_stop_at_the_limit() {
     let guard = guard();
 
-    assert!(guard.next_hop(4, "https://api.example.com/x").is_ok(), "the fifth hop is allowed");
+    assert!(
+        guard.next_hop(4, "https://api.example.com/x").is_ok(),
+        "the fifth hop is allowed"
+    );
 
-    let refused = guard.next_hop(5, "https://api.example.com/x").expect_err("the sixth is not");
-    assert_eq!(refused.code, synra_protocol::error::ErrorCode::RedirectBlocked, "{refused}");
+    let refused = guard
+        .next_hop(5, "https://api.example.com/x")
+        .expect_err("the sixth is not");
+    assert_eq!(
+        refused.code,
+        synra_protocol::error::ErrorCode::RedirectBlocked,
+        "{refused}"
+    );
 }
 
 #[test]
 fn a_range_is_parsed_or_refused_rather_than_rounded() {
     assert!(Cidr::parse("10.0.0.0/8").is_ok());
-    assert!(Cidr::parse("0.0.0.0/0").is_ok(), "everything is a range somebody may write");
+    assert!(
+        Cidr::parse("0.0.0.0/0").is_ok(),
+        "everything is a range somebody may write"
+    );
     assert!(Cidr::parse("fd00::/8").is_ok());
 
     // ★ A `/33` on IPv4 is a typo. Treating it as `/32` — the nearest thing that parses — would silently widen a policy

@@ -17,7 +17,9 @@ fn an_admitted_update_installs_the_verified_bytes_even_if_the_source_changes(
     assert_eq!(prepared.plugin_id(), "@acme/hello");
     assert_eq!(prepared.version(), version);
     fixture.source("9.0.0", 9, "@other", true);
-    prepared.install(&mut fixture.db, &check, 4).expect("update");
+    prepared
+        .install(&mut fixture.db, &check, 4)
+        .expect("update");
     assert_eq!(fixture.version(), version);
     let text = std::fs::read_to_string(fixture.root.join("plugins/acme+hello/manifest.json"))
         .expect("installed bytes");

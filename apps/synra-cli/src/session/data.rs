@@ -60,7 +60,10 @@ impl CommandOutcome {
     /// A successful JSON result.
     #[must_use]
     pub fn json(body: impl Into<String>) -> Self {
-        Self::Json { body: body.into(), ok: true }
+        Self::Json {
+            body: body.into(),
+            ok: true,
+        }
     }
 
     /// A JSON result for a command that failed.
@@ -69,7 +72,10 @@ impl CommandOutcome {
     /// tell prose from JSON to know which happened.
     #[must_use]
     pub fn json_failure(body: impl Into<String>) -> Self {
-        Self::Json { body: body.into(), ok: false }
+        Self::Json {
+            body: body.into(),
+            ok: false,
+        }
     }
 
     /// What the process should exit with.

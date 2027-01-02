@@ -47,7 +47,12 @@ fn a_name_that_is_not_the_convention_is_refused() {
             "{bad:?} was accepted"
         );
     }
-    for good in ["devices_snapshot", "plugins_install", "diag_logs_tail", "a_b"] {
+    for good in [
+        "devices_snapshot",
+        "plugins_install",
+        "diag_logs_tail",
+        "a_b",
+    ] {
         assert!(
             is_snake_case_with_one_separator(good),
             "{good:?} was refused"

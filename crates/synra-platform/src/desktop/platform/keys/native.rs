@@ -113,14 +113,33 @@ fn digit_code(number: u8) -> Option<u32> {
 #[test]
 fn maps_shortcuts_to_virtual_keys_on_windows() {
     for (input, modifiers, primary) in [
-        ("Ctrl+C", vec![NativeKey::Control], NativeKey::Other(u32::from('C'))),
-        ("Ctrl+V", vec![NativeKey::Control], NativeKey::Other(u32::from('V'))),
-        ("Ctrl+Shift+S", vec![NativeKey::Control, NativeKey::Shift], NativeKey::Other(u32::from('S'))),
+        (
+            "Ctrl+C",
+            vec![NativeKey::Control],
+            NativeKey::Other(u32::from('C')),
+        ),
+        (
+            "Ctrl+V",
+            vec![NativeKey::Control],
+            NativeKey::Other(u32::from('V')),
+        ),
+        (
+            "Ctrl+Shift+S",
+            vec![NativeKey::Control, NativeKey::Shift],
+            NativeKey::Other(u32::from('S')),
+        ),
         ("Alt+Tab", vec![NativeKey::Alt], NativeKey::Tab),
-        ("Meta+E", vec![NativeKey::Meta], NativeKey::Other(u32::from('E'))),
+        (
+            "Meta+E",
+            vec![NativeKey::Meta],
+            NativeKey::Other(u32::from('E')),
+        ),
     ] {
         let chord = input.parse::<KeyChord>().unwrap();
-        assert_eq!(chord.modifiers().map(modifier).collect::<Vec<_>>(), modifiers);
+        assert_eq!(
+            chord.modifiers().map(modifier).collect::<Vec<_>>(),
+            modifiers
+        );
         assert_eq!(key(chord.key()), Some(primary));
     }
 }

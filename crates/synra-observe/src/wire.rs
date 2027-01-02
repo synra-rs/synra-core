@@ -125,13 +125,17 @@ fn slot() -> &'static RwLock<Option<WireSink>> {
 /// Replacing rather than refusing is deliberate: a window that reloads its interface is one process installing a second
 /// sink, and the old one belongs to a webview that no longer exists.
 pub fn install(sink: WireSink) -> bool {
-    let mut guard = slot().write().unwrap_or_else(|poisoned| poisoned.into_inner());
+    let mut guard = slot()
+        .write()
+        .unwrap_or_else(|poisoned| poisoned.into_inner());
     guard.replace(sink).is_some()
 }
 
 /// Removes the sink, if any.
 pub fn clear() -> bool {
-    let mut guard = slot().write().unwrap_or_else(|poisoned| poisoned.into_inner());
+    let mut guard = slot()
+        .write()
+        .unwrap_or_else(|poisoned| poisoned.into_inner());
     guard.take().is_some()
 }
 
@@ -150,7 +154,9 @@ pub fn is_installed() -> bool {
 /// read lock it already holds, and a debug feature that can hang the transport is worse than no debug feature.
 pub fn emit(event: &WireEvent) {
     let sink = {
-        let guard = slot().read().unwrap_or_else(|poisoned| poisoned.into_inner());
+        let guard = slot()
+            .read()
+            .unwrap_or_else(|poisoned| poisoned.into_inner());
         guard.as_ref().map(Arc::clone)
     };
     if let Some(sink) = sink {
@@ -173,7 +179,9 @@ pub fn note(peer: impl Into<String>, label: impl Into<String>) {
 pub fn now_ms() -> i64 {
     SystemTime::now()
         .duration_since(UNIX_EPOCH)
-        .map_or(0, |elapsed| i64::try_from(elapsed.as_millis()).unwrap_or(i64::MAX))
+        .map_or(0, |elapsed| {
+            i64::try_from(elapsed.as_millis()).unwrap_or(i64::MAX)
+        })
 }
 
 #[cfg(test)]

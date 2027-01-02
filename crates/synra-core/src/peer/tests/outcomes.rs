@@ -1,9 +1,9 @@
+use super::super::{Flags, HandshakeError, Negotiated};
+use super::{DIALER, device};
 use synra_protocol::frame::FrameError;
 use synra_protocol::handshake::{Agreed, Feature};
 use synra_protocol::limits;
 use synra_protocol::session::PlatformKind;
-use super::super::{Flags, HandshakeError, Negotiated};
-use super::{DIALER, device};
 
 #[test]
 fn the_production_flags_use_the_protocols_hello_timeout() {
@@ -19,18 +19,27 @@ fn the_production_flags_use_the_protocols_hello_timeout() {
 #[test]
 fn every_error_explains_itself() {
     let errors = [
-        HandshakeError::Transport { why: "reset".to_owned() },
+        HandshakeError::Transport {
+            why: "reset".to_owned(),
+        },
         HandshakeError::Closed,
         HandshakeError::Frame(FrameError::Poisoned),
         HandshakeError::Unexpected {
             expected: "Hello",
             found: "Ping".to_owned(),
         },
-        HandshakeError::Payload { message: "Hello", why: "missing field".to_owned() },
+        HandshakeError::Payload {
+            message: "Hello",
+            why: "missing field".to_owned(),
+        },
         HandshakeError::VersionMismatch { theirs: 9, ours: 1 },
-        HandshakeError::Refused { reason: "busy".to_owned() },
+        HandshakeError::Refused {
+            reason: "busy".to_owned(),
+        },
         HandshakeError::NonceMismatch,
-        HandshakeError::Invalid { why: "too many endpoints".to_owned() },
+        HandshakeError::Invalid {
+            why: "too many endpoints".to_owned(),
+        },
     ];
     for error in &errors {
         let text = error.to_string();
@@ -49,12 +58,18 @@ fn a_negotiated_link_knows_whether_it_is_usable() {
         display_name: "P".to_owned(),
         platform: PlatformKind::Android,
         app_version: "0.1.0".to_owned(),
-        agreed: Agreed { common: vec![Feature::EventStream], missing_required: Vec::new() },
+        agreed: Agreed {
+            common: vec![Feature::EventStream],
+            missing_required: Vec::new(),
+        },
     };
     assert!(usable.is_usable());
 
     let unusable = Negotiated {
-        agreed: Agreed { common: Vec::new(), missing_required: vec![Feature::TransferResume] },
+        agreed: Agreed {
+            common: Vec::new(),
+            missing_required: vec![Feature::TransferResume],
+        },
         ..usable
     };
     assert!(!unusable.is_usable());

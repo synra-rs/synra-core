@@ -31,7 +31,9 @@ impl SynraDb {
                 drop(insert);
                 tx.commit()
             };
-            write().map_err(|error| DbError::Statement { why: error.to_string() })
+            write().map_err(|error| DbError::Statement {
+                why: error.to_string(),
+            })
         })
     }
 }
@@ -61,7 +63,10 @@ mod tests {
         assert_eq!(db.audit_count()?, 0);
         db.connection.execute_batch("DROP TRIGGER refuse").unwrap();
         db.record_audit_batch(&entries)?;
-        assert_eq!(db.audit_trail()?, entries.into_iter().rev().collect::<Vec<_>>());
+        assert_eq!(
+            db.audit_trail()?,
+            entries.into_iter().rev().collect::<Vec<_>>()
+        );
         Ok(())
     }
 }

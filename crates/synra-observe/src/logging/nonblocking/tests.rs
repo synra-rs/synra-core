@@ -40,9 +40,15 @@ fn a_refused_write_is_counted_rather_than_swallowed() {
     queue.write_all(b"lost\n").expect("queued");
     drop(worker);
 
-    assert_eq!(stats.write_errors(), 2, "the failed write and the failed flush");
+    assert_eq!(
+        stats.write_errors(),
+        2,
+        "the failed write and the failed flush"
+    );
     assert!(
-        stats.last_write_error().is_some_and(|detail| detail.contains("no space")),
+        stats
+            .last_write_error()
+            .is_some_and(|detail| detail.contains("no space")),
         "the failure's own sentence was not kept: {:?}",
         stats.last_write_error()
     );
@@ -90,7 +96,10 @@ struct Blocking {
 
 impl Write for Blocking {
     fn write(&mut self, buf: &[u8]) -> io::Result<usize> {
-        if !self.released.swap(true, std::sync::atomic::Ordering::SeqCst) {
+        if !self
+            .released
+            .swap(true, std::sync::atomic::Ordering::SeqCst)
+        {
             let _ = self.started.send(());
             let _ = self.release.lock().expect("a lock").recv();
         }
@@ -117,14 +126,21 @@ fn a_full_queue_drops_and_counts_rather_than_blocking_the_caller() {
     let (mut queue, worker) = Worker::spawn(sink, 2, Arc::clone(&stats)).expect("a worker");
 
     queue.write_all(b"first\n").expect("queued");
-    started_rx.recv().expect("the worker started its first write");
+    started_rx
+        .recv()
+        .expect("the worker started its first write");
     // The worker holds the first line; two more fit in the queue; the rest are dropped.
     for _ in 0..10 {
-        queue.write_all(b"more\n").expect("the caller does not block");
+        queue
+            .write_all(b"more\n")
+            .expect("the caller does not block");
     }
     assert_eq!(stats.dropped(), 8, "ten lines, two slots and one in flight");
 
     release.send(()).expect("release the worker");
     drop(worker);
-    assert!(stats.lines() > 0 || stats.dropped() > 0, "the count is populated");
+    assert!(
+        stats.lines() > 0 || stats.dropped() > 0,
+        "the count is populated"
+    );
 }

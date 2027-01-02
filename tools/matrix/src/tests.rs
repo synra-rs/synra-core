@@ -24,8 +24,12 @@ fn every_environmental_failure_is_recognised_and_named() {
     ];
 
     for stderr in cases {
-        let reason = environmental(stderr)
-            .unwrap_or_else(|| panic!("{:?} should be environmental", String::from_utf8_lossy(stderr)));
+        let reason = environmental(stderr).unwrap_or_else(|| {
+            panic!(
+                "{:?} should be environmental",
+                String::from_utf8_lossy(stderr)
+            )
+        });
         // And the remedy is stated rather than the row being skipped in silence.
         assert!(reason.len() > 20, "{reason}");
     }
@@ -41,7 +45,10 @@ fn only_error_lines_are_reported_and_at_most_six() {
 
     let found = errors(stderr.as_bytes());
     assert_eq!(found.len(), 6, "{found:?}");
-    assert!(found.iter().all(|line| line.starts_with("error")), "{found:?}");
+    assert!(
+        found.iter().all(|line| line.starts_with("error")),
+        "{found:?}"
+    );
     // Trailing whitespace is stripped, which is what makes the printed block line up.
     assert_eq!(found[0], "error: number 0");
 }

@@ -1,5 +1,5 @@
 use super::super::error::ManifestError;
-use super::super::types::{ManifestContext, MAX_TITLE_LEN};
+use super::super::types::{MAX_TITLE_LEN, ManifestContext};
 use super::{MINIMAL, minimal, parse};
 
 #[test]

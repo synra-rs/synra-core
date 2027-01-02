@@ -37,7 +37,10 @@ pub fn probe_udp_port_available(port: u16) -> ProbeResult {
     match UdpSocket::bind(SocketAddr::new(IpAddr::V4(Ipv4Addr::UNSPECIFIED), port)) {
         Ok(socket) => {
             drop(socket);
-            ProbeResult::ok("discovery_udp_available", format!("UDP port {port} is free"))
+            ProbeResult::ok(
+                "discovery_udp_available",
+                format!("UDP port {port} is free"),
+            )
         }
         Err(error) => ProbeResult::fail(
             "discovery_udp_available",
@@ -60,7 +63,10 @@ pub fn probe_network_interfaces() -> ProbeResult {
         Ok(listener) => {
             let port = listener.local_addr().map(|addr| addr.port()).unwrap_or(0);
             drop(listener);
-            ProbeResult::ok("network_stack", format!("loopback works (bound port {port})"))
+            ProbeResult::ok(
+                "network_stack",
+                format!("loopback works (bound port {port})"),
+            )
         }
         Err(error) => ProbeResult::fail(
             "network_stack",

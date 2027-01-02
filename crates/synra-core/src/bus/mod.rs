@@ -14,11 +14,11 @@
 //! | `fanout` | the bus, and the one lock it publishes under |
 //! | `sequence` | what a subscriber decided about a sequence number, and the tracker |
 
-mod subscription;
-mod queue;
 mod fanout;
+mod queue;
 mod report;
 mod sequence;
+mod subscription;
 
 #[cfg(test)]
 mod tests;

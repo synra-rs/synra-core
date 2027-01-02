@@ -9,7 +9,11 @@ fn reject_oversized_plans_before_allocating_or_opening_destinations() {
     let missing = dir.path().join("missing");
     std::fs::write(&path, b"original").unwrap();
     let mut proposal = TransferSender::open(&path, 1).unwrap().request();
-    for (length, size) in [(MAX_BLOCKS + 1, 1), (u64::MAX, 1), (1, MAX_CHUNK_SIZE as u32 + 1)] {
+    for (length, size) in [
+        (MAX_BLOCKS + 1, 1),
+        (u64::MAX, 1),
+        (1, MAX_CHUNK_SIZE as u32 + 1),
+    ] {
         proposal.byte_length = length;
         proposal.chunk_size = size;
         assert!(TransferReceiver::accept(&proposal, &path).is_err());

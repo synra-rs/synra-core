@@ -1,9 +1,9 @@
 use std::path::Path;
 
-use clap::Parser as _;
 use crate::args::DaemonArgs;
 use crate::lock::LockFile;
 use crate::plan::{DaemonOptions, DaemonPlan};
+use clap::Parser as _;
 
 mod claim_lifecycle;
 mod decision;
@@ -42,8 +42,11 @@ impl Cleanup {
         })
         .expect("resolves");
         let lock = LockFile::claim(pid, "0.1.0", heartbeat_ms);
-        std::fs::write(plan.lock_path(), serde_json::to_string(&lock).expect("serialises"))
-            .expect("writes");
+        std::fs::write(
+            plan.lock_path(),
+            serde_json::to_string(&lock).expect("serialises"),
+        )
+        .expect("writes");
     }
 
     /// The path a claim for this directory would be read from.
@@ -66,7 +69,13 @@ impl Drop for Cleanup {
 
 fn args(dir: &Path, extra: &[&str]) -> DaemonArgs {
     let root = dir.display().to_string();
-    let mut argv = vec!["synra-daemon", "--data-dir", root.as_str(), "--listen-port", "0"];
+    let mut argv = vec![
+        "synra-daemon",
+        "--data-dir",
+        root.as_str(),
+        "--listen-port",
+        "0",
+    ];
     argv.extend_from_slice(extra);
     DaemonArgs::try_parse_from(argv).expect("parses")
 }

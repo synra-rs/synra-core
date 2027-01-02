@@ -38,8 +38,12 @@ impl UrlRefusal {
             Self::Empty => "the address is empty",
             Self::TooLong => "the address is too long",
             Self::NoScheme => "the address has no scheme",
-            Self::LocalScheme => "the address names something on this computer, which is not a web page",
-            Self::Insecure => "the address is not secure, so what it shows could be changed in transit",
+            Self::LocalScheme => {
+                "the address names something on this computer, which is not a web page"
+            }
+            Self::Insecure => {
+                "the address is not secure, so what it shows could be changed in transit"
+            }
             Self::NoHost => "the address has no host",
             Self::ControlCharacter => "the address contains an invisible character",
         }
@@ -84,9 +88,13 @@ impl PathRefusal {
     pub const fn explain(self) -> &'static str {
         match self {
             Self::Empty => "the path is empty",
-            Self::NotAbsolute => "the path is relative, so it depends on where the application is running",
+            Self::NotAbsolute => {
+                "the path is relative, so it depends on where the application is running"
+            }
             Self::UnknownKind => "the path has no extension, so there is no way to tell what it is",
-            Self::Executable => "the path is a program or an installer, and opening it would run it",
+            Self::Executable => {
+                "the path is a program or an installer, and opening it would run it"
+            }
             Self::OutsideSandbox => "the path is outside the plugin's own data directory",
             Self::ControlCharacter => "the path contains an invisible character",
             Self::ReservedName => {

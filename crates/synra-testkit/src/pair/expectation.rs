@@ -3,8 +3,8 @@
 use synra_protocol::frame::FrameKind;
 
 use super::harness::KernelPair;
-use super::record::{ExpectationError, Side};
 use super::helpers::frame_event;
+use super::record::{ExpectationError, Side};
 
 /// What a test expects to see.
 ///
@@ -24,13 +24,21 @@ impl Expectation {
     /// An envelope carrying an event.
     #[must_use]
     pub fn event(from: Side, event: &str) -> Self {
-        Self { from, kind: FrameKind::Envelope, event: Some(event.to_owned()) }
+        Self {
+            from,
+            kind: FrameKind::Envelope,
+            event: Some(event.to_owned()),
+        }
     }
 
     /// A frame of a kind.
     #[must_use]
     pub const fn frame(from: Side, kind: FrameKind) -> Self {
-        Self { from, kind, event: None }
+        Self {
+            from,
+            kind,
+            event: None,
+        }
     }
 }
 
@@ -45,11 +53,17 @@ impl Expectation {
 /// # Errors
 ///
 /// [`ExpectationError`] naming the first that did not hold.
-pub fn check<K>(pair: &KernelPair<K>, expectations: &[Expectation]) -> Result<(), ExpectationError> {
+pub fn check<K>(
+    pair: &KernelPair<K>,
+    expectations: &[Expectation],
+) -> Result<(), ExpectationError> {
     for expectation in expectations {
         let found = pair.record(expectation.from).find(|frame| {
             frame.kind == expectation.kind
-                && expectation.event.as_deref().is_none_or(|wanted| frame_event(frame).as_deref() == Some(wanted))
+                && expectation
+                    .event
+                    .as_deref()
+                    .is_none_or(|wanted| frame_event(frame).as_deref() == Some(wanted))
         });
         match found {
             Some(_) => {}

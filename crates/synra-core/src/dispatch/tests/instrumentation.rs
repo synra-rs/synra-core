@@ -1,6 +1,6 @@
-use synra_plugin_host::{Backend, Scripted, ScriptedBackend, Work};
 use super::super::{Matcher, PluginSet, PluginSetError};
 use super::{host, id, load, share_json};
+use synra_plugin_host::{Backend, Scripted, ScriptedBackend, Work};
 
 #[test]
 fn calling_a_plugin_that_is_not_loaded_says_so() {
@@ -34,10 +34,13 @@ fn a_call_is_counted_and_timed_per_plugin_and_interface() {
         "@synra/aaa-notes",
         Scripted::Ok(r#"{"handled":true}"#.to_owned()),
     );
-    let work = Work::CanHandle { item_json: share_json().to_owned() };
+    let work = Work::CanHandle {
+        item_json: share_json().to_owned(),
+    };
     let budget = Matcher::new(&mut set).budget();
 
-    set.call(&id("@synra/aaa-notes"), &work, budget, 1_000).expect("a call");
+    set.call(&id("@synra/aaa-notes"), &work, budget, 1_000)
+        .expect("a call");
 
     let snapshot = metrics.snapshot();
     assert_eq!(
@@ -58,18 +61,28 @@ fn a_call_is_counted_and_timed_per_plugin_and_interface() {
     );
     // ★ And the report a card reads: the rung, the sentence, and the calls admitted so far. It is the same budget the
     // gate counted into, so a loaded plugin that ran has a report — and a plugin that is not loaded has none.
-    let report = set.report_of("@synra/aaa-notes").expect("the plugin is loaded");
+    let report = set
+        .report_of("@synra/aaa-notes")
+        .expect("the plugin is loaded");
     assert_eq!(report.health, "good");
     // Zero because this guest makes no **host** calls — `admitted` counts the gate's, not the dispatcher's. A report of
     // zeroes would still be a report; what matters is that the loaded plugin has one and the unloaded id does not.
     assert_eq!(report.admitted, 0);
-    assert!(!report.explanation.is_empty(), "the rung comes with its sentence");
-    assert!(set.report_of("@synra/absent").is_none(), "nothing is loaded under that id");
+    assert!(
+        !report.explanation.is_empty(),
+        "the rung comes with its sentence"
+    );
+    assert!(
+        set.report_of("@synra/absent").is_none(),
+        "nothing is loaded under that id"
+    );
     // ★ And no fuel reading: the scripted backend has no instruction counter, and `None` has to stay "nothing recorded"
     // rather than a zero — a histogram of zeroes would say this plugin spent no instructions when it spent an unknown
     // number. The `Some` side of the same branch is asserted in `wasmtime_tests`, where a real store reports it.
     assert!(
-        snapshot.get("plugin_fuel_consumed{plugin=@synra/aaa-notes}").is_none(),
+        snapshot
+            .get("plugin_fuel_consumed{plugin=@synra/aaa-notes}")
+            .is_none(),
         "a backend without fuel must not report a zero"
     );
 }
@@ -88,16 +101,22 @@ fn a_trapped_call_is_counted_as_a_fault_with_its_outcome() {
         &mut set,
         &backend,
         "@synra/bad",
-        Scripted::Trap { detail: "boom".to_owned() },
+        Scripted::Trap {
+            detail: "boom".to_owned(),
+        },
     );
-    let work = Work::CanHandle { item_json: share_json().to_owned() };
+    let work = Work::CanHandle {
+        item_json: share_json().to_owned(),
+    };
     let budget = Matcher::new(&mut set).budget();
 
     // A trap is an outcome, not a `PluginSetError`; the assertion is on the recorder, which is what the panel reads.
     let _ = set.call(&id("@synra/bad"), &work, budget, 1_000);
 
     assert_eq!(
-        metrics.snapshot().get("plugin_faulted_total{outcome=trap,plugin=@synra/bad}"),
+        metrics
+            .snapshot()
+            .get("plugin_faulted_total{outcome=trap,plugin=@synra/bad}"),
         Some(&Value::Counter(1)),
         "the trap is counted against the plugin that produced it"
     );
@@ -120,11 +139,15 @@ fn the_pool_counters_tell_a_warm_call_from_a_cold_one() {
         "@synra/aaa-notes",
         Scripted::Ok(r#"{"handled":true}"#.to_owned()),
     );
-    let work = Work::CanHandle { item_json: share_json().to_owned() };
+    let work = Work::CanHandle {
+        item_json: share_json().to_owned(),
+    };
     let budget = Matcher::new(&mut set).budget();
 
-    set.call(&id("@synra/aaa-notes"), &work, budget, 1_000).expect("a cold call");
-    set.call(&id("@synra/aaa-notes"), &work, budget, 2_000).expect("a warm call");
+    set.call(&id("@synra/aaa-notes"), &work, budget, 1_000)
+        .expect("a cold call");
+    set.call(&id("@synra/aaa-notes"), &work, budget, 2_000)
+        .expect("a warm call");
 
     let snapshot = metrics.snapshot();
     assert_eq!(

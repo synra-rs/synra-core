@@ -84,5 +84,3 @@ pub enum Scripted {
 pub(super) fn raise(message: &str) -> CallOutcome {
     panic!("{message}")
 }
-
-

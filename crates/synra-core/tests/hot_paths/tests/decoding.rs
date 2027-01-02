@@ -60,7 +60,10 @@ fn decoding_a_heartbeat_allocates_nothing() {
         assert_eq!(frame.kind, FrameKind::Ping);
     });
 
-    assert!(AllocationBudget::NONE.allows(count), "a heartbeat allocated: {count}");
+    assert!(
+        AllocationBudget::NONE.allows(count),
+        "a heartbeat allocated: {count}"
+    );
 }
 
 #[test]
@@ -88,5 +91,8 @@ fn several_frames_from_one_buffer_allocate_nothing() {
     });
 
     assert_eq!(decoded, 8, "the fixture did not produce eight frames");
-    assert!(AllocationBudget::NONE.allows(count), "decoding eight frames allocated: {count}");
+    assert!(
+        AllocationBudget::NONE.allows(count),
+        "decoding eight frames allocated: {count}"
+    );
 }

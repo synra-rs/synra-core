@@ -108,7 +108,9 @@ impl Domain {
             .iter()
             .copied()
             .find(|domain| domain.as_str() == name)
-            .ok_or_else(|| UnknownDomain { name: name.to_owned() })
+            .ok_or_else(|| UnknownDomain {
+                name: name.to_owned(),
+            })
     }
 }
 
@@ -175,7 +177,9 @@ impl DomainId {
             .iter()
             .copied()
             .find(|domain| Self::of(*domain) == self)
-            .ok_or_else(|| UnknownDomain { name: format!("domain id {}", self.0) })
+            .ok_or_else(|| UnknownDomain {
+                name: format!("domain id {}", self.0),
+            })
     }
 }
 
@@ -257,7 +261,10 @@ impl DomainMask {
 
     /// The domains present, in declaration order.
     pub fn iter(self) -> impl Iterator<Item = Domain> {
-        Domain::ALL.iter().copied().filter(move |domain| self.has(*domain))
+        Domain::ALL
+            .iter()
+            .copied()
+            .filter(move |domain| self.has(*domain))
     }
 }
 

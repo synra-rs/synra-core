@@ -1,7 +1,7 @@
-use synra_protocol::error::ErrorCode;
-use crate::{Request, Response};
 use super::super::{Client, Listener, serve_stream};
 use super::{Fake, TempDir, serve_in_background};
+use crate::{Request, Response};
+use synra_protocol::error::ErrorCode;
 
 #[test]
 fn a_client_and_a_kernel_talk_over_a_real_socket() {

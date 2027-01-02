@@ -13,9 +13,9 @@ pub fn is_searchable(token: &str) -> bool {
     let trimmed = token.trim();
     !trimmed.is_empty()
         && !trimmed.contains(['(', ')', '"', '\'', '|', '<', '>', '*', '!', '='])
-        && trimmed.chars().all(|c| {
-            c.is_alphanumeric() || matches!(c, '_' | '-' | ':' | '.' | '/' | '#' | '@')
-        })
+        && trimmed
+            .chars()
+            .all(|c| c.is_alphanumeric() || matches!(c, '_' | '-' | ':' | '.' | '/' | '#' | '@'))
 }
 
 /// The claims in one document.
@@ -54,7 +54,12 @@ pub fn claims_in(file: &Path, markdown: &str) -> Vec<Claim> {
             tokens.extend(backticked(next));
         }
         if !tokens.is_empty() {
-            found.push(Claim { file: file.to_path_buf(), line: index + 1, claimed, tokens });
+            found.push(Claim {
+                file: file.to_path_buf(),
+                line: index + 1,
+                claimed,
+                tokens,
+            });
         }
     }
     found

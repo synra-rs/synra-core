@@ -64,7 +64,10 @@ impl Feature {
     /// offer capabilities we simply do not use.
     #[must_use]
     pub fn from_str_opt(name: &str) -> Option<Self> {
-        Self::ALL.iter().copied().find(|feature| feature.as_str() == name)
+        Self::ALL
+            .iter()
+            .copied()
+            .find(|feature| feature.as_str() == name)
     }
 }
 
@@ -130,7 +133,8 @@ pub fn negotiate(ours: &[Feature], theirs: &[Feature], required: &[Feature]) -> 
         .filter(|feature| !common.contains(feature))
         .collect();
 
-    Agreed { common, missing_required }
+    Agreed {
+        common,
+        missing_required,
+    }
 }
-
-

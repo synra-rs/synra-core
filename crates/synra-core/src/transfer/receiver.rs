@@ -124,7 +124,10 @@ impl TransferReceiver {
     /// an index past the end, and [`TransferError::Write`] when the disk refuses.
     pub fn absorb(&mut self, index: u32, data: &[u8]) -> Result<Absorbed, TransferError> {
         if data.len() > self.chunk_size as usize {
-            return Err(TransferError::BlockTooLong { len: data.len(), size: self.chunk_size });
+            return Err(TransferError::BlockTooLong {
+                len: data.len(),
+                size: self.chunk_size,
+            });
         }
         let block = *self
             .blocks
@@ -139,10 +142,16 @@ impl TransferReceiver {
         // byte, producing a file whose digest fails at the end for what looks like a corruption in the middle.
         let is_last = block.index == u32::try_from(self.blocks.len()).unwrap_or(u32::MAX) - 1;
         if !is_last && data.len() != self.chunk_size as usize {
-            return Err(TransferError::BlockTooLong { len: data.len(), size: self.chunk_size });
+            return Err(TransferError::BlockTooLong {
+                len: data.len(),
+                size: self.chunk_size,
+            });
         }
         if is_last && data.len() != block.len as usize {
-            return Err(TransferError::BlockTooLong { len: data.len(), size: block.len });
+            return Err(TransferError::BlockTooLong {
+                len: data.len(),
+                size: block.len,
+            });
         }
 
         if self.have.contains(index) {
@@ -194,7 +203,9 @@ impl TransferReceiver {
 
         // Flushed before it is read back, because the bytes are in the operating system's cache rather than on the disk and
         // a second handle would not necessarily see them.
-        self.file.flush().map_err(|error| TransferError::write(&self.path, &error))?;
+        self.file
+            .flush()
+            .map_err(|error| TransferError::write(&self.path, &error))?;
 
         let mut reader = std::fs::File::open(&self.path).map_err(|error| TransferError::Read {
             path: self.path.clone(),
@@ -212,7 +223,9 @@ impl TransferReceiver {
 
     /// Check for delayed write failures once, before publishing a verified download.
     pub(crate) fn sync_data(&self) -> Result<(), TransferError> {
-        self.file.sync_data().map_err(|error| TransferError::write(&self.path, &error))
+        self.file
+            .sync_data()
+            .map_err(|error| TransferError::write(&self.path, &error))
     }
 
     /// The declared length.

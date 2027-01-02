@@ -88,13 +88,14 @@ impl Direction {
             if queue.len() < self.capacity {
                 queue.push_back(frame);
                 false
-            }
-            else {
+            } else {
                 true
             }
         };
         if full {
-            return Err(TransportError::Full { capacity: self.capacity });
+            return Err(TransportError::Full {
+                capacity: self.capacity,
+            });
         }
         Ok(())
     }
@@ -109,13 +110,14 @@ impl Direction {
                 queue.push_back(frame.clone());
                 queue.push_back(frame);
                 false
-            }
-            else {
+            } else {
                 true
             }
         };
         if full {
-            return Err(TransportError::Full { capacity: self.capacity });
+            return Err(TransportError::Full {
+                capacity: self.capacity,
+            });
         }
         Ok(())
     }

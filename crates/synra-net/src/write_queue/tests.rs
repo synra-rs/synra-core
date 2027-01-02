@@ -174,7 +174,10 @@ fn a_queue_with_no_capacity_reports_full_immediately() {
     let mut queue: WriteQueue<u32> = WriteQueue::with_capacity(0);
     assert_eq!(queue.fill_percent(), 100);
     assert!(matches!(queue.push(1), Err(QueueRefusal::Full { .. })));
-    assert_eq!(queue.health(0, Duration::from_secs(1)), LinkHealth::Overflow);
+    assert_eq!(
+        queue.health(0, Duration::from_secs(1)),
+        LinkHealth::Overflow
+    );
 }
 
 #[test]
@@ -186,10 +189,16 @@ fn health_follows_the_queue_and_the_silence() {
 
     queue.push(1).expect("queues");
     queue.push(2).expect("queues");
-    assert_eq!(queue.health(0, timeout), LinkHealth::Congested { queue_percent: 50 });
+    assert_eq!(
+        queue.health(0, timeout),
+        LinkHealth::Congested { queue_percent: 50 }
+    );
 
     // Silence takes precedence: a dead link is dead whatever its queue says.
-    assert_eq!(queue.health(250, timeout), LinkHealth::Silent { silent_ms: 250 });
+    assert_eq!(
+        queue.health(250, timeout),
+        LinkHealth::Silent { silent_ms: 250 }
+    );
 }
 
 #[test]
@@ -239,8 +248,19 @@ fn a_deliberate_end_is_not_worth_reconnecting_to() {
 fn neither_refusal_is_retryable() {
     // A caller that looped on either would spin: a full queue closes the link, and a closed link stays closed
     // until it is replaced.
-    assert!(!QueueRefusal::Full { queued: 1, capacity: 1 }.is_retryable());
-    assert!(!QueueRefusal::Closed { reason: CloseReason::Goodbye }.is_retryable());
+    assert!(
+        !QueueRefusal::Full {
+            queued: 1,
+            capacity: 1
+        }
+        .is_retryable()
+    );
+    assert!(
+        !QueueRefusal::Closed {
+            reason: CloseReason::Goodbye
+        }
+        .is_retryable()
+    );
 }
 
 #[test]
@@ -261,5 +281,8 @@ fn every_close_reason_has_a_name_for_a_log_line() {
 
 #[test]
 fn the_default_queue_matches_the_constructor() {
-    assert_eq!(WriteQueue::<u32>::default().capacity(), WriteQueue::<u32>::new().capacity());
+    assert_eq!(
+        WriteQueue::<u32>::default().capacity(),
+        WriteQueue::<u32>::new().capacity()
+    );
 }

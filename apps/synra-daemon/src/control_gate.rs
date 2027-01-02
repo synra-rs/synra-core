@@ -53,7 +53,10 @@ impl ControlGate {
 
     /// Reports the current count to a recorder.
     #[must_use]
-    pub(crate) fn with_metrics(mut self, metrics: Arc<synra_observe::metrics::RingRecorder>) -> Self {
+    pub(crate) fn with_metrics(
+        mut self,
+        metrics: Arc<synra_observe::metrics::RingRecorder>,
+    ) -> Self {
         self.metrics = Some(metrics);
         self
     }
@@ -87,7 +90,9 @@ impl ControlGate {
             ) {
                 Ok(_) => {
                     self.publish();
-                    return Some(Permit { gate: Arc::clone(self) });
+                    return Some(Permit {
+                        gate: Arc::clone(self),
+                    });
                 }
                 Err(actual) => current = actual,
             }
@@ -155,7 +160,10 @@ mod tests {
         let gate = Arc::new(ControlGate::new(2));
         let first = gate.try_enter().expect("one");
         let second = gate.try_enter().expect("two");
-        assert!(gate.try_enter().is_none(), "a third connection was admitted");
+        assert!(
+            gate.try_enter().is_none(),
+            "a third connection was admitted"
+        );
         assert_eq!(gate.active(), 2);
 
         drop(first);

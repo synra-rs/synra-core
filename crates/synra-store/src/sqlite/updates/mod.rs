@@ -73,7 +73,9 @@ impl SynraDb {
                     [],
                     |row| row.get(0).map(PluginUpdateOrder),
                 )
-                .map_err(|error| DbError::Statement { why: error.to_string() })
+                .map_err(|error| DbError::Statement {
+                    why: error.to_string(),
+                })
         })
     }
 
@@ -199,10 +201,15 @@ impl SynraDb {
     ///
     /// # Errors
     /// [`DbError::Statement`] when the check cannot be read.
-    pub fn is_plugin_update_check_current(&self, check: &PluginUpdateCheck) -> Result<bool, DbError> {
+    pub fn is_plugin_update_check_current(
+        &self,
+        check: &PluginUpdateCheck,
+    ) -> Result<bool, DbError> {
         check
             .is_current(&self.connection)
-            .map_err(|error| DbError::Statement { why: error.to_string() })
+            .map_err(|error| DbError::Statement {
+                why: error.to_string(),
+            })
     }
 
     fn read_plugin_update_checks(

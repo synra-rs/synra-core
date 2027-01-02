@@ -1,6 +1,6 @@
 //! Active plugin versions and persisted intent rows.
 
-use super::{required, RowError};
+use super::{RowError, required};
 
 /// The version of a plugin that is in effect, with the artifact it names.
 ///
@@ -90,5 +90,3 @@ impl IntentRecord {
         })
     }
 }
-
-

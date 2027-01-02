@@ -1,7 +1,7 @@
-use bytes::Bytes;
-use crate::limits::{FRAME_HEADER_LEN, MAX_CHUNK_LEN};
 use super::super::{Frame, FrameBody, FrameDecoder, FrameError, FrameKind};
 use super::encode;
+use crate::limits::{FRAME_HEADER_LEN, MAX_CHUNK_LEN};
+use bytes::Bytes;
 
 #[test]
 fn length_below_the_minimum_is_rejected() {
@@ -28,7 +28,10 @@ fn length_above_the_ceiling_is_rejected_rather_than_buffered() {
 
     assert!(matches!(
         decoder.next_frame(),
-        Err(FrameError::TooLarge { len: 2048, max: 1024 })
+        Err(FrameError::TooLarge {
+            len: 2048,
+            max: 1024
+        })
     ));
     assert!(decoder.is_poisoned());
 }
@@ -94,7 +97,10 @@ fn a_body_on_a_control_frame_is_rejected() {
         .expect("push");
     assert!(matches!(
         decoder.next_frame(),
-        Err(FrameError::UnexpectedBody { kind: FrameKind::Ping, len: 3 })
+        Err(FrameError::UnexpectedBody {
+            kind: FrameKind::Ping,
+            len: 3
+        })
     ));
 }
 
@@ -107,7 +113,10 @@ fn a_chunk_shorter_than_its_id_is_rejected() {
         .expect("push");
     assert!(matches!(
         decoder.next_frame(),
-        Err(FrameError::ChunkBodyTooShort { expected: 4, actual: 3 })
+        Err(FrameError::ChunkBodyTooShort {
+            expected: 4,
+            actual: 3
+        })
     ));
 }
 
@@ -143,7 +152,9 @@ fn empty_bye_body_is_a_missing_body_not_a_panic() {
         .expect("push");
     assert!(matches!(
         decoder.next_frame(),
-        Err(FrameError::MissingBody { kind: FrameKind::Bye })
+        Err(FrameError::MissingBody {
+            kind: FrameKind::Bye
+        })
     ));
     assert!(decoder.is_poisoned());
 }

@@ -39,7 +39,7 @@ use std::time::Duration;
 use serde::{Deserialize, Serialize};
 
 use synra_protocol::envelope::{Envelope, OutboundSpec};
-use synra_protocol::event::{events, EventName};
+use synra_protocol::event::{EventName, events};
 use synra_protocol::ids::{DeviceId, PluginId, RequestId, TraceId};
 use synra_protocol::{ErrorCode, SynraError};
 

@@ -20,7 +20,12 @@ impl Backoff {
     /// A schedule for a peer that has never failed.
     #[must_use]
     pub const fn new(seed: u64) -> Self {
-        Self { attempts: 0, due_at_ms: None, seed, given_up: false }
+        Self {
+            attempts: 0,
+            due_at_ms: None,
+            seed,
+            given_up: false,
+        }
     }
 
     /// How many consecutive failures there have been.
@@ -57,7 +62,8 @@ impl Backoff {
         }
 
         let delay = self.delay_for(self.attempts);
-        self.due_at_ms = Some(now_ms.saturating_add(u64::try_from(delay.as_millis()).unwrap_or(u64::MAX)));
+        self.due_at_ms =
+            Some(now_ms.saturating_add(u64::try_from(delay.as_millis()).unwrap_or(u64::MAX)));
         Some(delay)
     }
 
@@ -106,10 +112,14 @@ impl Backoff {
 
         // The offset lands in `[-span, span]`.
         let offset = i64::try_from(mixed % (span.saturating_mul(2).saturating_add(1))).unwrap_or(0);
-        let jittered = i64::try_from(nominal_ms).unwrap_or(0)
+        let jittered = i64::try_from(nominal_ms)
+            .unwrap_or(0)
             .saturating_add(offset)
             .saturating_sub(i64::try_from(span).unwrap_or(0));
-        let clamped = jittered.clamp(1, i64::try_from(RECONNECT_MAX.as_millis()).unwrap_or(i64::MAX));
+        let clamped = jittered.clamp(
+            1,
+            i64::try_from(RECONNECT_MAX.as_millis()).unwrap_or(i64::MAX),
+        );
         Duration::from_millis(u64::try_from(clamped).unwrap_or(1))
     }
 
@@ -131,7 +141,9 @@ impl Backoff {
         if self.given_up {
             return match trigger.overrides_schedule() {
                 true => Ok(()),
-                false => Err(BackoffRefusal::GivenUp { attempts: self.attempts }),
+                false => Err(BackoffRefusal::GivenUp {
+                    attempts: self.attempts,
+                }),
             };
         }
         // A trigger that overrides the schedule is evidence the cause of the failure may be gone, so waiting the
@@ -140,9 +152,9 @@ impl Backoff {
             return Ok(());
         }
         match self.due_at_ms {
-            Some(due) if now_ms < due => {
-                Err(BackoffRefusal::TooSoon { remaining: Duration::from_millis(due - now_ms) })
-            }
+            Some(due) if now_ms < due => Err(BackoffRefusal::TooSoon {
+                remaining: Duration::from_millis(due - now_ms),
+            }),
             // No scheduled time means the first attempt, which never waits.
             _ => Ok(()),
         }

@@ -38,7 +38,11 @@ fn a_snapshot_and_the_events_describe_the_same_state() {
             seen = Some(*device_id);
         }
     }
-    assert_eq!(seen, Some(device), "the event named the device that was published");
+    assert_eq!(
+        seen,
+        Some(device),
+        "the event named the device that was published"
+    );
     // The device is *not* in the snapshot's paired list, because being heard from is not being paired with — which is
     // the distinction the two lists exist for.
     assert!(snapshot.device(device).is_none());
@@ -57,10 +61,16 @@ fn a_subscriber_that_fell_behind_is_told_rather_than_left_with_a_gap() {
     }
 
     let delivery = kernel.next_event(subscriber).expect("a delivery");
-    assert!(delivery.must_refresh(), "the subscriber was not told it missed anything");
+    assert!(
+        delivery.must_refresh(),
+        "the subscriber was not told it missed anything"
+    );
     assert!(delivery.missed() > 0, "{}", delivery.missed());
     // And it was handed the events that survived, so the queue is a window rather than a switch.
-    assert!(!delivery.events().is_empty(), "nothing was delivered at all");
+    assert!(
+        !delivery.events().is_empty(),
+        "nothing was delivered at all"
+    );
 }
 
 #[test]
@@ -69,9 +79,16 @@ fn unsubscribing_removes_the_queue() {
     // not drop it uses.
     let kernel = kernel();
     let subscriber = kernel.subscribe();
-    assert_ne!(kernel.subscribe(), subscriber, "a second subscriber is its own queue");
+    assert_ne!(
+        kernel.subscribe(),
+        subscriber,
+        "a second subscriber is its own queue"
+    );
     assert!(kernel.unsubscribe(subscriber));
-    assert!(!kernel.unsubscribe(subscriber), "the second removal removes nothing");
+    assert!(
+        !kernel.unsubscribe(subscriber),
+        "the second removal removes nothing"
+    );
     assert!(kernel.next_event(subscriber).is_none());
 }
 
@@ -86,12 +103,28 @@ fn a_published_event_is_numbered_so_an_interface_can_tell_it_from_one_it_applied
 #[test]
 fn every_event_has_a_name_for_a_log_line() {
     let events = [
-        KernelEvent::IdentityChanged { display_name: "x".to_owned() },
-        KernelEvent::DeviceSeen { device_id: DeviceId::new(), display_name: "x".to_owned(), online: true },
-        KernelEvent::DeviceOffline { device_id: DeviceId::new() },
-        KernelEvent::DevicePaired { device_id: DeviceId::new(), display_name: "x".to_owned() },
-        KernelEvent::DeviceForgotten { device_id: DeviceId::new() },
-        KernelEvent::PluginChanged { plugin_id: "@a/b".to_owned(), state: "active".to_owned() },
+        KernelEvent::IdentityChanged {
+            display_name: "x".to_owned(),
+        },
+        KernelEvent::DeviceSeen {
+            device_id: DeviceId::new(),
+            display_name: "x".to_owned(),
+            online: true,
+        },
+        KernelEvent::DeviceOffline {
+            device_id: DeviceId::new(),
+        },
+        KernelEvent::DevicePaired {
+            device_id: DeviceId::new(),
+            display_name: "x".to_owned(),
+        },
+        KernelEvent::DeviceForgotten {
+            device_id: DeviceId::new(),
+        },
+        KernelEvent::PluginChanged {
+            plugin_id: "@a/b".to_owned(),
+            state: "active".to_owned(),
+        },
         KernelEvent::ConfigChanged { overrides: 1 },
         KernelEvent::MissedEvents { dropped: 2 },
     ];

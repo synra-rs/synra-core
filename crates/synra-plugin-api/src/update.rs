@@ -247,7 +247,8 @@ pub fn decide(policy: UpdatePolicy, facts: &UpdateFacts) -> UpdateAction {
     // statement about convenience.
     if facts.installed_revoked {
         return UpdateAction::Forced {
-            why: "the installed version has been revoked, so this update is not optional".to_owned(),
+            why: "the installed version has been revoked, so this update is not optional"
+                .to_owned(),
         };
     }
 

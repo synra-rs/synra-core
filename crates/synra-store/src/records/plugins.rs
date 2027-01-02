@@ -2,7 +2,7 @@
 
 use serde::{Deserialize, Serialize};
 
-use super::{required, to_bool, RowError};
+use super::{RowError, required, to_bool};
 
 /// A plugin the kernel knows about.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -118,5 +118,3 @@ impl PluginGrantRow {
         })
     }
 }
-
-

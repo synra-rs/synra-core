@@ -1,5 +1,5 @@
-use serde_json::json;
 use super::super::SettingKind;
+use serde_json::json;
 
 #[test]
 fn a_whole_float_is_not_an_integer() {

@@ -79,23 +79,25 @@ impl Capability {
         fn weight(segment: &Segment) -> u32 {
             if segment.is_double_star() {
                 0
-            }
-            else if segment.is_star() {
+            } else if segment.is_star() {
                 1
-            }
-            else if segment.contains_wildcard() {
+            } else if segment.contains_wildcard() {
                 // A qualifier glob is more specific than a whole-segment wildcard but less than a
                 // literal: `/data/**` narrows the domain, if not the path.
                 4
-            }
-            else {
+            } else {
                 8
             }
         }
 
         // The qualifier first, so that `network:fetch:api.github.com` outranks `network:fetch:*` even
         // though both have one literal prefix.
-        let score: u32 = self.prefixes.iter().chain(&self.qualifier).map(weight).sum();
+        let score: u32 = self
+            .prefixes
+            .iter()
+            .chain(&self.qualifier)
+            .map(weight)
+            .sum();
         // A capability with a qualifier says more than one without, at equal literal counts.
         score.saturating_mul(2) + u32::from(!self.qualifier.is_empty())
     }
@@ -155,9 +157,10 @@ fn match_segments(pattern: &[SegmentKind<'_>], candidate: &[&str]) -> bool {
 
     // The candidate is consumed. Whatever remains of the pattern must be `**`, which matches nothing —
     // so `network:fetch:**` covers plain `network:fetch`.
-    pattern
-        .get(p..)
-        .is_some_and(|rest| rest.iter().all(|kind| matches!(kind, SegmentKind::DoubleStar)))
+    pattern.get(p..).is_some_and(|rest| {
+        rest.iter()
+            .all(|kind| matches!(kind, SegmentKind::DoubleStar))
+    })
 }
 
 /// What a pattern segment matches.
@@ -178,14 +181,11 @@ impl Segment {
     fn kind(&self) -> SegmentKind<'_> {
         if self.is_double_star() {
             SegmentKind::DoubleStar
-        }
-        else if self.is_star() {
+        } else if self.is_star() {
             SegmentKind::Star
-        }
-        else if self.contains_wildcard() {
+        } else if self.contains_wildcard() {
             SegmentKind::Glob(self.as_str())
-        }
-        else {
+        } else {
             SegmentKind::Literal(self.as_str())
         }
     }

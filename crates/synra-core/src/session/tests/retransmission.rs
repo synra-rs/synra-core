@@ -31,8 +31,7 @@ fn a_progress_report_tells_the_sender_which_blocks_to_send_again() {
         }
         let data = transfer.read_block(block.index).expect("reads");
         side_a.send_chunk(block.index, &data).expect("sends");
-        let Inbound::Block { chunk_id, data } = side_b.receive_inbound().expect("receives")
-        else {
+        let Inbound::Block { chunk_id, data } = side_b.receive_inbound().expect("receives") else {
             panic!("expected a block");
         };
         receiving.absorb(chunk_id, &data).expect("absorbs");

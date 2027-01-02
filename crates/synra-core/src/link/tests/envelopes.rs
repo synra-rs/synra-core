@@ -1,5 +1,5 @@
-use super::{LOCAL, PEER, device, connected, link, envelope};
 use super::super::*;
+use super::{LOCAL, PEER, connected, device, envelope, link};
 
 #[test]
 fn an_envelope_travels_from_one_link_to_the_other() {

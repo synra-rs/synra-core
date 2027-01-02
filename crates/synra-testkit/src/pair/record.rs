@@ -1,8 +1,7 @@
 //! One recorded event, which side produced it, and why an expectation failed.
 
-
-use synra_protocol::frame::Frame;
 use crate::transport::TransportError;
+use synra_protocol::frame::Frame;
 
 /// How many frames each direction's record keeps.
 ///
@@ -84,7 +83,9 @@ pub(crate) struct Record {
 
 impl Record {
     pub(crate) const fn new() -> Self {
-        Self { frames: parking_lot::Mutex::new(std::collections::VecDeque::new()) }
+        Self {
+            frames: parking_lot::Mutex::new(std::collections::VecDeque::new()),
+        }
     }
 
     pub(crate) fn push(&self, frame: Frame) {
@@ -96,7 +97,11 @@ impl Record {
     }
 
     pub(crate) fn find(&self, predicate: impl Fn(&Frame) -> bool) -> Option<Frame> {
-        self.frames.lock().iter().find(|frame| predicate(frame)).cloned()
+        self.frames
+            .lock()
+            .iter()
+            .find(|frame| predicate(frame))
+            .cloned()
     }
 
     pub(crate) fn len(&self) -> usize {

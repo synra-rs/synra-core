@@ -36,10 +36,10 @@ fn intent_id() -> IntentId {
     IntentId::new()
 }
 
-mod devices;
-mod intents;
-mod transfers;
-mod plugins;
 mod configuration;
+mod devices;
 mod diagnostics;
+mod intents;
+mod plugins;
 mod privacy;
+mod transfers;

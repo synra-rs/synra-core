@@ -4,7 +4,7 @@
 //! `..` in a name, an absolute path, a link, and a bomb. A suite that only ever planned a well-formed archive would
 //! pass against a `plan` that returned everything it was given.
 
-use super::super::limits::{ArtifactError, PathRefusal, MAX_ARTIFACT_PATH_LEN};
+use super::super::limits::{ArtifactError, MAX_ARTIFACT_PATH_LEN, PathRefusal};
 use super::*;
 
 /// A small archive that passes.
@@ -16,6 +16,6 @@ fn good() -> Vec<Entry> {
     ]
 }
 
-mod paths_and_links;
 mod bounds;
+mod paths_and_links;
 mod planning;

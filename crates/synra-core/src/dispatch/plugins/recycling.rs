@@ -7,7 +7,9 @@ impl PluginSet {
     pub fn evict_idle_stateless(&mut self, now_ms: u64) -> usize {
         let mut dropped = 0;
         for (id, slot) in &self.loaded {
-            let Some(mut guest) = slot.guest.try_lock() else { continue; };
+            let Some(mut guest) = slot.guest.try_lock() else {
+                continue;
+            };
             let loaded = &mut *guest;
             if loaded.pool.policy() != InstancePolicy::Stateless || loaded.live.is_empty() {
                 continue;

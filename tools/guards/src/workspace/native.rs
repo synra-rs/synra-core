@@ -26,7 +26,11 @@ fn native_checkout(root: &Path, required: bool) -> Result<Option<PathBuf>, Strin
     let parent = root.parent().ok_or("missing parent of workspace")?;
     // CI uses an explicit alias. The local checkout normally follows the repository name.
     let ci = parent.join("synra-native");
-    let app = if ci.exists() { ci } else { parent.join("synra") };
+    let app = if ci.exists() {
+        ci
+    } else {
+        parent.join("synra")
+    };
     if !app.exists() && !required {
         return Ok(None);
     }

@@ -39,7 +39,9 @@ fn stop_signer_plugins(runtime: &Runtime, fingerprint: &str) {
         return;
     };
     for plugin_id in plugins {
-        let _ = runtime.db().set_plugin_trusted(&plugin_id, false, synra_store::sqlite::now_ms());
+        let _ = runtime
+            .db()
+            .set_plugin_trusted(&plugin_id, false, synra_store::sqlite::now_ms());
         if let Err(error) = runtime.plugin_set_enabled(&plugin_id, false) {
             eprintln!("synra-daemon: the revoked plugin {plugin_id} could not be stopped: {error}");
         }

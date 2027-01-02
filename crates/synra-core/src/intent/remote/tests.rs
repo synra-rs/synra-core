@@ -5,7 +5,9 @@ use synra_protocol::ids::{DeviceId, PluginId, TraceId};
 use super::{Invoke, InvokeResult, invoke, invoke_from, result, result_from};
 
 fn device(tail: u8) -> DeviceId {
-    format!("00000000-0000-4000-8000-0000000000{tail:02}").parse().expect("a device id")
+    format!("00000000-0000-4000-8000-0000000000{tail:02}")
+        .parse()
+        .expect("a device id")
 }
 
 fn plugin() -> PluginId {
@@ -27,7 +29,8 @@ fn invocation() -> Invoke {
 fn an_invocation_survives_the_wire_with_its_arguments() {
     // The round trip, because the envelope is the only thing the far side sees. A payload that lost `args` would arrive
     // as an action with nothing to act on, and the receiver would run it with whatever its own default was.
-    let sent = invoke(device(1), device(2), &invocation(), TraceId::new(), 1_000).expect("an envelope");
+    let sent =
+        invoke(device(1), device(2), &invocation(), TraceId::new(), 1_000).expect("an envelope");
 
     let back = invoke_from(&sent).expect("reads back");
 
@@ -60,7 +63,8 @@ fn the_two_events_are_not_the_same_event() {
     // A builder that used one event name for both would make a result arrive as an invocation, and the receiving side
     // would run the action a second time — which is the failure the request identifier exists to prevent, arriving by a
     // different route.
-    let asked = invoke(device(1), device(2), &invocation(), TraceId::new(), 1).expect("an envelope");
+    let asked =
+        invoke(device(1), device(2), &invocation(), TraceId::new(), 1).expect("an envelope");
     let answered = result(
         device(2),
         device(1),
@@ -81,8 +85,10 @@ fn a_payload_this_build_cannot_read_is_named_rather_than_guessed_at() {
     // Built with no payload at all, which is what a malformed or truncated frame would hand the reader.
     let empty = synra_protocol::envelope::Envelope::outbound(
         synra_protocol::envelope::OutboundSpec {
-            event: synra_protocol::event::EventName::parse(synra_protocol::event::events::INTENT_INVOKE)
-                .expect("a declared event"),
+            event: synra_protocol::event::EventName::parse(
+                synra_protocol::event::events::INTENT_INVOKE,
+            )
+            .expect("a declared event"),
             target: device(2),
             from: device(1),
             trace_id: TraceId::new(),
@@ -94,7 +100,10 @@ fn a_payload_this_build_cannot_read_is_named_rather_than_guessed_at() {
     .expect("an envelope with no payload");
 
     let refused = invoke_from(&empty).expect_err("no payload is not an invocation");
-    assert!(format!("{refused}").contains("payload"), "the refusal names what was missing: {refused}");
+    assert!(
+        format!("{refused}").contains("payload"),
+        "the refusal names what was missing: {refused}"
+    );
 }
 
 #[test]
@@ -106,11 +115,19 @@ fn every_envelope_gets_its_own_request_identifier() {
     //
     // So this asserts the property the builder is responsible for: a fresh identifier per envelope, and one the protocol
     // considers valid.
-    let first = invoke(device(1), device(2), &invocation(), TraceId::new(), 1).expect("an envelope");
-    let second = invoke(device(1), device(2), &invocation(), TraceId::new(), 2).expect("an envelope");
+    let first =
+        invoke(device(1), device(2), &invocation(), TraceId::new(), 1).expect("an envelope");
+    let second =
+        invoke(device(1), device(2), &invocation(), TraceId::new(), 2).expect("an envelope");
 
-    assert_ne!(first.request_id, second.request_id, "each envelope mints its own");
-    assert_eq!(first.trace_id, first.trace_id, "and the trace is the caller's, carried through");
+    assert_ne!(
+        first.request_id, second.request_id,
+        "each envelope mints its own"
+    );
+    assert_eq!(
+        first.trace_id, first.trace_id,
+        "and the trace is the caller's, carried through"
+    );
 }
 
 #[test]

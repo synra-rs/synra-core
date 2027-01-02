@@ -9,7 +9,11 @@ impl Runtime {
     ///
     /// ★ The method that makes the kernel do the thing the product is for. Everything it calls existed and was tested;
     /// what was missing was a way in, so the matcher had no production caller and a share that arrived became a file.
-    pub(super) fn command_intent_dispatch(&self, mime: &str, text: &str) -> Result<serde_json::Value, Refusal> {
+    pub(super) fn command_intent_dispatch(
+        &self,
+        mime: &str,
+        text: &str,
+    ) -> Result<serde_json::Value, Refusal> {
         // ★ The origin is filled in here rather than accepted from the caller. A client on this machine's own socket is
         // not a device, so it has no identifier to send — and one it made up would be an identifier the kernel then had
         // to trust. Which device this is, is something only the kernel knows.
@@ -92,7 +96,10 @@ impl Runtime {
         Ok(answer)
     }
 
-    pub(super) fn command_intent_snapshot(&self, intent: &str) -> Result<serde_json::Value, Refusal> {
+    pub(super) fn command_intent_snapshot(
+        &self,
+        intent: &str,
+    ) -> Result<serde_json::Value, Refusal> {
         crate::runtime::intent::snapshot(&self.board, intent)
     }
 

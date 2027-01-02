@@ -119,7 +119,14 @@ impl AuditEntry {
         outcome: AuditOutcome,
         elapsed_ms: Option<u64>,
     ) -> Self {
-        Self { at_ms, plugin, capability, outcome, elapsed_ms, trace: None }
+        Self {
+            at_ms,
+            plugin,
+            capability,
+            outcome,
+            elapsed_ms,
+            trace: None,
+        }
     }
 
     /// The domain the capability belongs to, for grouping in the interface.
@@ -135,7 +142,10 @@ impl AuditEntry {
     /// capability describes destinations, never contents.
     #[must_use]
     pub fn destination(&self) -> Option<&str> {
-        self.capability.qualifier().first().map(synra_capability::Segment::as_str)
+        self.capability
+            .qualifier()
+            .first()
+            .map(synra_capability::Segment::as_str)
     }
 
     /// A one-line rendering, matching what the settings screen shows.
@@ -152,7 +162,10 @@ impl AuditEntry {
         format!(
             "{:>6} {} {}{}{}",
             self.outcome.marker(),
-            self.capability.prefixes().first().map_or("", synra_capability::Segment::as_str),
+            self.capability
+                .prefixes()
+                .first()
+                .map_or("", synra_capability::Segment::as_str),
             self.capability.domain(),
             destination,
             elapsed

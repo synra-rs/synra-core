@@ -1,7 +1,9 @@
 use crate::ids::DeviceId;
 use crate::session::PlatformKind;
 
-use super::super::{Feature, HelloAck, HelloError, NextStep, RefusalReason, SessionNonce, next_step};
+use super::super::{
+    Feature, HelloAck, HelloError, NextStep, RefusalReason, SessionNonce, next_step,
+};
 use super::accepted_ack;
 
 #[test]
@@ -48,7 +50,9 @@ fn a_retryable_refusal_asks_for_a_retry_and_a_block_does_not() {
     );
     assert!(matches!(
         next_step(&busy, Feature::ALL, &[]),
-        NextStep::Retry { reason: RefusalReason::TooManyLinks }
+        NextStep::Retry {
+            reason: RefusalReason::TooManyLinks
+        }
     ));
 
     // Retrying a block is not a transient failure; it is the user's decision ignored once a
@@ -67,9 +71,6 @@ fn a_retryable_refusal_asks_for_a_retry_and_a_block_does_not() {
     ));
 }
 
-
-
-
 #[test]
 fn a_peer_that_cannot_meet_our_requirement_is_refused_before_use() {
     let nonce = SessionNonce(1);
@@ -77,7 +78,10 @@ fn a_peer_that_cannot_meet_our_requirement_is_refused_before_use() {
     ack.features = vec![Feature::ClipboardSync];
 
     // Without a requirement the link is fine.
-    assert!(matches!(next_step(&ack, Feature::ALL, &[]), NextStep::Established(_)));
+    assert!(matches!(
+        next_step(&ack, Feature::ALL, &[]),
+        NextStep::Established(_)
+    ));
 
     // With one it is not, and the failure surfaces here rather than at the moment the missing
     // capability was first needed.

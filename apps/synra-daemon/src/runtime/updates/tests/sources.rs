@@ -1,11 +1,11 @@
+use super::super::{check_all, source};
+use super::{Registry, configure, installed, signed_source};
 use std::sync::Arc;
 use std::sync::atomic::Ordering;
 use std::time::Duration;
 use synra_core::plugin_updates::{AUTO_UPDATE_KEY, CHECK_EVERY_MS};
-use synra_protocol::PluginId;
 use synra_core::supervisor::Cancellation;
-use super::{Registry, configure, installed, signed_source};
-use super::super::{check_all, source};
+use synra_protocol::PluginId;
 
 #[test]
 fn real_downloads_keep_binary_bytes_and_refuse_http_errors() {

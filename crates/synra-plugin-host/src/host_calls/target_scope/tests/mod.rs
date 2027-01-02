@@ -42,6 +42,6 @@ fn check_call(grant: &str, import: &str, args: serde_json::Value, expected: Opti
     assert_eq!(audit.first().expect("audit").outcome, outcome);
 }
 
-mod scoped_grants;
 mod declarations;
 mod precedence;
+mod scoped_grants;

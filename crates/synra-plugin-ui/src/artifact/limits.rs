@@ -158,7 +158,9 @@ impl PathRefusal {
                 "the path contains a backslash, which is a separator on one platform and part of a name on others"
             }
             Self::NullByte => "the path contains a null byte",
-            Self::DriveLetter => "the path starts with a drive letter, which only means something on Windows",
+            Self::DriveLetter => {
+                "the path starts with a drive letter, which only means something on Windows"
+            }
             Self::BadCharacter => "the path contains a character a path may not",
             Self::TooLong => "the path is too long",
         }

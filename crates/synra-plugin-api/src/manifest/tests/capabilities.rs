@@ -36,6 +36,8 @@ fn native_views_cannot_request_web_bridge_permissions() {
     source["runtime"]["view"] = serde_json::json!({"protocol":1,"entry":"main"});
     source["capabilities"] = serde_json::json!([{"cap":"ui:page"}]);
     let manifest = parse(&source.to_string());
-    assert!(matches!(manifest.validate(&ManifestContext::default()),
-        Err(ManifestError::UnusableCapability { .. })));
+    assert!(matches!(
+        manifest.validate(&ManifestContext::default()),
+        Err(ManifestError::UnusableCapability { .. })
+    ));
 }

@@ -1,5 +1,5 @@
 use crate::envelope::Envelope;
-use crate::event::{builtin, events, DataPlaneEvent, EventName};
+use crate::event::{DataPlaneEvent, EventName, builtin, events};
 use crate::ids::PluginId;
 
 use super::builtin_events::BuiltinEvent;
@@ -107,14 +107,23 @@ impl Inbound {
         let name = envelope.event.clone();
 
         if is_transport(&name) {
-            return Self::Transport { event: name, envelope: Box::new(envelope) };
+            return Self::Transport {
+                event: name,
+                envelope: Box::new(envelope),
+            };
         }
         if is_kernel(&name) {
-            return Self::Kernel { event: name, envelope: Box::new(envelope) };
+            return Self::Kernel {
+                event: name,
+                envelope: Box::new(envelope),
+            };
         }
         if is_builtin(&name) {
             return match BuiltinEvent::parse(&name, envelope.payload.as_deref()) {
-                Ok(event) => Self::Builtin { event, envelope: Box::new(envelope) },
+                Ok(event) => Self::Builtin {
+                    event,
+                    envelope: Box::new(envelope),
+                },
                 // A built-in whose payload this build cannot read. The name is known, so this is not
                 // `Unknown`; the caller logs it and carries on, because the stream is still framed
                 // correctly.
@@ -127,7 +136,10 @@ impl Inbound {
         }
         if name.is_data_plane() {
             return match DataPlaneEvent::from_str_opt(name.as_str()) {
-                Some(event) => Self::DataPlane { event, envelope: Box::new(envelope) },
+                Some(event) => Self::DataPlane {
+                    event,
+                    envelope: Box::new(envelope),
+                },
                 None => Self::Unknown {
                     event: name,
                     reason: UnknownReason::UnrecognisedDataPlane,
@@ -138,7 +150,11 @@ impl Inbound {
         if let Some((owner, _)) = name.plugin_scope()
             && let Ok(slug) = PluginId::parse(owner)
         {
-            return Self::Plugin { owner: slug, event: name, envelope: Box::new(envelope) };
+            return Self::Plugin {
+                owner: slug,
+                event: name,
+                envelope: Box::new(envelope),
+            };
         }
 
         Self::Unknown {
@@ -179,7 +195,10 @@ impl Inbound {
     /// that from the variant.
     #[must_use]
     pub const fn is_plugin_visible(&self) -> bool {
-        matches!(self, Self::Builtin { .. } | Self::DataPlane { .. } | Self::Plugin { .. })
+        matches!(
+            self,
+            Self::Builtin { .. } | Self::DataPlane { .. } | Self::Plugin { .. }
+        )
     }
 
     /// Whether the message may be ignored without breaking anything.

@@ -7,8 +7,8 @@ use clap::Parser;
 use std::process::ExitCode;
 use synra_plugin_cli::args::{Cli, Command};
 use synra_plugin_cli::{
-    build_plugin, execute, is_dry_run, new_plugin, pack_plugin, publish_plugin, sign_plugin, upload_plugin,
-    verify_plugin,
+    build_plugin, execute, is_dry_run, new_plugin, pack_plugin, publish_plugin, sign_plugin,
+    upload_plugin, verify_plugin,
 };
 
 fn main() -> ExitCode {
@@ -46,8 +46,7 @@ fn main() -> ExitCode {
 
     if executed.is_failure() {
         ExitCode::from(executed.code)
-    }
-    else {
+    } else {
         ExitCode::from(decision.exit_code())
     }
 }

@@ -14,10 +14,10 @@
 //! | `recorder` | the cardinality guard, and the ring of recent readings |
 //! | `reading` | what the interface reads |
 
-mod series;
 mod histogram;
-mod recorder;
 mod reading;
+mod recorder;
+mod series;
 
 #[cfg(test)]
 mod tests;

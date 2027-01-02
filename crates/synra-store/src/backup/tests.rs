@@ -16,7 +16,8 @@ struct Scratch(PathBuf);
 
 impl Scratch {
     fn new(label: &str) -> Self {
-        let path = std::env::temp_dir().join(format!("synra-backup-{label}-{}", std::process::id()));
+        let path =
+            std::env::temp_dir().join(format!("synra-backup-{label}-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&path);
         std::fs::create_dir_all(&path).expect("a scratch directory");
         Self(path)
@@ -51,10 +52,14 @@ fn an_export_lists_the_four_entries_and_an_import_brings_the_data_back() {
     let db = migrated(&database);
     db.set_config("test.key", &serde_json::json!("from the backup"), 1)
         .expect("written");
-    db.insert_plugin("@acme/hello", true, true, "healthy", 1, 1).expect("inserted");
+    db.insert_plugin("@acme/hello", true, true, "healthy", 1, 1)
+        .expect("inserted");
     db.record_grants(
         "@acme/hello",
-        &[("log:*".to_owned(), true), ("net:read-title".to_owned(), false)],
+        &[
+            ("log:*".to_owned(), true),
+            ("net:read-title".to_owned(), false),
+        ],
         1,
         "manifest-digest",
     )
@@ -84,10 +89,9 @@ fn an_export_lists_the_four_entries_and_an_import_brings_the_data_back() {
         for name in ENTRIES {
             assert!(zip.by_name(name).is_ok(), "{name} is missing");
         }
-        let manifest: BackupManifest = serde_json::from_slice(
-            &read_entry(&mut zip, "manifest.json").expect("the manifest"),
-        )
-        .expect("manifest JSON");
+        let manifest: BackupManifest =
+            serde_json::from_slice(&read_entry(&mut zip, "manifest.json").expect("the manifest"))
+                .expect("manifest JSON");
         assert_eq!(manifest.format, FORMAT);
         assert_eq!(manifest.version, VERSION);
         assert_eq!(manifest.created_ms, 1_700_000_000_000);
@@ -132,7 +136,10 @@ fn an_export_refuses_to_overwrite_a_container() {
 
     let error = export_backup(&db, &scratch.0.join("plugins"), &archive, 1)
         .expect_err("a destination that exists is refused");
-    assert!(matches!(error, BackupError::DestinationExists(_)), "{error}");
+    assert!(
+        matches!(error, BackupError::DestinationExists(_)),
+        "{error}"
+    );
     assert_eq!(
         std::fs::read(&archive).expect("still there"),
         b"something the user put here",
@@ -148,12 +155,14 @@ fn a_foreign_or_newer_container_is_refused_before_anything_is_replaced() {
     let database = scratch.db();
     let archive = scratch.archive();
     let db = migrated(&database);
-    db.set_config("test.key", &serde_json::json!("current"), 1).expect("written");
+    db.set_config("test.key", &serde_json::json!("current"), 1)
+        .expect("written");
     drop(db);
 
     let mut foreign = std::fs::File::create(&archive).expect("a file");
     let mut zip = ZipWriter::new(&mut foreign);
-    zip.start_file("manifest.json", SimpleFileOptions::default()).expect("an entry");
+    zip.start_file("manifest.json", SimpleFileOptions::default())
+        .expect("an entry");
     zip.write_all(br#"{"format":"holiday.photos","version":1,"createdMs":0,"includes":[]}"#)
         .expect("written");
     zip.finish().expect("a zip");
@@ -164,7 +173,8 @@ fn a_foreign_or_newer_container_is_refused_before_anything_is_replaced() {
     std::fs::remove_file(&archive).expect("removed");
     let mut newer = std::fs::File::create(&archive).expect("a file");
     let mut zip = ZipWriter::new(&mut newer);
-    zip.start_file("manifest.json", SimpleFileOptions::default()).expect("an entry");
+    zip.start_file("manifest.json", SimpleFileOptions::default())
+        .expect("an entry");
     zip.write_all(
         format!(r#"{{"format":"{FORMAT}","version":99,"createdMs":0,"includes":[]}}"#).as_bytes(),
     )
@@ -173,7 +183,13 @@ fn a_foreign_or_newer_container_is_refused_before_anything_is_replaced() {
     drop(newer);
     let error = import_backup(&archive, &database).expect_err("a newer container is refused");
     assert!(
-        matches!(error, BackupError::UnsupportedVersion { found: 99, expected: VERSION }),
+        matches!(
+            error,
+            BackupError::UnsupportedVersion {
+                found: 99,
+                expected: VERSION
+            }
+        ),
         "{error}"
     );
 

@@ -1,6 +1,6 @@
-use crate::args::ClaimFile;
 use super::super::{begin, release};
 use super::{Cleanup, args};
+use crate::args::ClaimFile;
 
 #[test]
 fn starting_writes_the_claim_it_decided_about() {
@@ -45,9 +45,15 @@ fn a_start_after_a_clean_shutdown_is_a_free_directory() {
     release(&first).expect("releases");
     // ★ The claim is *kept* and marked, not deleted: a deleted file is indistinguishable from a daemon killed
     // before it wrote one, and that difference is what the next start wants to know.
-    assert!(dir.lock_path().exists(), "a clean shutdown deleted its claim");
+    assert!(
+        dir.lock_path().exists(),
+        "a clean shutdown deleted its claim"
+    );
     let kept = ClaimFile::read(&dir.lock_path()).expect("reads");
-    assert!(kept.as_lock().expect("a claim").owner.clean, "the claim was not marked clean");
+    assert!(
+        kept.as_lock().expect("a claim").owner.clean,
+        "the claim was not marked clean"
+    );
 
     let second = begin(&args(&dir.data(), &[]), 2_222, 2_000);
     assert!(second.may_run(), "{second:?}");
@@ -72,7 +78,10 @@ fn a_dry_run_writes_no_claim() {
     let dir = Cleanup::new("dry-no-write");
     let decision = begin(&args(&dir.data(), &["--dry-run"]), 4_242, 1_000);
     assert_eq!(decision.exit_code(), 0);
-    assert!(decision.plan().is_none(), "a dry run has no claim to release");
+    assert!(
+        decision.plan().is_none(),
+        "a dry run has no claim to release"
+    );
     assert!(!dir.lock_path().exists());
 }
 
@@ -106,7 +115,10 @@ fn removing_a_claim_that_is_gone_is_not_an_error() {
     // A shutdown that failed because it had already cleaned up would report a problem where there is none.
     let dir = Cleanup::new("remove-twice");
     let path = dir.lock_path();
-    assert!(crate::args::remove_claim(&path).is_ok(), "a missing file is not a failure");
+    assert!(
+        crate::args::remove_claim(&path).is_ok(),
+        "a missing file is not a failure"
+    );
     let decision = begin(&args(&dir.data(), &[]), 1, 0);
     assert!(decision.may_run(), "{decision:?}");
     assert!(crate::args::remove_claim(&path).is_ok());

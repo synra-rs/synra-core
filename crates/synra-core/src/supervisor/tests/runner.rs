@@ -1,7 +1,7 @@
-use std::thread;
-use std::time::Duration;
 use super::super::{RestartPolicy, StopReason, SupervisorError, TaskSpec, run_task};
 use super::{id, supervisor};
+use std::thread;
+use std::time::Duration;
 
 #[test]
 fn a_running_task_is_started_on_its_own_thread_and_recorded_when_it_returns() {

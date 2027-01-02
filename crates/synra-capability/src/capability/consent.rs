@@ -28,11 +28,17 @@ impl Capability {
             }
             (Domain::Network, "websocket") => "open a network connection".to_owned(),
             (Domain::Fs, "read") => {
-                let path = self.qualifier.first().map_or("its sandbox", Segment::as_str);
+                let path = self
+                    .qualifier
+                    .first()
+                    .map_or("its sandbox", Segment::as_str);
                 format!("read files under {}", readable_path(path))
             }
             (Domain::Fs, "write") => {
-                let path = self.qualifier.first().map_or("its sandbox", Segment::as_str);
+                let path = self
+                    .qualifier
+                    .first()
+                    .map_or("its sandbox", Segment::as_str);
                 format!("write files under {}", readable_path(path))
             }
             (Domain::Fs, "watch") => "watch files for changes".to_owned(),
@@ -47,9 +53,13 @@ impl Capability {
             (Domain::Platform, "simulate-keys") => "type on your behalf".to_owned(),
             (Domain::Platform, "read-clipboard") => "read your clipboard".to_owned(),
             (Domain::Platform, "read-selection") => "request selected text".to_owned(),
-            (Domain::Platform, "share-selection") => "share selected text with paired devices without further confirmation".to_owned(),
+            (Domain::Platform, "share-selection") => {
+                "share selected text with paired devices without further confirmation".to_owned()
+            }
             (Domain::Platform, "write-clipboard") => "change your clipboard".to_owned(),
-            (Domain::Platform, "paste-clipboard") => "paste received text into the foreground window".to_owned(),
+            (Domain::Platform, "paste-clipboard") => {
+                "paste received text into the foreground window".to_owned()
+            }
             // Kept for a legacy declaration that reached this far without canonicalisation; the manifest reader and the
             // store migration are what make it rare, and the prompt still has to say something a user can read.
             (Domain::Platform, "clipboard") => match self.qualifier.first() {
@@ -59,8 +69,12 @@ impl Capability {
             },
             (Domain::Storage, _) => "keep its own saved data".to_owned(),
             (Domain::File, "transfer") => match self.qualifier.first() {
-                Some(action) if action.as_str() == "selection" => "send a selected file to the requesting paired device".to_owned(),
-                Some(action) if action.as_str() == "send" => "send files to your devices".to_owned(),
+                Some(action) if action.as_str() == "selection" => {
+                    "send a selected file to the requesting paired device".to_owned()
+                }
+                Some(action) if action.as_str() == "send" => {
+                    "send files to your devices".to_owned()
+                }
                 Some(action) if action.as_str() == "receive" => "receive files".to_owned(),
                 _ => "transfer files".to_owned(),
             },
@@ -109,8 +123,7 @@ fn readable_path(path: &str) -> String {
             let root = root.trim_end_matches('/');
             if root.is_empty() {
                 "anywhere in its sandbox".to_owned()
-            }
-            else {
+            } else {
                 format!("{root} and everything below it")
             }
         }

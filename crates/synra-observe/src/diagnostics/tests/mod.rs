@@ -46,11 +46,15 @@ fn sources() -> BundleSources {
 }
 
 fn plan() -> BundlePlan {
-    BundlePlan::plan(sources(), 1_700_000_000_000, PathBuf::from("/tmp/bundle.json"))
+    BundlePlan::plan(
+        sources(),
+        1_700_000_000_000,
+        PathBuf::from("/tmp/bundle.json"),
+    )
 }
 
 mod consent;
 mod contents;
-mod rendering;
 mod receipts;
+mod rendering;
 mod sections;

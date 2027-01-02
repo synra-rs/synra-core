@@ -7,7 +7,7 @@ use synra_protocol::ids::SessionId;
 
 use crate::{LinkError, PeerLink};
 
-use super::super::{wire, CONSENT_TIMEOUT, LEASE};
+use super::super::{CONSENT_TIMEOUT, LEASE, wire};
 use super::release::Released;
 use super::{Phase, Receiver, Snapshot};
 

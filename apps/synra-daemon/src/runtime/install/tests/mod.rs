@@ -26,8 +26,10 @@ fn database() -> synra_store::SynraDb {
 
 /// A manifest that passes every check, with the given capabilities and artifact name.
 fn manifest(capabilities: &[&str], artifact: &str) -> String {
-    let declared: Vec<serde_json::Value> =
-        capabilities.iter().map(|cap| serde_json::json!({ "cap": cap })).collect();
+    let declared: Vec<serde_json::Value> = capabilities
+        .iter()
+        .map(|cap| serde_json::json!({ "cap": cap }))
+        .collect();
     serde_json::json!({
         "id": "@acme/hello",
         "version": "1.2.3",
@@ -61,8 +63,10 @@ fn wasm() -> &'static [u8] {
 
 /// A manifest with a UI half, naming both artifacts.
 fn ui_manifest(capabilities: &[&str], artifact: &str, ui: &str) -> String {
-    let declared: Vec<_> =
-        capabilities.iter().map(|cap| serde_json::json!({ "cap": cap })).collect();
+    let declared: Vec<_> = capabilities
+        .iter()
+        .map(|cap| serde_json::json!({ "cap": cap }))
+        .collect();
     serde_json::json!({
         "id": "@acme/hello",
         "version": "1.2.3",
@@ -101,9 +105,9 @@ fn plugins(root: &Path) -> PathBuf {
     root.join("plugins")
 }
 
-mod updates;
+mod commands;
 mod interface;
+mod refusals;
 mod registration;
 mod signatures;
-mod refusals;
-mod commands;
+mod updates;

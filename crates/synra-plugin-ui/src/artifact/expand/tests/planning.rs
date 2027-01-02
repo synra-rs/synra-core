@@ -4,7 +4,10 @@ use super::*;
 fn a_well_formed_archive_is_planned_in_the_order_it_was_given() {
     let planned = plan(&good(), ArchiveLimits::default()).expect("a plan");
     assert_eq!(planned.len(), 3);
-    assert_eq!(planned.entries.first().map(|entry| entry.path.as_str()), Some("assets"));
+    assert_eq!(
+        planned.entries.first().map(|entry| entry.path.as_str()),
+        Some("assets")
+    );
     assert_eq!(planned.total_bytes, 5_120);
     assert_eq!(planned.files().len(), 2, "the directory is not a file");
     assert!(!planned.is_empty());
@@ -13,10 +16,25 @@ fn a_well_formed_archive_is_planned_in_the_order_it_was_given() {
 #[test]
 fn every_refusal_explains_itself() {
     let refusals = [
-        ArtifactError::ForbiddenEntry { path: "link".to_owned(), kind: "symbolic link" },
-        ArtifactError::TooDeep { path: "a/b/c".to_owned(), found: 3, limit: 2 },
-        ArtifactError::CompressionBomb { path: "a".to_owned(), expanded: 1_000, compressed: 1, limit: 200.0 },
-        ArtifactError::TooManyFiles { found: 10, limit: 4 },
+        ArtifactError::ForbiddenEntry {
+            path: "link".to_owned(),
+            kind: "symbolic link",
+        },
+        ArtifactError::TooDeep {
+            path: "a/b/c".to_owned(),
+            found: 3,
+            limit: 2,
+        },
+        ArtifactError::CompressionBomb {
+            path: "a".to_owned(),
+            expanded: 1_000,
+            compressed: 1,
+            limit: 200.0,
+        },
+        ArtifactError::TooManyFiles {
+            found: 10,
+            limit: 4,
+        },
         ArtifactError::Empty,
     ];
     for refusal in &refusals {

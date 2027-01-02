@@ -1,5 +1,5 @@
-use super::{LOCAL, PEER, OTHER, device, connected, link, envelope};
 use super::super::*;
+use super::{LOCAL, OTHER, PEER, connected, device, envelope, link};
 
 #[test]
 fn an_envelope_claiming_another_sender_is_refused() {

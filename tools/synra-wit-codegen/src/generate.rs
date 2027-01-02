@@ -113,7 +113,10 @@ pub fn synchronize(contract_path: &Path, check: bool) -> Result<Vec<PathBuf>, Ge
         let directory = contract_path.parent().unwrap_or_else(|| Path::new("."));
         let contents = combined_wit(&source);
         artifacts.extend([
-            Artifact { path: contract_path.to_path_buf(), contents: contents.clone() },
+            Artifact {
+                path: contract_path.to_path_buf(),
+                contents: contents.clone(),
+            },
             Artifact {
                 path: directory.join("../crates/synra-plugin-host/wit/synra-plugin.wit"),
                 contents: contents.clone(),

@@ -6,8 +6,7 @@ fn a_registry_flag_is_checked_and_shown_as_the_command_to_run() {
     // ★ Nothing is uploaded. The flag answers "is this a registry the installing side could read?" and turns the
     // answer into the command an author would run, so the address is stated once instead of retyped.
     let root = scratch("registry");
-    std::fs::write(root.join("manifest.json"), manifest("1.2.3", &["log:*"]))
-        .expect("a manifest");
+    std::fs::write(root.join("manifest.json"), manifest("1.2.3", &["log:*"])).expect("a manifest");
     std::fs::write(root.join("plugin.wasm"), crate::test_component::component())
         .expect("an artifact");
 
@@ -24,7 +23,9 @@ fn a_registry_flag_is_checked_and_shown_as_the_command_to_run() {
     };
 
     assert!(
-        lines.iter().any(|line| line.contains("npm publish --registry https://r.example")),
+        lines
+            .iter()
+            .any(|line| line.contains("npm publish --registry https://r.example")),
         "{lines:?}"
     );
     let _ = std::fs::remove_dir_all(&root);
@@ -33,8 +34,7 @@ fn a_registry_flag_is_checked_and_shown_as_the_command_to_run() {
 #[test]
 fn a_registry_that_could_not_be_read_is_refused() {
     let root = scratch("bad-registry");
-    std::fs::write(root.join("manifest.json"), manifest("1.2.3", &["log:*"]))
-        .expect("a manifest");
+    std::fs::write(root.join("manifest.json"), manifest("1.2.3", &["log:*"])).expect("a manifest");
     std::fs::write(root.join("plugin.wasm"), crate::test_component::component())
         .expect("an artifact");
 

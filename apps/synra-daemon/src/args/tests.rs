@@ -1,7 +1,7 @@
 use clap::{CommandFactory as _, Parser as _};
 
-use crate::plan::{DEFAULT_DISCOVERY_PORT, DEFAULT_LISTEN_PORT, PlanError};
 use super::{DaemonArgs, ENV_DATA_DIR, Parsed};
+use crate::plan::{DEFAULT_DISCOVERY_PORT, DEFAULT_LISTEN_PORT, PlanError};
 
 fn parse(args: &[&str]) -> Result<DaemonArgs, clap::Error> {
     DaemonArgs::try_parse_from(args)
@@ -53,7 +53,13 @@ fn a_daemon_can_be_told_to_exit_with_its_last_client() {
 #[test]
 fn the_ports_can_be_moved() {
     // A user with two profiles needs to move them, which is the thing that collides.
-    let args = parsed(&["synra-daemon", "--listen-port", "5000", "--discovery-port", "5001"]);
+    let args = parsed(&[
+        "synra-daemon",
+        "--listen-port",
+        "5000",
+        "--discovery-port",
+        "5001",
+    ]);
     let options = args.options();
     assert_eq!(options.listen_port, 5_000);
     assert_eq!(options.discovery_port, 5_001);
@@ -77,7 +83,10 @@ fn the_data_directory_can_be_moved() {
 fn a_dry_run_is_a_flag_rather_than_a_mode() {
     // Given a real directory, because the point of a dry run is to exercise the same checks a start would — and a
     // fixture that skipped them would be testing a path the daemon does not take.
-    let dir = tempfile::Builder::new().prefix("dry-run-flag").tempdir().expect("a temporary directory");
+    let dir = tempfile::Builder::new()
+        .prefix("dry-run-flag")
+        .tempdir()
+        .expect("a temporary directory");
     let root = dir.path().display().to_string();
     let args = parsed(&["synra-daemon", "--data-dir", root.as_str(), "--dry-run"]);
     assert!(args.dry_run);
@@ -87,8 +96,18 @@ fn a_dry_run_is_a_flag_rather_than_a_mode() {
 #[test]
 fn a_dry_run_reports_a_plan_that_would_be_refused() {
     // The whole value of a dry run: a user finds out before starting that their two ports collide.
-    let args = parsed(&["synra-daemon", "--listen-port", "5000", "--discovery-port", "5000", "--dry-run"]);
-    assert!(matches!(Parsed::resolve(&args), Err(PlanError::PortsCollide { port: 5_000 })));
+    let args = parsed(&[
+        "synra-daemon",
+        "--listen-port",
+        "5000",
+        "--discovery-port",
+        "5000",
+        "--dry-run",
+    ]);
+    assert!(matches!(
+        Parsed::resolve(&args),
+        Err(PlanError::PortsCollide { port: 5_000 })
+    ));
 }
 
 #[test]

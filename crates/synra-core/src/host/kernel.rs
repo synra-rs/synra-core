@@ -4,7 +4,7 @@ use synra_protocol::discovery::DeviceAnnouncement;
 use synra_protocol::ids::DeviceId;
 
 use crate::discovery::{Absorbed, DiscoveryTable};
-use crate::identity::{check_display_name, Identity};
+use crate::identity::{Identity, check_display_name};
 use crate::peer::{Flags, LocalPeer};
 use crate::sessions::{SessionKey, SessionRegistry};
 

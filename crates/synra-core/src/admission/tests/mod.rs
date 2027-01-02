@@ -1,7 +1,7 @@
 use synra_capability::{Capability, CapabilitySet};
+use synra_protocol::PluginId;
 use synra_protocol::ids::IntentId;
 use synra_protocol::session::IntentInvocation;
-use synra_protocol::PluginId;
 
 use super::AdmissionContext;
 

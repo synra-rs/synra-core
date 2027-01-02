@@ -187,7 +187,13 @@ impl Runtime {
                 .iter()
                 .map(|refused| serde_json::json!({"id": refused.plugin_id, "reason": refused.reason}))
                 .collect();
-            (loads.len(), ids, refusals, loads.safe_mode.clone(), loads.catalog_error.clone())
+            (
+                loads.len(),
+                ids,
+                refusals,
+                loads.safe_mode.clone(),
+                loads.catalog_error.clone(),
+            )
         };
 
         Ok(serde_json::json!({

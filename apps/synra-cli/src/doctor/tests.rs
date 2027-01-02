@@ -91,7 +91,11 @@ fn every_probe_gets_a_line_with_its_status_in_the_left_margin() {
     assert!(body[2].starts_with("warn"), "{:?}", body[2]);
     // And the name and the detail are both there, because one says which check ran and the other says what it
     // found.
-    assert!(body[1].contains('b') && body[1].contains("detail"), "{:?}", body[1]);
+    assert!(
+        body[1].contains('b') && body[1].contains("detail"),
+        "{:?}",
+        body[1]
+    );
 }
 
 #[test]
@@ -107,7 +111,11 @@ fn a_suggestion_gets_its_own_line() {
         "{:?}",
         lines[2]
     );
-    assert!(lines[2].starts_with("      "), "not indented: {:?}", lines[2]);
+    assert!(
+        lines[2].starts_with("      "),
+        "not indented: {:?}",
+        lines[2]
+    );
 }
 
 #[test]

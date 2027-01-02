@@ -10,7 +10,12 @@ fn a_stale_sweep_selects_only_old_records() {
     // One record two days old and one from an hour ago, with "now" at day two.
     let now = day_ms * 2;
     ring.record(entry(0, &chat, "device:list", AuditOutcome::Allowed));
-    ring.record(entry(now - 3_600_000, &chat, "device:list", AuditOutcome::Allowed));
+    ring.record(entry(
+        now - 3_600_000,
+        &chat,
+        "device:list",
+        AuditOutcome::Allowed,
+    ));
 
     let cutoff = retention.cutoff_ms(now);
     assert_eq!(cutoff, day_ms, "one day back from day two");
@@ -55,9 +60,19 @@ fn a_plugin_activity_summary_reports_newest_first() {
     let chat = plugin("@synra-plugin/chat");
     let mut ring = AuditRing::with_capacity(16);
     for index in 0..5i64 {
-        ring.record(entry(index * 1_000, &chat, "device:list", AuditOutcome::Allowed));
+        ring.record(entry(
+            index * 1_000,
+            &chat,
+            "device:list",
+            AuditOutcome::Allowed,
+        ));
     }
-    ring.record(entry(9_000, &chat, "network:fetch:evil.com", AuditOutcome::Denied));
+    ring.record(entry(
+        9_000,
+        &chat,
+        "network:fetch:evil.com",
+        AuditOutcome::Denied,
+    ));
 
     let activity = PluginActivity::of(&ring, &chat, 3);
     assert_eq!(activity.total, 6);

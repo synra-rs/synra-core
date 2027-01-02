@@ -73,13 +73,24 @@ fn a_crash_loop_is_recorded_and_reaches_safe_mode() {
 
     // ── One panic: what a single crash produces ──────────────────────────────────────────────────────────
     let caught = std::panic::catch_unwind(crash_once);
-    assert!(caught.is_err(), "the panic has to actually happen for this to test anything");
+    assert!(
+        caught.is_err(),
+        "the panic has to actually happen for this to test anything"
+    );
 
     let first: Vec<CrashReport> = store.read_all();
-    assert_eq!(first.len(), 1, "the hook wrote {} reports, not one", first.len());
+    assert_eq!(
+        first.len(),
+        1,
+        "the hook wrote {} reports, not one",
+        first.len()
+    );
 
     let report = first.first().expect("one report");
-    assert_eq!(report.version, "9.9.9", "the version passed in is the version recorded");
+    assert_eq!(
+        report.version, "9.9.9",
+        "the version passed in is the version recorded"
+    );
     assert_eq!(
         report.message.as_deref(),
         Some("the plugin host fell over"),
@@ -89,8 +100,14 @@ fn a_crash_loop_is_recorded_and_reaches_safe_mode() {
     // ★ The location, which is the field safe mode counts on. A report without one cannot contribute to the repeat
     // count at all — the store's own comment says why: an unknown location is not evidence that the same bug happened
     // again.
-    let location = report.location.as_deref().expect("a panic from `panic!` carries a location");
-    assert!(location.contains("panic_hook.rs"), "the location should name this file: {location}");
+    let location = report
+        .location
+        .as_deref()
+        .expect("a panic from `panic!` carries a location");
+    assert!(
+        location.contains("panic_hook.rs"),
+        "the location should name this file: {location}"
+    );
 
     // ── Up to the threshold, at the same location: what a crash loop produces ────────────────────────────
     for _ in 1..SAFE_MODE_THRESHOLD {
@@ -108,7 +125,11 @@ fn a_crash_loop_is_recorded_and_reaches_safe_mode() {
     // Every report names the same place, which is what the count is kept on. If the locations differed, the verdict
     // below would see three unrelated bugs and correctly refuse to enter safe mode.
     let locations: Vec<&str> = all.iter().filter_map(|r| r.location.as_deref()).collect();
-    assert_eq!(locations.len(), SAFE_MODE_THRESHOLD, "every report needs a location to be counted");
+    assert_eq!(
+        locations.len(),
+        SAFE_MODE_THRESHOLD,
+        "every report needs a location to be counted"
+    );
     assert!(
         locations.windows(2).all(|pair| pair.first() == pair.last()),
         "the panics came from more than one location, so this is not a crash loop: {locations:?}"

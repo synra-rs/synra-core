@@ -1,7 +1,7 @@
-use synra_protocol::ids::{DeviceId, IntentId, RequestId};
 use super::super::board::{Board, CandidateChoice};
 use super::super::types::{Choice, IntentError, IntentState};
-use super::{NOW, plugin, share, candidate, board, after_window};
+use super::{NOW, after_window, board, candidate, plugin, share};
+use synra_protocol::ids::{DeviceId, IntentId, RequestId};
 
 #[test]
 fn a_user_choice_that_was_never_offered_is_refused() {
@@ -12,7 +12,10 @@ fn a_user_choice_that_was_never_offered_is_refused() {
     let _ = board.offer(id, candidate("@acme/browser", "open", None));
     let _ = board.settle(id, after_window());
 
-    let refused = board.choose(id, &CandidateChoice::new(plugin("@acme/evil"), "exfiltrate"));
+    let refused = board.choose(
+        id,
+        &CandidateChoice::new(plugin("@acme/evil"), "exfiltrate"),
+    );
     assert!(
         matches!(refused, Err(IntentError::NotACandidate { .. })),
         "{refused:?}"
@@ -35,7 +38,10 @@ fn a_choice_with_a_target_goes_to_confirmation_and_without_one_stays_a_question(
     let chosen = with_target
         .choose(id, &CandidateChoice::new(plugin("@acme/browser"), "open"))
         .expect("a choice");
-    assert!(matches!(chosen, IntentState::Confirming { .. }), "{chosen:?}");
+    assert!(
+        matches!(chosen, IntentState::Confirming { .. }),
+        "{chosen:?}"
+    );
 
     let mut without_target = board();
     let (id, ..) = without_target.raise(share(), Choice::AlwaysAsk, None, None, NOW);
@@ -54,7 +60,10 @@ fn confirming_produces_a_dispatch_and_the_envelope_id_it_carries() {
     let origin = DeviceId::new();
     let request = RequestId::new();
     let (id, ..) = board.raise(share(), Choice::Automatic, Some(origin), Some(request), NOW);
-    let _ = board.offer(id, candidate("@acme/browser", "open", Some(DeviceId::new())));
+    let _ = board.offer(
+        id,
+        candidate("@acme/browser", "open", Some(DeviceId::new())),
+    );
     let _ = board.settle(id, after_window());
 
     let (candidate, envelope) = board.confirm(id).expect("a dispatch");
@@ -85,8 +94,16 @@ fn a_dispatch_is_found_by_the_request_and_the_device_it_went_to() {
     let (_, request) = board.confirm(id).expect("a dispatch");
 
     assert_eq!(board.dispatched_to(request, target), Some(id));
-    assert_eq!(board.dispatched_to(request, DeviceId::new()), None, "another device is another dispatch");
-    assert_eq!(board.dispatched_to(RequestId::new(), target), None, "another request is another dispatch");
+    assert_eq!(
+        board.dispatched_to(request, DeviceId::new()),
+        None,
+        "another device is another dispatch"
+    );
+    assert_eq!(
+        board.dispatched_to(RequestId::new(), target),
+        None,
+        "another request is another dispatch"
+    );
 
     // Once it concludes it is no longer dispatched to anything, which is what stops a late duplicate from being applied.
     let _ = board.conclude(id, Ok(serde_json::json!("opened")), 1);
@@ -106,7 +123,10 @@ fn confirming_something_that_is_not_waiting_is_refused_with_both_states_named() 
         }
         other => panic!("expected a wrong-state refusal, got {other:?}"),
     }
-    assert!(matches!(board.confirm(IntentId::new()), Err(IntentError::Unknown { .. })));
+    assert!(matches!(
+        board.confirm(IntentId::new()),
+        Err(IntentError::Unknown { .. })
+    ));
 }
 
 /// An intent whose one candidate named no device, which is the state that had no way out.
@@ -165,7 +185,10 @@ fn aiming_is_refused_while_the_user_is_choosing_between_plugins() {
 
     assert!(refused.is_err(), "which plugin is still unanswered");
     // And the intent is untouched: a refusal that had already moved the state would be worse than one that had not.
-    assert_eq!(board.get(id).map(|intent| intent.state.kind()), Some("choosing"));
+    assert_eq!(
+        board.get(id).map(|intent| intent.state.kind()),
+        Some("choosing")
+    );
 }
 
 #[test]
@@ -182,14 +205,20 @@ fn aiming_cannot_replace_a_device_the_plugin_already_chose() {
     let _ = board.settle(id, after_window());
 
     // The same device it already named: there is nothing to answer.
-    assert!(board.aim(id, place).is_err(), "the question was already answered");
+    assert!(
+        board.aim(id, place).is_err(),
+        "the question was already answered"
+    );
     // And a different one: the caller does not get to overrule the plugin.
     assert!(
         board.aim(id, DeviceId::new()).is_err(),
         "a caller may not replace the device the candidate suggested"
     );
     // The intent is untouched, so a refusal did not half-apply.
-    assert_eq!(board.get(id).map(|intent| intent.state.kind()), Some("choosing"));
+    assert_eq!(
+        board.get(id).map(|intent| intent.state.kind()),
+        Some("choosing")
+    );
 }
 
 #[test]
@@ -199,5 +228,8 @@ fn aiming_still_works_when_the_plugin_named_nothing() {
     let place = DeviceId::new();
 
     assert!(board.aim(id, place).is_ok());
-    assert_eq!(board.get(id).map(|intent| intent.state.kind()), Some("confirming"));
+    assert_eq!(
+        board.get(id).map(|intent| intent.state.kind()),
+        Some("confirming")
+    );
 }

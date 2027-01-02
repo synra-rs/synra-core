@@ -2,7 +2,6 @@
 
 use std::sync::atomic::{AtomicI64, AtomicU64};
 
-
 use super::histogram::Histogram;
 /// How many distinct label combinations one metric may have.
 ///
@@ -28,10 +27,16 @@ pub struct SeriesKey {
 impl SeriesKey {
     /// Builds a key, sorting its labels.
     #[must_use]
-    pub fn new(name: impl Into<String>, labels: impl IntoIterator<Item = (String, String)>) -> Self {
+    pub fn new(
+        name: impl Into<String>,
+        labels: impl IntoIterator<Item = (String, String)>,
+    ) -> Self {
         let mut labels: Vec<(String, String)> = labels.into_iter().collect();
         labels.sort();
-        Self { name: name.into(), labels }
+        Self {
+            name: name.into(),
+            labels,
+        }
     }
 
     /// The key with `overflow` as its only label value.

@@ -1,8 +1,8 @@
-use bytes::Bytes;
-use rstest::rstest;
-use crate::limits::FRAME_HEADER_LEN;
 use super::super::{ChunkFrame, Frame, FrameBody, FrameError, FrameKind};
 use super::{decode_one, encode};
+use crate::limits::FRAME_HEADER_LEN;
+use bytes::Bytes;
+use rstest::rstest;
 
 #[test]
 fn every_kind_round_trips_through_a_byte() {
@@ -76,7 +76,11 @@ fn chunk_round_trips_with_its_id() {
 
 #[test]
 fn flags_are_preserved_for_future_use() {
-    let bytes = encode(&Frame { kind: FrameKind::Ping, flags: 0xAB, body: FrameBody::Empty });
+    let bytes = encode(&Frame {
+        kind: FrameKind::Ping,
+        flags: 0xAB,
+        body: FrameBody::Empty,
+    });
     let frame = decode_one(bytes).expect("decodes").expect("one frame");
     assert_eq!(frame.flags, 0xAB);
 }
@@ -98,8 +102,17 @@ fn a_chunk_with_empty_data_is_legal() {
     let bytes = encode(&Frame {
         kind: FrameKind::Chunk,
         flags: 0,
-        body: FrameBody::Chunk(ChunkFrame { chunk_id: 9, data: Bytes::new() }),
+        body: FrameBody::Chunk(ChunkFrame {
+            chunk_id: 9,
+            data: Bytes::new(),
+        }),
     });
     let frame = decode_one(bytes).expect("decodes").expect("one frame");
-    assert_eq!(frame.body, FrameBody::Chunk(ChunkFrame { chunk_id: 9, data: Bytes::new() }));
+    assert_eq!(
+        frame.body,
+        FrameBody::Chunk(ChunkFrame {
+            chunk_id: 9,
+            data: Bytes::new()
+        })
+    );
 }

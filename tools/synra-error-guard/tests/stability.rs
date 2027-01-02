@@ -78,8 +78,9 @@ fn an_unreadable_workspace_is_a_failed_check() {
 
 #[test]
 fn the_filter_reads_every_rule_the_tool_can_report() {
-    let source = std::fs::read_to_string(workspace_root().join("tools/synra-error-guard/src/lib.rs"))
-        .expect("source");
+    let source =
+        std::fs::read_to_string(workspace_root().join("tools/synra-error-guard/src/lib.rs"))
+            .expect("source");
     let syntax = syn::parse_file(&source).expect("guard Rust syntax");
     let templates: Vec<String> = syntax
         .items

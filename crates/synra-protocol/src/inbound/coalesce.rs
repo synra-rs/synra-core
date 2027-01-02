@@ -24,7 +24,9 @@ impl CoalesceBuffer {
     /// An empty buffer.
     #[must_use]
     pub const fn new() -> Self {
-        Self { pending: Vec::new() }
+        Self {
+            pending: Vec::new(),
+        }
     }
 
     /// Adds a message, replacing any earlier one with the same event name.

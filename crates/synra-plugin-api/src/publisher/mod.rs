@@ -52,4 +52,3 @@ pub use trust::{PluginTrust, PublisherTrustStore, SignatureCheck, Untrusted, che
 
 #[cfg(test)]
 mod tests;
-

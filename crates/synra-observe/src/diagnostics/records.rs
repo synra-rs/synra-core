@@ -128,7 +128,10 @@ impl DiagnosticBundle {
         Self {
             generated_at_ms,
             sections: Vec::new(),
-            excluded: NEVER_INCLUDED.iter().map(|item| (*item).to_owned()).collect(),
+            excluded: NEVER_INCLUDED
+                .iter()
+                .map(|item| (*item).to_owned())
+                .collect(),
             environment: None,
             config: None,
             devices: None,

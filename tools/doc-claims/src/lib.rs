@@ -92,26 +92,42 @@ pub fn check(claim: &Claim, roots: &[PathBuf]) -> Checked {
         if !is_searchable(token) {
             return Checked {
                 claim: claim.clone(),
-                outcome: Outcome::Uncheckable { token: token.clone() },
+                outcome: Outcome::Uncheckable {
+                    token: token.clone(),
+                },
             };
         }
     }
     if claim.tokens.iter().any(|token| token.is_empty()) {
-        return Checked { claim: claim.clone(), outcome: Outcome::Uncheckable { token: String::new() } };
+        return Checked {
+            claim: claim.clone(),
+            outcome: Outcome::Uncheckable {
+                token: String::new(),
+            },
+        };
     }
     if !tokens_are_countable(&claim.tokens) {
         return Checked {
             claim: claim.clone(),
-            outcome: Outcome::Uncheckable { token: claim.tokens.join("`/`") },
+            outcome: Outcome::Uncheckable {
+                token: claim.tokens.join("`/`"),
+            },
         };
     }
-    let found: usize = claim.tokens.iter().map(|token| count_in_code(roots, token)).sum();
+    let found: usize = claim
+        .tokens
+        .iter()
+        .map(|token| count_in_code(roots, token))
+        .sum();
     let outcome = if found == claim.claimed {
         Outcome::Agrees { found }
     } else {
         Outcome::Disagrees { found }
     };
-    Checked { claim: claim.clone(), outcome }
+    Checked {
+        claim: claim.clone(),
+        outcome,
+    }
 }
 
 #[cfg(test)]

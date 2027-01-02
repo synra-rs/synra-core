@@ -36,8 +36,8 @@ pub(super) fn service(id: &str, interval: Duration) -> DiscoveryService {
 }
 
 mod profile;
-mod runtime;
-mod ticks;
 mod receiving;
 mod responses;
+mod runtime;
+mod ticks;
 mod visibility;

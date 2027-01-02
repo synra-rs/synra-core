@@ -27,7 +27,10 @@
 /// nothing to publish: the values are constants, and a second crate for six of them would be a crate whose only
 /// purpose is to be a dependency.
 mod generated {
-    include!(concat!(env!("CARGO_MANIFEST_DIR"), "/src/generated/capability_table.rs"));
+    include!(concat!(
+        env!("CARGO_MANIFEST_DIR"),
+        "/src/generated/capability_table.rs"
+    ));
 
     /// The trait the host implements, one method per contract function.
     ///
@@ -42,13 +45,18 @@ mod generated {
     /// `pub(crate)` rather than `pub`: the trait is re-exported below, and an item a private module's `pub` cannot
     /// reach is what `unreachable_pub` warns about. The re-export is the public path, and it is the only one.
     pub(crate) mod host {
-        include!(concat!(env!("CARGO_MANIFEST_DIR"), "/src/generated/host_trait.rs"));
+        include!(concat!(
+            env!("CARGO_MANIFEST_DIR"),
+            "/src/generated/host_trait.rs"
+        ));
     }
 }
 
 pub use generated::host::Host;
 
-pub use generated::{CAPABILITIES, EXPORTED_INTERFACES, HOST_FUNCTIONS, HOST_INTERFACE, PACKAGE, PACKAGE_VERSION};
+pub use generated::{
+    CAPABILITIES, EXPORTED_INTERFACES, HOST_FUNCTIONS, HOST_INTERFACE, PACKAGE, PACKAGE_VERSION,
+};
 
 use synra_capability::{CapabilitySet, Domain};
 

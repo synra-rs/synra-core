@@ -53,7 +53,10 @@ fn adding_web_assets_never_schedules_a_second_build_command() {
     let dir = Cleanup::new("hybrid");
     dir.hybrid("plugin.wasm", "dist");
     dir.package_with_build();
-    assert!(matches!(BuildPlan::resolve(dir.path()), Err(BuildError::BadManifest { .. })));
+    assert!(matches!(
+        BuildPlan::resolve(dir.path()),
+        Err(BuildError::BadManifest { .. })
+    ));
 }
 
 #[test]
@@ -95,9 +98,20 @@ fn a_manifest_that_does_not_parse_is_refused() {
 fn web_declarations_fail_before_resolving_static_files_or_commands() {
     let dir = Cleanup::new("static-ui");
     dir.hybrid("plugin.wasm", "ui.zip");
-    for config in ["", "source = '../outside'", "source = 'dist'", "command = []"] {
-        dir.write("Cargo.toml", &format!("[package.metadata.synra.ui]\n{config}\n"));
-        assert!(matches!(BuildPlan::resolve(dir.path()), Err(BuildError::BadManifest { .. })));
+    for config in [
+        "",
+        "source = '../outside'",
+        "source = 'dist'",
+        "command = []",
+    ] {
+        dir.write(
+            "Cargo.toml",
+            &format!("[package.metadata.synra.ui]\n{config}\n"),
+        );
+        assert!(matches!(
+            BuildPlan::resolve(dir.path()),
+            Err(BuildError::BadManifest { .. })
+        ));
     }
 }
 

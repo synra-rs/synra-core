@@ -7,8 +7,14 @@ fn the_migration_list_is_a_sequence_from_one() {
     assert_eq!(check_migration_list(MIGRATIONS), Ok(()));
     // That the list reaches *some* version, and that the version it reaches is the last entry's. A literal here would
     // have to be edited every time a migration is appended, which is the change this test is supposed to be silent about.
-    assert_eq!(latest_version(), MIGRATIONS.last().map_or(0, |migration| migration.version));
-    assert!(latest_version() > 0, "a schema with no migrations cannot open anything");
+    assert_eq!(
+        latest_version(),
+        MIGRATIONS.last().map_or(0, |migration| migration.version)
+    );
+    assert!(
+        latest_version() > 0,
+        "a schema with no migrations cannot open anything"
+    );
 }
 
 #[test]
@@ -16,15 +22,34 @@ fn a_malformed_list_is_refused() {
     // The check exists so a mistake in the list is caught in a test rather than on a user's device, so it has
     // to actually reject the shapes that would break.
     let gap = [
-        Migration { version: 1, name: "a", statements: &["SELECT 1"] },
-        Migration { version: 3, name: "c", statements: &["SELECT 1"] },
+        Migration {
+            version: 1,
+            name: "a",
+            statements: &["SELECT 1"],
+        },
+        Migration {
+            version: 3,
+            name: "c",
+            statements: &["SELECT 1"],
+        },
     ];
-    assert!(matches!(check_migration_list(&gap), Err(SchemaError::MalformedList(_))));
+    assert!(matches!(
+        check_migration_list(&gap),
+        Err(SchemaError::MalformedList(_))
+    ));
 
-    let nameless = [Migration { version: 1, name: "", statements: &["SELECT 1"] }];
+    let nameless = [Migration {
+        version: 1,
+        name: "",
+        statements: &["SELECT 1"],
+    }];
     assert!(check_migration_list(&nameless).is_err());
 
-    let empty = [Migration { version: 1, name: "a", statements: &[] }];
+    let empty = [Migration {
+        version: 1,
+        name: "a",
+        statements: &[],
+    }];
     assert!(check_migration_list(&empty).is_err());
 
     // An empty list is not malformed; it is a build with no schema, which is what version zero means.
@@ -64,7 +89,11 @@ fn a_published_migration_is_never_edited() {
     // policy rather than something the code can check — but a *second* step with the same version is caught.
     let mut seen = std::collections::HashSet::new();
     for migration in MIGRATIONS {
-        assert!(seen.insert(migration.version), "version {} appears twice", migration.version);
+        assert!(
+            seen.insert(migration.version),
+            "version {} appears twice",
+            migration.version
+        );
     }
 }
 
@@ -98,17 +127,32 @@ fn schema_state_recognises_an_empty_database() {
 #[test]
 fn schema_state_recognises_a_database_at_the_latest_version() {
     let state = schema_state(Some(latest_version()));
-    assert_eq!(state, SchemaState::At { version: latest_version() });
+    assert_eq!(
+        state,
+        SchemaState::At {
+            version: latest_version()
+        }
+    );
     assert!(state.is_usable());
-    assert!(state.pending().is_empty(), "nothing to do at the latest version");
+    assert!(
+        state.pending().is_empty(),
+        "nothing to do at the latest version"
+    );
 }
 
 #[test]
 fn schema_state_lists_only_the_steps_that_are_pending() {
     let state = schema_state(Some(2));
-    let pending: Vec<u32> = state.pending().iter().map(|migration| migration.version).collect();
-    let after_two: Vec<u32> =
-        MIGRATIONS.iter().map(|migration| migration.version).filter(|version| *version > 2).collect();
+    let pending: Vec<u32> = state
+        .pending()
+        .iter()
+        .map(|migration| migration.version)
+        .collect();
+    let after_two: Vec<u32> = MIGRATIONS
+        .iter()
+        .map(|migration| migration.version)
+        .filter(|version| *version > 2)
+        .collect();
     assert_eq!(pending, after_two);
 }
 

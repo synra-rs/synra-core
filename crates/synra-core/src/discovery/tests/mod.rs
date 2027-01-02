@@ -41,6 +41,6 @@ fn short_table() -> DiscoveryTable {
 }
 
 mod announcements;
-mod trust;
 mod expiry;
 mod snapshots;
+mod trust;

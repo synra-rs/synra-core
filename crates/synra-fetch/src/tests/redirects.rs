@@ -1,6 +1,6 @@
+use super::{Server, client, get, response};
 use std::sync::Arc;
 use synra_protocol::error::ErrorCode;
-use super::{Server, client, get, response};
 
 #[test]
 fn a_304_is_an_answer_and_not_a_redirect() {
@@ -8,7 +8,9 @@ fn a_304_is_an_answer_and_not_a_redirect() {
     // registry document a protocol violation instead of a saved round trip.
     let server = Server::always(304, "");
 
-    let response = client().fetch(&get(&server.url("/cached"))).expect("a conditional answer");
+    let response = client()
+        .fetch(&get(&server.url("/cached")))
+        .expect("a conditional answer");
 
     assert_eq!(response.status, 304);
     assert_eq!(response.body, "");
@@ -23,7 +25,9 @@ fn a_redirect_to_a_granted_host_is_followed() {
     let location = destination.clone();
     let source = Server::start(move |_| response(302, "", &[("location", &location)]));
 
-    let response = client().fetch(&get(&source.url("/start"))).expect("followed");
+    let response = client()
+        .fetch(&get(&source.url("/start")))
+        .expect("followed");
 
     assert_eq!(response.body, "arrived");
     // ★ The address the response came from, not the one the plugin asked for: a plugin reading `response.url` on a
@@ -49,21 +53,28 @@ fn a_redirect_to_a_host_nobody_granted_is_refused_at_that_hop() {
     let destination = format!("http://localhost:{}/final", elsewhere.address.port());
     let source = Server::start(move |_| response(302, "", &[("location", &destination)]));
 
-    let refused = client().fetch(&get(&source.url("/start"))).expect_err("the second hop is not granted");
+    let refused = client()
+        .fetch(&get(&source.url("/start")))
+        .expect_err("the second hop is not granted");
 
     assert_eq!(refused.code, ErrorCode::HostNotAllowed, "{refused}");
     assert_eq!(elsewhere.requests(), 0, "the second hop was never made");
     // And the port is not the grant: the same host on another port *is* reachable, because the capability names a host.
     // Asserted rather than left implicit, so that a future change to include ports has to change this test and the
     // contract's spelling together.
-    assert!(client().fetch(&get(&elsewhere.url("/same-host"))).is_ok(), "the granted host, another port");
+    assert!(
+        client().fetch(&get(&elsewhere.url("/same-host"))).is_ok(),
+        "the granted host, another port"
+    );
 }
 
 #[test]
 fn a_redirect_with_no_location_is_a_protocol_failure_rather_than_a_guess() {
     let server = Server::start(|_| response(302, "", &[]));
 
-    let refused = client().fetch(&get(&server.url("/"))).expect_err("nowhere to follow");
+    let refused = client()
+        .fetch(&get(&server.url("/")))
+        .expect_err("nowhere to follow");
 
     assert_eq!(refused.code, ErrorCode::ProtocolViolation, "{refused}");
 }
@@ -79,7 +90,9 @@ fn redirects_stop_at_the_limit() {
     });
     *address.lock() = server.url("/again");
 
-    let refused = client().fetch(&get(&server.url("/"))).expect_err("too many hops");
+    let refused = client()
+        .fetch(&get(&server.url("/")))
+        .expect_err("too many hops");
 
     assert_eq!(refused.code, ErrorCode::RedirectBlocked, "{refused}");
     // Five redirects are followed, so the server sees the first request plus five hops.

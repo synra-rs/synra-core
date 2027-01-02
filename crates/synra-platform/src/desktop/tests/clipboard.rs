@@ -8,7 +8,10 @@ use super::{over_printer, over_recorder};
 #[test]
 fn a_clipboard_read_returns_what_the_program_printed() {
     let (recorder, platform) = over_printer(Desktop::MacOs, "the clipboard");
-    assert_eq!(platform.read_clipboard().expect("read"), Some("the clipboard".to_owned()));
+    assert_eq!(
+        platform.read_clipboard().expect("read"),
+        Some("the clipboard".to_owned())
+    );
     assert_eq!(recorder.commands(), vec!["pbpaste".to_owned()]);
 
     let (_, platform) = over_recorder(Desktop::Linux);

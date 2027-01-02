@@ -41,8 +41,7 @@ impl Package {
         // files in it. A file artifact is a file with a header.
         if artifact == "ui" {
             std::fs::create_dir_all(path.join(artifact)).expect("a bundle directory");
-        }
-        else {
+        } else {
             std::fs::write(path.join(artifact), b"\0asm\x01\0\0\0").expect("an artifact");
         }
         Self { path }

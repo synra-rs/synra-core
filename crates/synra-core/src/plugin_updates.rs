@@ -139,7 +139,9 @@ pub fn record_failure(
 }
 
 fn automatic_policy_is_current(db: &SynraDb, policy: UpdatePolicy, cancel: &Cancellation) -> bool {
-    !cancel.is_cancelled() && policy != UpdatePolicy::NotifyOnly && configured_policy(db) == Some(policy)
+    !cancel.is_cancelled()
+        && policy != UpdatePolicy::NotifyOnly
+        && configured_policy(db) == Some(policy)
 }
 
 #[cfg(test)]

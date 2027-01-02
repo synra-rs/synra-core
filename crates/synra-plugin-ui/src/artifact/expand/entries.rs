@@ -61,13 +61,23 @@ impl Entry {
     /// A regular file.
     #[must_use]
     pub fn file(path: impl Into<String>, size: u64) -> Self {
-        Self { path: path.into(), kind: EntryKind::File, size, compressed: None }
+        Self {
+            path: path.into(),
+            kind: EntryKind::File,
+            size,
+            compressed: None,
+        }
     }
 
     /// A directory.
     #[must_use]
     pub fn directory(path: impl Into<String>) -> Self {
-        Self { path: path.into(), kind: EntryKind::Directory, size: 0, compressed: None }
+        Self {
+            path: path.into(),
+            kind: EntryKind::Directory,
+            size: 0,
+            compressed: None,
+        }
     }
 
     /// A symbolic link to somewhere.
@@ -75,7 +85,12 @@ impl Entry {
     pub fn symlink(path: impl Into<String>, to: impl Into<String>) -> Self {
         // The target is documentation for the refusal; the decision refuses every link whatever it points at.
         let _ = to.into();
-        Self { path: path.into(), kind: EntryKind::Symlink, size: 0, compressed: None }
+        Self {
+            path: path.into(),
+            kind: EntryKind::Symlink,
+            size: 0,
+            compressed: None,
+        }
     }
 
     /// How many components its path has, ignoring a trailing slash.
@@ -105,5 +120,3 @@ impl Entry {
         (self.size as f64) / (compressed as f64) > limit
     }
 }
-
-

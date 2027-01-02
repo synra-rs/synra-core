@@ -71,7 +71,13 @@ impl RotatingFile {
         let open = OpenOptions::new().create(true).append(true).open(&path)?;
         let written = open.metadata().map(|meta| meta.len()).unwrap_or(0);
 
-        Ok(Self { directory, max_bytes, keep, open: Some(open), written })
+        Ok(Self {
+            directory,
+            max_bytes,
+            keep,
+            open: Some(open),
+            written,
+        })
     }
 
     /// The file being written.
@@ -96,12 +102,16 @@ impl RotatingFile {
 
         // From the oldest to the newest, so nothing is overwritten before it has been moved. The last kept file is
         // removed rather than shifted, which is what bounds the space.
-        let oldest = self.directory.join(format!("{LOG_FILE_NAME}.{}", self.keep));
+        let oldest = self
+            .directory
+            .join(format!("{LOG_FILE_NAME}.{}", self.keep));
         let _ = std::fs::remove_file(&oldest);
 
         for index in (1..self.keep).rev() {
             let from = self.directory.join(format!("{LOG_FILE_NAME}.{index}"));
-            let to = self.directory.join(format!("{LOG_FILE_NAME}.{}", index + 1));
+            let to = self
+                .directory
+                .join(format!("{LOG_FILE_NAME}.{}", index + 1));
             // Absent is the ordinary case for a young installation, so a failure here is not worth reporting.
             let _ = std::fs::rename(&from, &to);
         }
@@ -109,7 +119,11 @@ impl RotatingFile {
         let active = self.path();
         let _ = std::fs::rename(&active, self.directory.join(format!("{LOG_FILE_NAME}.1")));
 
-        self.open = OpenOptions::new().create(true).append(true).open(&active).ok();
+        self.open = OpenOptions::new()
+            .create(true)
+            .append(true)
+            .open(&active)
+            .ok();
         self.written = 0;
     }
 }

@@ -6,9 +6,9 @@ use std::sync::atomic::Ordering;
 
 use parking_lot::Mutex;
 
+use super::stats::LogStats;
 use crate::redact::{REDACTED, Redactor};
 use std::sync::atomic::AtomicBool;
-use super::stats::LogStats;
 
 /// A writer that applies the redaction policy to each line before it reaches its destination.
 ///
@@ -85,7 +85,9 @@ impl<W: Write> RedactingWriter<W> {
         let text = core::str::from_utf8(buf).ok()?;
         let (redacted, count) = self.redact_line(text);
         if count > 0 {
-            self.stats.redactions.fetch_add(count as u64, Ordering::Relaxed);
+            self.stats
+                .redactions
+                .fetch_add(count as u64, Ordering::Relaxed);
         }
         Some(redacted)
     }
@@ -106,7 +108,9 @@ impl<W: Write> RedactingWriter<W> {
         };
         written?;
 
-        self.stats.bytes.fetch_add(redacted.len() as u64, Ordering::Relaxed);
+        self.stats
+            .bytes
+            .fetch_add(redacted.len() as u64, Ordering::Relaxed);
         if redacted.ends_with('\n') {
             self.stats.lines.fetch_add(1, Ordering::Relaxed);
         }
@@ -120,7 +124,9 @@ impl<W: Write> RedactingWriter<W> {
             guard.write(buf)
         };
         let written = written?;
-        self.stats.bytes.fetch_add(written as u64, Ordering::Relaxed);
+        self.stats
+            .bytes
+            .fetch_add(written as u64, Ordering::Relaxed);
         Ok(written)
     }
 }
@@ -230,21 +236,21 @@ pub fn redact_line(line: &str, fields: &[&str], strip_urls: bool) -> (String, us
         if is_secret {
             out.push_str(REDACTED);
             count += 1;
-        }
-        else if strip_urls {
+        } else if strip_urls {
             let redactor = Redactor::new();
             let redacted = redactor.value("url", value);
             if redacted.decision.withheld_something() {
-                if !matches!(redacted.decision, crate::redact::Redaction::Truncated { .. }) {
+                if !matches!(
+                    redacted.decision,
+                    crate::redact::Redaction::Truncated { .. }
+                ) {
                     count += 1;
                 }
                 out.push_str(&redacted.text);
-            }
-            else {
+            } else {
                 out.push_str(value);
             }
-        }
-        else {
+        } else {
             out.push_str(value);
         }
 

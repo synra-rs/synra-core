@@ -35,10 +35,14 @@ fn the_closure_gets_the_clock_the_pair_holds() {
 #[test]
 fn a_frame_sent_from_one_side_arrives_at_the_other() {
     let pair = pair();
-    pair.send(Side::Near, envelope("device.ping")).expect("sends");
+    pair.send(Side::Near, envelope("device.ping"))
+        .expect("sends");
     assert!(pair.is_readable(Side::Far));
     assert!(!pair.is_readable(Side::Near));
-    assert_eq!(frame_event(&pair.receive(Side::Far).expect("arrives")).as_deref(), Some("device.ping"));
+    assert_eq!(
+        frame_event(&pair.receive(Side::Far).expect("arrives")).as_deref(),
+        Some("device.ping")
+    );
 }
 
 #[test]
@@ -57,7 +61,8 @@ fn what_was_sent_is_recorded() {
 fn draining_takes_everything_waiting() {
     let pair = pair();
     for _ in 0..3 {
-        pair.send(Side::Near, Frame::empty(FrameKind::Ping)).expect("sends");
+        pair.send(Side::Near, Frame::empty(FrameKind::Ping))
+            .expect("sends");
     }
     assert_eq!(pair.drain(Side::Far).len(), 3);
     assert!(!pair.is_readable(Side::Far));
@@ -68,7 +73,10 @@ fn draining_takes_everything_waiting() {
 fn cutting_the_link_stops_both_directions() {
     let pair = pair();
     pair.cut();
-    assert!(pair.send(Side::Near, Frame::empty(FrameKind::Ping)).is_err());
+    assert!(
+        pair.send(Side::Near, Frame::empty(FrameKind::Ping))
+            .is_err()
+    );
     assert!(pair.send(Side::Far, Frame::empty(FrameKind::Ping)).is_err());
 }
 
@@ -78,8 +86,12 @@ fn a_fault_injects_into_the_direction_it_names() {
     // reason, so the two directions are asserted separately.
     let pair = pair();
     pair.inject(Side::Near, Fault::DropNext);
-    assert!(pair.send(Side::Near, Frame::empty(FrameKind::Ping)).is_err());
-    pair.send(Side::Far, Frame::empty(FrameKind::Ping)).expect("the far direction is unaffected");
+    assert!(
+        pair.send(Side::Near, Frame::empty(FrameKind::Ping))
+            .is_err()
+    );
+    pair.send(Side::Far, Frame::empty(FrameKind::Ping))
+        .expect("the far direction is unaffected");
     assert!(pair.is_readable(Side::Near));
 }
 
@@ -120,5 +132,8 @@ fn an_unreadable_frame_yields_no_event_rather_than_an_error() {
 fn a_clock_refusal_reaches_the_caller() {
     let pair = pair();
     pair.clock().set_limit(100).expect("sets a limit");
-    assert!(matches!(pair.advance(Duration::from_millis(1_000)), Err(ExpectationError::Clock(_))));
+    assert!(matches!(
+        pair.advance(Duration::from_millis(1_000)),
+        Err(ExpectationError::Clock(_))
+    ));
 }

@@ -1,6 +1,6 @@
-use serde_json::json;
 use super::super::{Config, ConfigError};
 use super::{catalog, key};
+use serde_json::json;
 
 #[test]
 fn a_patch_that_names_a_key_twice_is_refused() {
@@ -40,15 +40,21 @@ fn a_patch_reports_only_the_keys_it_actually_changed() {
     // show a save that did nothing.
     let mut config = Config::new(catalog());
     assert_eq!(
-        config.apply(&[(key("ui.locale"), json!("zh"))], &[]).expect("apply"),
+        config
+            .apply(&[(key("ui.locale"), json!("zh"))], &[])
+            .expect("apply"),
         1
     );
     assert_eq!(
-        config.apply(&[(key("ui.locale"), json!("zh"))], &[]).expect("apply"),
+        config
+            .apply(&[(key("ui.locale"), json!("zh"))], &[])
+            .expect("apply"),
         0
     );
     assert_eq!(
-        config.apply(&[(key("ui.locale"), json!("en"))], &[]).expect("apply"),
+        config
+            .apply(&[(key("ui.locale"), json!("en"))], &[])
+            .expect("apply"),
         1
     );
 }

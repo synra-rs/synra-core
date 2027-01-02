@@ -33,7 +33,10 @@ fn a_repeat_is_refused_quietly() {
 fn a_gap_is_reported_with_its_size() {
     let mut tracker = SequenceTracker::new();
     tracker.observe(1);
-    assert_eq!(tracker.observe(4), Judgement::RefreshSnapshot { missed: Some(2) });
+    assert_eq!(
+        tracker.observe(4),
+        Judgement::RefreshSnapshot { missed: Some(2) }
+    );
     assert!(tracker.is_stale());
     assert_eq!(tracker.gaps(), 1);
 }
@@ -45,7 +48,10 @@ fn a_contiguous_event_after_a_gap_is_applied_and_the_picture_stays_known_stale()
     // where I am; my picture is incomplete until the snapshot arrives" — and the flag is what says the second half.
     let mut tracker = SequenceTracker::new();
     tracker.observe(1);
-    assert!(matches!(tracker.observe(3), Judgement::RefreshSnapshot { .. }));
+    assert!(matches!(
+        tracker.observe(3),
+        Judgement::RefreshSnapshot { .. }
+    ));
     assert!(tracker.is_stale());
 
     assert_eq!(tracker.observe(4), Judgement::Apply);
@@ -90,7 +96,9 @@ fn a_gap_exactly_at_the_cap_is_counted_and_one_beyond_it_is_not() {
     tracker.observe(1);
     assert_eq!(
         tracker.observe(u64::from(MAX_COUNTED_GAP) + 1),
-        Judgement::RefreshSnapshot { missed: Some(MAX_COUNTED_GAP - 1) }
+        Judgement::RefreshSnapshot {
+            missed: Some(MAX_COUNTED_GAP - 1)
+        }
     );
 
     // One further and the gap is exactly the cap, which is still reported.
@@ -98,7 +106,9 @@ fn a_gap_exactly_at_the_cap_is_counted_and_one_beyond_it_is_not() {
     tracker.observe(1);
     assert_eq!(
         tracker.observe(u64::from(MAX_COUNTED_GAP) + 2),
-        Judgement::RefreshSnapshot { missed: Some(MAX_COUNTED_GAP) }
+        Judgement::RefreshSnapshot {
+            missed: Some(MAX_COUNTED_GAP)
+        }
     );
 
     // One beyond that and the size is not worth a number.
@@ -116,7 +126,10 @@ fn a_gap_from_the_buses_first_event_is_counted() {
     // difference — and getting that wrong is a report that is off by one for every subscriber that attaches late.
     let mut tracker = SequenceTracker::new();
     tracker.observe(1_000);
-    assert_eq!(tracker.observe(1_003), Judgement::RefreshSnapshot { missed: Some(2) });
+    assert_eq!(
+        tracker.observe(1_003),
+        Judgement::RefreshSnapshot { missed: Some(2) }
+    );
 }
 
 #[test]
@@ -156,6 +169,10 @@ fn the_tracker_and_the_bus_agree_about_what_a_subscriber_saw() {
             judgements.push(tracker.observe(emitted));
         }
     }
-    assert!(judgements.iter().all(|judgement| *judgement == Judgement::Apply));
+    assert!(
+        judgements
+            .iter()
+            .all(|judgement| *judgement == Judgement::Apply)
+    );
     assert!(!tracker.is_stale());
 }

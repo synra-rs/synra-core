@@ -163,5 +163,3 @@ pub fn serve_stream(mut stream: Stream, kernel: &impl crate::Kernel) -> Result<(
         }
     }
 }
-
-

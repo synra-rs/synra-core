@@ -6,9 +6,16 @@ fn a_long_value_is_truncated_with_its_original_length() {
     let long = "x".repeat(100);
     let redacted = redactor.value("peer", &long);
 
-    assert_eq!(redacted.decision, Redaction::Truncated { original_len: 100 });
+    assert_eq!(
+        redacted.decision,
+        Redaction::Truncated { original_len: 100 }
+    );
     // Sixteen kept characters, then the marker and the length.
-    assert!(redacted.text.starts_with(&"x".repeat(16)), "{}", redacted.text);
+    assert!(
+        redacted.text.starts_with(&"x".repeat(16)),
+        "{}",
+        redacted.text
+    );
     assert!(redacted.text.contains("len=100"), "{}", redacted.text);
     // And the value is no longer present in full.
     assert!(!redacted.text.contains(&long));
@@ -19,10 +26,18 @@ fn a_value_exactly_at_the_cap_is_untouched() {
     // The boundary is inclusive, so a cap of 16 keeps a 16-character value intact.
     let redactor = Redactor::with_max_value_len(16);
     let exact = "y".repeat(16);
-    assert_eq!(redactor.value("peer", &exact).decision, Redaction::Untouched);
+    assert_eq!(
+        redactor.value("peer", &exact).decision,
+        Redaction::Untouched
+    );
 
     let one_more = "y".repeat(17);
-    assert!(redactor.value("peer", &one_more).decision.withheld_something());
+    assert!(
+        redactor
+            .value("peer", &one_more)
+            .decision
+            .withheld_something()
+    );
 }
 
 #[test]

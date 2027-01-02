@@ -1,6 +1,6 @@
 use serde::{Deserialize, Serialize};
 use synra_protocol::envelope::{Envelope, EnvelopeError, OutboundSpec};
-use synra_protocol::event::{builtin, EventName};
+use synra_protocol::event::{EventName, builtin};
 use synra_protocol::ids::{DeviceId, TraceId};
 
 /// The media type `--text` sends.

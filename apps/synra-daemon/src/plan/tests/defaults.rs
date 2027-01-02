@@ -1,6 +1,9 @@
+use super::super::{
+    DATA_DIR_VAR, DEFAULT_DISCOVERY_PORT, DEFAULT_LISTEN_PORT, DaemonOptions, PlanError,
+    data_root_from,
+};
 use std::path::PathBuf;
 use synra_store::PathError;
-use super::super::{DaemonOptions, PlanError, DATA_DIR_VAR, DEFAULT_DISCOVERY_PORT, DEFAULT_LISTEN_PORT, data_root_from};
 
 #[test]
 fn the_default_root_follows_the_same_variable_the_cli_does() {

@@ -66,8 +66,7 @@ mod tests {
                 attempts += 1;
                 if attempts < 3 {
                     Err("the listener was busy".to_owned())
-                }
-                else {
+                } else {
                     Ok(42)
                 }
             },
@@ -86,7 +85,10 @@ mod tests {
             |_| {},
         );
         assert_eq!(failed, Err("still gone".to_owned()));
-        assert_eq!(attempts, 3, "a permanent failure stops at the bound, not at one attempt");
+        assert_eq!(
+            attempts, 3,
+            "a permanent failure stops at the bound, not at one attempt"
+        );
     }
 
     #[test]
@@ -114,6 +116,10 @@ mod tests {
             |_| Err::<(), _>("no".to_owned()),
             |index| pauses.push(index),
         );
-        assert_eq!(pauses, vec![0, 1], "the last failure is not followed by a pause");
+        assert_eq!(
+            pauses,
+            vec![0, 1],
+            "the last failure is not followed by a pause"
+        );
     }
 }

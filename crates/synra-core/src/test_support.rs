@@ -13,7 +13,10 @@ use crate::identity::Identity;
 use crate::peer::{Flags, LocalPeer};
 
 pub(crate) fn temp_dir(tag: &str) -> TempDir {
-    Builder::new().prefix(tag).tempdir().expect("a unique directory per test")
+    Builder::new()
+        .prefix(tag)
+        .tempdir()
+        .expect("a unique directory per test")
 }
 
 pub(crate) fn file(dir: &TempDir, name: &str, bytes: &[u8]) -> PathBuf {

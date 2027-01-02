@@ -36,15 +36,26 @@ fn every_capability_has_a_human_description() {
 
     // A wildcard grant reads as unlimited, in words.
     let any_host = Capability::parse("network:fetch:**").expect("valid");
-    assert!(any_host.describe().contains("any website"), "{}", any_host.describe());
+    assert!(
+        any_host.describe().contains("any website"),
+        "{}",
+        any_host.describe()
+    );
 }
 
 #[test]
 fn display_and_parse_round_trip() {
-    for text in ["log:debug", "network:fetch:api.github.com:POST", "fs:read:/data/**"] {
+    for text in [
+        "log:debug",
+        "network:fetch:api.github.com:POST",
+        "fs:read:/data/**",
+    ] {
         let capability = Capability::parse(text).expect("valid");
         assert_eq!(capability.to_string(), text);
-        assert_eq!(Capability::parse(&capability.to_string()).expect("re-parses"), capability);
+        assert_eq!(
+            Capability::parse(&capability.to_string()).expect("re-parses"),
+            capability
+        );
     }
 
     assert!(Capability::parse(&Capability::parse("ui:page").expect("valid").to_string()).is_ok());
@@ -56,8 +67,14 @@ fn the_legacy_clipboard_spelling_is_recognised_and_corrected() {
     // `platform:read-clipboard`; the documentation used the nested spelling, so a manifest written from it declared a
     // permission the gate never checked. `canonical_spelling` is what the manifest reader and the store migration use to
     // turn one into the other — and a capability that is already canonical is left alone.
-    assert_eq!(crate::canonical_spelling("platform:clipboard:read"), Some("platform:read-clipboard"));
-    assert_eq!(crate::canonical_spelling("platform:clipboard:write"), Some("platform:write-clipboard"));
+    assert_eq!(
+        crate::canonical_spelling("platform:clipboard:read"),
+        Some("platform:read-clipboard")
+    );
+    assert_eq!(
+        crate::canonical_spelling("platform:clipboard:write"),
+        Some("platform:write-clipboard")
+    );
     assert_eq!(crate::canonical_spelling("platform:read-clipboard"), None);
     assert_eq!(crate::canonical_spelling("platform:write-clipboard"), None);
     assert_eq!(crate::canonical_spelling("platform:open-url"), None);

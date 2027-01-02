@@ -4,8 +4,8 @@ use crate::ids::DeviceId;
 use crate::limits;
 use crate::session::PlatformKind;
 
-use super::{Agreed, Feature, negotiate};
 use super::hello::{HelloAck, RefusalReason};
+use super::{Agreed, Feature, negotiate};
 
 /// What the dialer does next, once a reply has been checked.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -45,7 +45,6 @@ pub fn next_step(ack: &HelloAck, ours: &[Feature], required: &[Feature]) -> Next
 
     NextStep::Established(agreed)
 }
-
 
 /// Replay protection for handshakes.
 ///
@@ -87,7 +86,10 @@ impl SequenceGuard {
     /// [`ReplayError`] when the value is not newer than one already seen.
     pub const fn accept(&mut self, sequence: u64) -> Result<(), ReplayError> {
         if sequence <= self.seen {
-            return Err(ReplayError { sequence, seen: self.seen });
+            return Err(ReplayError {
+                sequence,
+                seen: self.seen,
+            });
         }
         self.seen = sequence;
         Ok(())
@@ -138,7 +140,9 @@ impl HandshakeBudget {
     /// A description if any phase has no limit.
     pub const fn validate(&self) -> Result<(), &'static str> {
         if self.await_hello.is_zero() || self.await_ack.is_zero() || self.await_pairing.is_zero() {
-            return Err("every handshake phase needs a non-zero limit, or a quiet peer holds a slot");
+            return Err(
+                "every handshake phase needs a non-zero limit, or a quiet peer holds a slot",
+            );
         }
         Ok(())
     }
@@ -158,5 +162,3 @@ pub struct LinkAgreement {
     /// Whether the pairing was already current.
     pub paired: bool,
 }
-
-

@@ -1,6 +1,6 @@
-use std::path::PathBuf;
 use super::super::{BuildError, BuildPlan, Step};
 use super::Cleanup;
+use std::path::PathBuf;
 
 #[test]
 fn a_plan_reports_what_is_missing() {

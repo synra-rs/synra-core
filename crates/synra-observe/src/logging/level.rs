@@ -49,7 +49,9 @@ impl LogLevel {
             "warn" | "warning" => Ok(Self::Warn),
             "error" => Ok(Self::Error),
             "off" | "none" => Ok(Self::Off),
-            _ => Err(UnknownLevel { name: name.to_owned() }),
+            _ => Err(UnknownLevel {
+                name: name.to_owned(),
+            }),
         }
     }
 

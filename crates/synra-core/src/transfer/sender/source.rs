@@ -55,9 +55,7 @@ impl Source {
             return Err(failure(Path::new("selection"), "expected a display name"));
         }
         let source = Self::new(file, label)?;
-        if source.len != expected_size
-            || block_count(expected_size, DEFAULT_CHUNK_SIZE).is_err()
-        {
+        if source.len != expected_size || block_count(expected_size, DEFAULT_CHUNK_SIZE).is_err() {
             return Err(failure(label, "invalid selected file length"));
         }
         Ok(source)
@@ -98,7 +96,11 @@ impl Source {
         Ok(ObjectDigest::from_hasher(hasher))
     }
 
-    pub(super) fn read_into(&self, block: &Block, bytes: &mut Vec<u8>) -> Result<(), TransferError> {
+    pub(super) fn read_into(
+        &self,
+        block: &Block,
+        bytes: &mut Vec<u8>,
+    ) -> Result<(), TransferError> {
         bytes.resize(block.len as usize, 0);
         {
             let mut file = self.file.lock();

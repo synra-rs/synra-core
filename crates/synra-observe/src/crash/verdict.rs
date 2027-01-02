@@ -50,11 +50,16 @@ impl StartupVerdict {
     pub fn explain(&self) -> String {
         match self {
             Self::Clean => "no recent crash".to_owned(),
-            Self::Crashed { recent_count, latest } => format!(
+            Self::Crashed {
+                recent_count,
+                latest,
+            } => format!(
                 "the application exited unexpectedly {recent_count} time(s); last: {}",
                 latest.summary()
             ),
-            Self::SafeMode { location, count, .. } => format!(
+            Self::SafeMode {
+                location, count, ..
+            } => format!(
                 "it crashed {count} times at {location}; starting without plugins so this can be fixed"
             ),
         }

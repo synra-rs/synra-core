@@ -11,8 +11,7 @@ fn a_temporary_increase_expires_on_its_own() {
         let seconds = offset_for_clock.load(Ordering::Relaxed);
         if seconds >= 0 {
             base + core::time::Duration::from_secs(seconds as u64)
-        }
-        else {
+        } else {
             base - core::time::Duration::from_secs(seconds.unsigned_abs())
         }
     });
@@ -26,12 +25,22 @@ fn a_temporary_increase_expires_on_its_own() {
     assert_eq!(verbosity.remaining(), Some(VERBOSE_WINDOW));
 
     // Just inside the window.
-    offset.store(i64::try_from(VERBOSE_WINDOW.as_secs()).expect("small") - 1, Ordering::Relaxed);
+    offset.store(
+        i64::try_from(VERBOSE_WINDOW.as_secs()).expect("small") - 1,
+        Ordering::Relaxed,
+    );
     assert_eq!(verbosity.effective(), LogLevel::Debug);
 
     // Past it.
-    offset.store(i64::try_from(VERBOSE_WINDOW.as_secs()).expect("small") + 1, Ordering::Relaxed);
-    assert_eq!(verbosity.effective(), LogLevel::Info, "the override must lapse");
+    offset.store(
+        i64::try_from(VERBOSE_WINDOW.as_secs()).expect("small") + 1,
+        Ordering::Relaxed,
+    );
+    assert_eq!(
+        verbosity.effective(),
+        LogLevel::Info,
+        "the override must lapse"
+    );
     assert!(!verbosity.is_raised());
     assert_eq!(verbosity.remaining(), None);
 }
@@ -70,5 +79,9 @@ fn raising_again_replaces_the_previous_deadline() {
     let verbosity = Verbosity::new(LogLevel::Info);
     verbosity.raise_for_a_while(LogLevel::Debug);
     verbosity.raise_for_a_while(LogLevel::Trace);
-    assert_eq!(verbosity.effective(), LogLevel::Trace, "the latest request wins");
+    assert_eq!(
+        verbosity.effective(),
+        LogLevel::Trace,
+        "the latest request wins"
+    );
 }

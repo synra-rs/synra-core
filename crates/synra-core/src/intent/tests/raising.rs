@@ -1,6 +1,6 @@
-use synra_protocol::ids::{DeviceId, RequestId};
 use super::super::types::{Choice, IntentSource, IntentState};
-use super::{NOW, plugin, share, board};
+use super::{NOW, board, plugin, share};
+use synra_protocol::ids::{DeviceId, RequestId};
 
 #[test]
 fn a_share_starts_matching_with_a_deadline() {
@@ -10,8 +10,15 @@ fn a_share_starts_matching_with_a_deadline() {
 
     let intent = board.get(id).expect("the intent is on the board");
     match &intent.state {
-        IntentState::Matching { deadline_ms, candidates } => {
-            assert_eq!(*deadline_ms, NOW + 1, "the deadline is the window, not a guess");
+        IntentState::Matching {
+            deadline_ms,
+            candidates,
+        } => {
+            assert_eq!(
+                *deadline_ms,
+                NOW + 1,
+                "the deadline is the window, not a guess"
+            );
             assert!(candidates.is_empty(), "nothing has answered yet");
         }
         other => panic!("expected matching, got {other:?}"),
@@ -33,7 +40,11 @@ fn a_direct_source_needs_no_matching_at_all() {
     let (id, _trace, _created) = board.raise(source, Choice::Automatic, None, None, NOW);
 
     match &board.get(id).expect("on the board").state {
-        IntentState::Dispatching { candidate, target: where_to, .. } => {
+        IntentState::Dispatching {
+            candidate,
+            target: where_to,
+            ..
+        } => {
             assert_eq!(candidate.planned.action, "open");
             assert_eq!(*where_to, target);
         }
@@ -49,13 +60,23 @@ fn a_repeated_request_is_the_same_intent_rather_than_a_second_one() {
     let origin = DeviceId::new();
     let request = RequestId::new();
 
-    let (first, trace, created) = board.raise(share(), Choice::Automatic, Some(origin), Some(request), NOW);
-    let (second, again, raised_again) = board.raise(share(), Choice::Automatic, Some(origin), Some(request), NOW + 5);
+    let (first, trace, created) =
+        board.raise(share(), Choice::Automatic, Some(origin), Some(request), NOW);
+    let (second, again, raised_again) = board.raise(
+        share(),
+        Choice::Automatic,
+        Some(origin),
+        Some(request),
+        NOW + 5,
+    );
 
     assert!(created, "the first request raises an intent");
     assert!(!raised_again, "the second must not");
     assert_eq!(first, second);
-    assert_eq!(trace, again, "a retry keeps the trace, which is what makes a log of it one story");
+    assert_eq!(
+        trace, again,
+        "a retry keeps the trace, which is what makes a log of it one story"
+    );
     assert_eq!(board.len(), 1, "and the board holds one intent, not two");
 }
 
@@ -65,8 +86,20 @@ fn the_same_request_id_from_another_device_is_another_request() {
     // would let one device's retry suppress another device's share.
     let mut board = board();
     let request = RequestId::new();
-    let (first, _, _) = board.raise(share(), Choice::Automatic, Some(DeviceId::new()), Some(request), NOW);
-    let (second, _, created) = board.raise(share(), Choice::Automatic, Some(DeviceId::new()), Some(request), NOW);
+    let (first, _, _) = board.raise(
+        share(),
+        Choice::Automatic,
+        Some(DeviceId::new()),
+        Some(request),
+        NOW,
+    );
+    let (second, _, created) = board.raise(
+        share(),
+        Choice::Automatic,
+        Some(DeviceId::new()),
+        Some(request),
+        NOW,
+    );
 
     assert!(created);
     assert_ne!(first, second);
@@ -82,5 +115,8 @@ fn a_request_can_be_recalled_while_it_is_still_live() {
 
     let recalled = board.recall(origin, request).expect("it is on the board");
     assert_eq!(recalled.id, id);
-    assert!(board.recall(origin, RequestId::new()).is_none(), "an unknown request is not recalled");
+    assert!(
+        board.recall(origin, RequestId::new()).is_none(),
+        "an unknown request is not recalled"
+    );
 }

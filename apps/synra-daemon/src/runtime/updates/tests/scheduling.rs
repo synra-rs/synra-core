@@ -1,11 +1,11 @@
+use super::super::{check_all, start};
+use super::{Registry, configure, installed, signed_source};
+use parking_lot::Mutex;
 use std::sync::Arc;
 use std::sync::atomic::Ordering;
 use std::time::Duration;
 use synra_core::plugin_updates::CHECK_EVERY_MS;
 use synra_core::supervisor::{Cancellation, Supervisor};
-use super::{Registry, configure, installed, signed_source};
-use super::super::{check_all, start};
-use parking_lot::Mutex;
 
 #[test]
 fn failed_downloads_back_off_across_restart_and_preserve_the_installed_version() {

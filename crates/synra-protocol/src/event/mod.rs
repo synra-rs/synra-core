@@ -49,8 +49,8 @@ pub const MAX_EVENT_NAME_LEN: usize = 240;
 /// — without a number it would believe. A *reported* count of four billion says nothing.
 pub const MAX_COUNTED_GAP: u32 = 1_000;
 
-mod name;
 mod catalog;
+mod name;
 
 pub use catalog::*;
 pub use name::*;

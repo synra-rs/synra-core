@@ -1,6 +1,6 @@
-use crate::paths::PathError;
 use super::super::{CACHE, FILES, PluginDataRoot, SandboxMeta};
 use super::{Fixture, unique_suffix};
+use crate::paths::PathError;
 
 #[test]
 fn measuring_counts_both_subdirectories() {

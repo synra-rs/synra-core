@@ -283,8 +283,8 @@ impl Default for SessionId {
     }
 }
 
-mod trace;
 mod plugin;
+mod trace;
 
 pub use plugin::{PluginId, PluginSlug};
 pub use trace::TraceId;

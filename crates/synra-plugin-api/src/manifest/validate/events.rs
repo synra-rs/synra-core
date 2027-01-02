@@ -55,7 +55,9 @@ impl Manifest {
             let acceptable = known
                 || (namespace && synra_protocol::inbound::HandlePattern::parse(entry).is_ok());
             if !acceptable {
-                return Err(ManifestError::BadHandle { event: handle.event.clone() });
+                return Err(ManifestError::BadHandle {
+                    event: handle.event.clone(),
+                });
             }
         }
         Ok(())

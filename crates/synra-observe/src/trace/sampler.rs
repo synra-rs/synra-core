@@ -55,7 +55,10 @@ impl Sampler {
     /// A sampler with the given rate, for a test or a verbose mode.
     #[must_use]
     pub fn with_rate_ppm(base_rate_ppm: u32) -> Self {
-        Self { base_rate_ppm, ..Self::new() }
+        Self {
+            base_rate_ppm,
+            ..Self::new()
+        }
     }
 
     /// A sampler that records everything.

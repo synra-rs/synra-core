@@ -20,10 +20,14 @@ fn a_hello_missing_essentials_is_refused() {
     /// Mutates one field of a hello, so a table of negative cases can be one loop.
     type Mutate = fn(&mut Hello);
     let cases: &[(&str, Mutate)] = &[
-        ("nil device", |h| h.device_id = DeviceId::from_uuid(uuid::Uuid::nil())),
+        ("nil device", |h| {
+            h.device_id = DeviceId::from_uuid(uuid::Uuid::nil())
+        }),
         ("zero nonce", |h| h.nonce = SessionNonce(0)),
         ("blank name", |h| h.display_name = "  ".to_owned()),
-        ("long name", |h| h.display_name = "x".repeat(Hello::MAX_DISPLAY_NAME + 1)),
+        ("long name", |h| {
+            h.display_name = "x".repeat(Hello::MAX_DISPLAY_NAME + 1)
+        }),
         ("blank version", |h| h.app_version = String::new()),
     ];
 

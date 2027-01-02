@@ -30,7 +30,7 @@ mod types;
 
 pub use graph::DependencyGraph;
 pub use pipeline::verify;
-pub use types::{host_world, Candidate, HostFacts, Report, Stage, Step, Verdict, VerifyError};
+pub use types::{Candidate, HostFacts, Report, Stage, Step, Verdict, VerifyError, host_world};
 
 #[cfg(test)]
 pub(crate) use crate::host_surface;

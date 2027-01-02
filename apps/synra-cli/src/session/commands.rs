@@ -2,7 +2,7 @@ use crate::args::{Cli, Command};
 use synra_control::{Client, Request};
 use synra_store::Paths;
 
-use super::{data_root, doctor_outcome, CommandOutcome};
+use super::{CommandOutcome, data_root, doctor_outcome};
 
 /// Runs a command.
 ///
@@ -18,12 +18,12 @@ pub fn dispatch(cli: &Cli) -> CommandOutcome {
     // `--follow` never reaches here: it prints as lines arrive rather than returning one outcome, and `main` sends it to
     // [`follow`] before dispatch. That is a deliberate exception to the "return lines, let the caller print" rule — a
     // stream has no end to return.
-    let question =
-        match crate::channel::question_for(&cli.command, cli.output, || plugin_request(&cli.command))
-        {
-            Some(question) => question,
-            None => {
-                return match &cli.command {
+    let question = match crate::channel::question_for(&cli.command, cli.output, || {
+        plugin_request(&cli.command)
+    }) {
+        Some(question) => question,
+        None => {
+            return match &cli.command {
                     Command::Doctor(args) => doctor_outcome(cli.output, args),
                     // ★ `db` reads the database directly, and did not.
                     //
@@ -51,8 +51,8 @@ pub fn dispatch(cli: &Cli) -> CommandOutcome {
                         "this command needs a running kernel, and none is reachable".to_owned(),
                     ),
                 };
-            }
-        };
+        }
+    };
 
     match Client::connect(&data_root()) {
         Ok(mut client) => crate::channel::ask(&question, &mut client),
@@ -108,7 +108,10 @@ pub fn follow_in(
         }
     };
     // The tail comes from the kernel, because asking it is also what raises the daemon's level for `--verbose`.
-    let question = crate::channel::Question { request, shape: crate::channel::Shape::Prose };
+    let question = crate::channel::Question {
+        request,
+        shape: crate::channel::Shape::Prose,
+    };
     match crate::channel::ask(&question, &mut client) {
         CommandOutcome::Lines(lines) => {
             for line in lines {
@@ -151,13 +154,15 @@ pub(crate) fn plugin_request(command: &Command) -> Option<Request> {
     match &args.action {
         PluginAction::Publisher { action } => Some(match action {
             PublisherAction::List => Request::PluginPublishers,
-            PublisherAction::Decide { publisher_id, fingerprint, trust } => {
-                Request::PluginPublisherDecide {
-                    publisher_id: publisher_id.clone(),
-                    fingerprint: fingerprint.clone(),
-                    trust: trust.clone(),
-                }
-            }
+            PublisherAction::Decide {
+                publisher_id,
+                fingerprint,
+                trust,
+            } => Request::PluginPublisherDecide {
+                publisher_id: publisher_id.clone(),
+                fingerprint: fingerprint.clone(),
+                trust: trust.clone(),
+            },
         }),
         PluginAction::Registry { urls, clear } => Some(Request::PluginRegistry {
             urls: if *clear {
@@ -168,7 +173,9 @@ pub(crate) fn plugin_request(command: &Command) -> Option<Request> {
                 Some(urls.clone())
             },
         }),
-        PluginAction::Policy { policy } => Some(Request::PluginUpdatePolicy { policy: policy.clone() }),
+        PluginAction::Policy { policy } => Some(Request::PluginUpdatePolicy {
+            policy: policy.clone(),
+        }),
         PluginAction::Check { plugin_id } => Some(Request::PluginCheckUpdates {
             plugin_id: plugin_id.clone(),
         }),
@@ -177,9 +184,9 @@ pub(crate) fn plugin_request(command: &Command) -> Option<Request> {
             version: version.clone(),
         }),
         PluginAction::List { .. } => Some(Request::Plugins),
-        PluginAction::Search { package } => {
-            Some(Request::CatalogSearch { package: package.clone() })
-        }
+        PluginAction::Search { package } => Some(Request::CatalogSearch {
+            package: package.clone(),
+        }),
         // ★ These two did nothing at all, and said so wrongly.
         //
         // Every action but `list` answered `None`, and a `None` from here makes the CLI report "this command needs a
@@ -202,9 +209,10 @@ pub(crate) fn plugin_request(command: &Command) -> Option<Request> {
                 package: source.clone(),
                 version: version.clone(),
             }
-        }
-        else {
-            Request::PluginInstall { path: source.clone() }
+        } else {
+            Request::PluginInstall {
+                path: source.clone(),
+            }
         }),
         // ★ Reinstalling is a sequence of installs, not one request: the container's list is read here and each source is
         // sent to the kernel in turn. It is handled in `dispatch` before this mapping is asked, because `Question` holds
@@ -240,7 +248,11 @@ pub(crate) fn registry_reference(source: &str) -> bool {
     if std::path::Path::new(source).exists() {
         return false;
     }
-    if source.starts_with('.') || source.starts_with('/') || source.contains(":/") || source.contains(":\\") {
+    if source.starts_with('.')
+        || source.starts_with('/')
+        || source.contains(":/")
+        || source.contains(":\\")
+    {
         return false;
     }
     source.starts_with('@') || !source.contains(['/', '\\'])

@@ -44,14 +44,20 @@ pub fn links_in(markdown: &str) -> Vec<Link> {
 fn split_target(raw: &str, line: usize) -> Link {
     let trimmed = raw.trim().trim_matches(|c| c == '<' || c == '>');
     // A title after the target — `(path "Title")` — is not part of the path.
-    let without_title = trimmed.split_once('"').map_or(trimmed, |(before, _)| before.trim());
+    let without_title = trimmed
+        .split_once('"')
+        .map_or(trimmed, |(before, _)| before.trim());
     match without_title.split_once('#') {
         Some((target, anchor)) => Link {
             target: target.to_owned(),
             anchor: (!anchor.is_empty()).then(|| anchor.to_owned()),
             line,
         },
-        None => Link { target: without_title.to_owned(), anchor: None, line },
+        None => Link {
+            target: without_title.to_owned(),
+            anchor: None,
+            line,
+        },
     }
 }
 

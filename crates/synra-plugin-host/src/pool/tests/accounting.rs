@@ -10,7 +10,10 @@ fn a_stopped_pool_refuses_and_drops_its_instances() {
     assert!(!pool.is_running());
     assert_eq!(pool.live(), 0);
 
-    assert!(matches!(pool.acquire(None, 1), Err(PoolRefusal::NotRunning)));
+    assert!(matches!(
+        pool.acquire(None, 1),
+        Err(PoolRefusal::NotRunning)
+    ));
     // And starting it again works.
     pool.start();
     assert!(pool.acquire(None, 2).is_ok());
@@ -73,7 +76,10 @@ fn a_busy_instance_is_never_evicted() {
     let pool = stateless(4).with_recycling(1_000, Duration::from_millis(100));
     let _handle = pool.acquire(None, 0).expect("acquires");
 
-    assert!(pool.evict_idle(1_000_000).is_empty(), "a busy instance was evicted");
+    assert!(
+        pool.evict_idle(1_000_000).is_empty(),
+        "a busy instance was evicted"
+    );
     assert_eq!(pool.live(), 1);
 }
 
@@ -85,7 +91,10 @@ fn an_eviction_does_not_release_a_handle_twice() {
     assert_eq!(pool.evict_idle(100), vec![handle]);
 
     // The swept handle is no longer the pool's, so releasing it is refused rather than creating a phantom record.
-    assert!(matches!(pool.release(handle, 101), Err(PoolRefusal::UnknownInstance { .. })));
+    assert!(matches!(
+        pool.release(handle, 101),
+        Err(PoolRefusal::UnknownInstance { .. })
+    ));
 }
 
 #[test]
@@ -141,7 +150,10 @@ fn a_pool_survives_being_asked_for_more_than_its_quota_repeatedly() {
 fn a_quota_of_zero_refuses_immediately() {
     // A configuration that allows no instances must refuse rather than create one anyway.
     let pool = stateless(0);
-    assert!(matches!(pool.acquire(None, 0), Err(PoolRefusal::Exhausted { limit: 0, .. })));
+    assert!(matches!(
+        pool.acquire(None, 0),
+        Err(PoolRefusal::Exhausted { limit: 0, .. })
+    ));
     assert_eq!(pool.live(), 0);
 }
 
@@ -160,8 +172,15 @@ fn a_pool_report_survives_a_round_trip() {
 #[test]
 fn pool_refusals_explain_themselves() {
     let refusals = [
-        PoolRefusal::Exhausted { limit: 2, retry_after_ms: 50 },
-        PoolRefusal::NoAffinity { conversation: "c".to_owned(), live: 1, limit: 1 },
+        PoolRefusal::Exhausted {
+            limit: 2,
+            retry_after_ms: 50,
+        },
+        PoolRefusal::NoAffinity {
+            conversation: "c".to_owned(),
+            live: 1,
+            limit: 1,
+        },
         PoolRefusal::NotRunning,
         PoolRefusal::UnknownInstance { handle: 7 },
     ];

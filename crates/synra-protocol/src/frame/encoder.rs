@@ -2,7 +2,9 @@
 
 use bytes::{BufMut, Bytes, BytesMut};
 
-use super::{Frame, FrameBody, FrameError, FrameKind, MAX_CHUNK_LEN, MAX_FRAME_LEN, FRAME_HEADER_LEN};
+use super::{
+    FRAME_HEADER_LEN, Frame, FrameBody, FrameError, FrameKind, MAX_CHUNK_LEN, MAX_FRAME_LEN,
+};
 
 /// Encodes frames.
 ///
@@ -109,20 +111,26 @@ fn validate_for_encode(frame: &Frame) -> Result<usize, FrameError> {
     if let FrameBody::Chunk(chunk) = &frame.body
         && chunk.data.len() > MAX_CHUNK_LEN
     {
-        return Err(FrameError::ChunkTooLarge { len: chunk.data.len(), max: MAX_CHUNK_LEN });
+        return Err(FrameError::ChunkTooLarge {
+            len: chunk.data.len(),
+            max: MAX_CHUNK_LEN,
+        });
     }
 
-    let total = FRAME_HEADER_LEN
-        .checked_add(frame.body.len())
-        .ok_or(FrameError::EncodeTooLarge { len: usize::MAX, max: MAX_FRAME_LEN })?;
+    let total =
+        FRAME_HEADER_LEN
+            .checked_add(frame.body.len())
+            .ok_or(FrameError::EncodeTooLarge {
+                len: usize::MAX,
+                max: MAX_FRAME_LEN,
+            })?;
 
     if total > MAX_FRAME_LEN as usize {
-        return Err(FrameError::EncodeTooLarge { len: total, max: MAX_FRAME_LEN });
+        return Err(FrameError::EncodeTooLarge {
+            len: total,
+            max: MAX_FRAME_LEN,
+        });
     }
 
     Ok(total)
 }
-
-
-
-

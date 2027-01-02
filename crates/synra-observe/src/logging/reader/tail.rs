@@ -67,10 +67,13 @@ pub fn tail(directory: &Path, lines: usize, verbose: bool, trace: Option<&str>) 
     let active = path_in(directory);
     let source = if active.is_file() {
         active
-    }
-    else {
+    } else {
         let Some(newest) = newest_file(directory) else {
-            return LogTail { lines: Vec::new(), source: None, matched: 0 };
+            return LogTail {
+                lines: Vec::new(),
+                source: None,
+                matched: 0,
+            };
         };
         newest
     };
@@ -78,14 +81,25 @@ pub fn tail(directory: &Path, lines: usize, verbose: bool, trace: Option<&str>) 
         // Unreadable is reported as "nothing to read" rather than as an error, because the caller's next step is the
         // same either way and a diagnostic bundle must not fail over a log it could not include — the omission list is
         // where that gets said.
-        return LogTail { lines: Vec::new(), source: Some(source), matched: 0 };
+        return LogTail {
+            lines: Vec::new(),
+            source: Some(source),
+            matched: 0,
+        };
     };
 
-    let current: Vec<&str> = text.lines().filter(|line| keep(line, verbose, trace)).collect();
+    let current: Vec<&str> = text
+        .lines()
+        .filter(|line| keep(line, verbose, trace))
+        .collect();
     let mut matched = current.len();
     let start = current.len().saturating_sub(lines);
-    let mut chosen: Vec<String> =
-        current.get(start..).unwrap_or(&[]).iter().map(|line| (*line).to_owned()).collect();
+    let mut chosen: Vec<String> = current
+        .get(start..)
+        .unwrap_or(&[])
+        .iter()
+        .map(|line| (*line).to_owned())
+        .collect();
     let mut needed = lines.saturating_sub(chosen.len());
 
     // ★ Only when the newest file is the active one: if `newest_file` selected a rotated file (the current one is absent
@@ -98,12 +112,19 @@ pub fn tail(directory: &Path, lines: usize, verbose: bool, trace: Option<&str>) 
             // A gap in the numbering is the ordinary case for a young installation: nothing older to read.
             break;
         };
-        let older_lines: Vec<&str> = text.lines().filter(|line| keep(line, verbose, trace)).collect();
+        let older_lines: Vec<&str> = text
+            .lines()
+            .filter(|line| keep(line, verbose, trace))
+            .collect();
         matched = matched.saturating_add(older_lines.len());
         let take = older_lines.len().min(needed);
         let from = older_lines.len().saturating_sub(take);
-        let mut older_chosen: Vec<String> =
-            older_lines.get(from..).unwrap_or(&[]).iter().map(|line| (*line).to_owned()).collect();
+        let mut older_chosen: Vec<String> = older_lines
+            .get(from..)
+            .unwrap_or(&[])
+            .iter()
+            .map(|line| (*line).to_owned())
+            .collect();
         // Older lines go in front: `.2` precedes `.1`, and both precede the active file.
         older_chosen.append(&mut chosen);
         chosen = older_chosen;
@@ -111,5 +132,9 @@ pub fn tail(directory: &Path, lines: usize, verbose: bool, trace: Option<&str>) 
         index = index.saturating_add(1);
     }
 
-    LogTail { lines: chosen, source: Some(source), matched }
+    LogTail {
+        lines: chosen,
+        source: Some(source),
+        matched,
+    }
 }

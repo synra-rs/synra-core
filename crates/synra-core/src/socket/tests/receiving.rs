@@ -1,10 +1,10 @@
+use super::super::SocketError;
+use super::{A, B, loopback};
+use crate::discovery::Absorbed;
+use crate::test_support::{announcement, device, host};
 use std::net::{Ipv4Addr, SocketAddr};
 use std::time::Duration;
 use synra_protocol::discovery::OfflineAnnouncement;
-use crate::discovery::Absorbed;
-use crate::test_support::{announcement, device, host};
-use super::super::SocketError;
-use super::{A, B, loopback};
 
 #[test]
 fn a_received_query_becomes_a_candidate_on_the_receiving_host() {

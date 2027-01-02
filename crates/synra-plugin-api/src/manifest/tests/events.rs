@@ -1,7 +1,7 @@
-use synra_protocol::PluginId;
 use super::super::error::ManifestError;
 use super::super::types::{Manifest, ManifestContext};
 use super::{MINIMAL, parse};
+use synra_protocol::PluginId;
 
 /// The minimal manifest with one event declared.
 fn with_event(name: &str) -> Manifest {

@@ -7,7 +7,10 @@ fn a_kernel_bootstraps_with_an_identity_a_store_and_an_empty_supervisor() {
     assert!(!kernel.identity().display_name.is_empty());
     assert_eq!(kernel.role(), NodeRole::Daemon);
     assert!(!kernel.is_started(), "bootstrap does not start the network");
-    assert!(kernel.supervisor().is_empty(), "nothing is registered until a role says what runs");
+    assert!(
+        kernel.supervisor().is_empty(),
+        "nothing is registered until a role says what runs"
+    );
     assert_eq!(kernel.supervisor().started_at_ms(), kernel.created_at_ms());
 }
 
@@ -22,7 +25,11 @@ fn bootstrapping_twice_over_one_store_keeps_one_identity() {
     let device_id = first.identity().device_id;
 
     let again = Kernel::open(&path, &KernelConfig::headless()).expect("a kernel");
-    assert_eq!(again.identity().device_id, device_id, "the identity is read back, not remade");
+    assert_eq!(
+        again.identity().device_id,
+        device_id,
+        "the identity is read back, not remade"
+    );
     assert_eq!(again.identity().display_name, first.identity().display_name);
     let _ = std::fs::remove_file(&path);
 }
@@ -67,7 +74,13 @@ fn the_two_configurations_name_their_own_roles_and_the_platform() {
     assert_eq!(KernelConfig::desktop().role, NodeRole::Desktop);
     assert!(KernelConfig::desktop().discovery);
     assert_eq!(KernelConfig::headless().role, NodeRole::Daemon);
-    assert!(!KernelConfig::headless().discovery, "a test wants no sockets");
+    assert!(
+        !KernelConfig::headless().discovery,
+        "a test wants no sockets"
+    );
     assert_eq!(KernelConfig::headless().platform, std::env::consts::OS);
-    assert_eq!(KernelConfig::headless().with_role(NodeRole::Cli).role, NodeRole::Cli);
+    assert_eq!(
+        KernelConfig::headless().with_role(NodeRole::Cli).role,
+        NodeRole::Cli
+    );
 }

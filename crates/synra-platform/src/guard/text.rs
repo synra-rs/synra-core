@@ -27,7 +27,11 @@ pub fn check_notification(title: &str, body: &str) -> Result<(), PlatformError> 
     for (field, text) in [("notification title", title), ("notification body", body)] {
         let len = text.chars().count();
         if len > MAX_NOTIFICATION_LEN {
-            return Err(PlatformError::TooLong { field, len, max: MAX_NOTIFICATION_LEN });
+            return Err(PlatformError::TooLong {
+                field,
+                len,
+                max: MAX_NOTIFICATION_LEN,
+            });
         }
     }
     Ok(())

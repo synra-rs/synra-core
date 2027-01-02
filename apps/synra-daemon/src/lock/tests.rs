@@ -1,4 +1,7 @@
-use super::{Claim, HEARTBEAT_INTERVAL_MS, HEARTBEAT_STALE_AFTER_MS, LOCK_FORMAT_VERSION, LockError, LockFile, LockOwner, decide};
+use super::{
+    Claim, HEARTBEAT_INTERVAL_MS, HEARTBEAT_STALE_AFTER_MS, LOCK_FORMAT_VERSION, LockError,
+    LockFile, LockOwner, decide,
+};
 
 fn owner(heartbeat_ms: u64) -> LockOwner {
     LockOwner {
@@ -11,7 +14,10 @@ fn owner(heartbeat_ms: u64) -> LockOwner {
 }
 
 fn file(heartbeat_ms: u64) -> LockFile {
-    LockFile { version: LOCK_FORMAT_VERSION, owner: owner(heartbeat_ms) }
+    LockFile {
+        version: LOCK_FORMAT_VERSION,
+        owner: owner(heartbeat_ms),
+    }
 }
 
 // ── A fresh directory ─────────────────────────────────────────────────────────────────────────
@@ -87,7 +93,11 @@ fn a_stale_heartbeat_is_reclaimed() {
         other => panic!("expected a reclaim, got {other:?}"),
     }
     assert!(claim.may_run());
-    assert_eq!(claim.refusal(), None, "a reclaim is not something to refuse");
+    assert_eq!(
+        claim.refusal(),
+        None,
+        "a reclaim is not something to refuse"
+    );
 }
 
 #[test]
@@ -110,7 +120,11 @@ fn a_heartbeat_from_the_future_is_live_rather_than_infinitely_old() {
     let from_the_future = file(u64::MAX);
     assert_eq!(from_the_future.owner.heartbeat_age_ms(0), 0);
     assert!(from_the_future.owner.is_live(0));
-    assert!(!decide(Some(&from_the_future), 0, "/lock").expect("decides").may_run());
+    assert!(
+        !decide(Some(&from_the_future), 0, "/lock")
+            .expect("decides")
+            .may_run()
+    );
 }
 
 #[test]
@@ -126,9 +140,14 @@ fn a_clock_that_has_not_moved_still_leaves_a_heartbeat_live() {
 fn a_lock_from_a_newer_build_is_refused_rather_than_ignored() {
     // A newer daemon may have changed what a claim means, and deciding from fields this build may be misreading is
     // the shape that produces two instances.
-    let newer = LockFile { version: LOCK_FORMAT_VERSION + 1, owner: owner(0) };
+    let newer = LockFile {
+        version: LOCK_FORMAT_VERSION + 1,
+        owner: owner(0),
+    };
     match decide(Some(&newer), 0, "/lock") {
-        Err(LockError::FromTheFuture { found, expected, .. }) => {
+        Err(LockError::FromTheFuture {
+            found, expected, ..
+        }) => {
             assert_eq!(found, LOCK_FORMAT_VERSION + 1);
             assert_eq!(expected, LOCK_FORMAT_VERSION);
         }
@@ -140,7 +159,10 @@ fn a_lock_from_a_newer_build_is_refused_rather_than_ignored() {
 fn a_lock_from_an_older_build_is_read() {
     // The shape has not changed, so an older claim is decidable — and refusing it would mean a user upgrading
     // could not start until they deleted a file.
-    let older = LockFile { version: 0, owner: owner(0) };
+    let older = LockFile {
+        version: 0,
+        owner: owner(0),
+    };
     assert!(decide(Some(&older), HEARTBEAT_STALE_AFTER_MS + 1, "/lock").is_ok());
 }
 
@@ -162,7 +184,10 @@ fn the_heartbeat_is_written_far_more_often_than_it_expires() {
     // daemon look dead under load, which is the failure that produces two instances. Ten missed beats is the floor
     // a reviewer should accept.
     let missed = HEARTBEAT_STALE_AFTER_MS / HEARTBEAT_INTERVAL_MS;
-    assert!(missed >= 10, "only {missed} beats are missed before a live owner looks dead");
+    assert!(
+        missed >= 10,
+        "only {missed} beats are missed before a live owner looks dead"
+    );
 }
 
 // ── Serialisation ─────────────────────────────────────────────────────────────────────────────
@@ -181,8 +206,15 @@ fn a_lock_round_trips_so_a_reader_gets_what_the_writer_meant() {
 #[test]
 fn lock_errors_explain_themselves() {
     let errors = [
-        LockError::Unreadable { path: "/lock".to_owned(), reason: "permission denied".to_owned() },
-        LockError::FromTheFuture { path: "/lock".to_owned(), found: 2, expected: 1 },
+        LockError::Unreadable {
+            path: "/lock".to_owned(),
+            reason: "permission denied".to_owned(),
+        },
+        LockError::FromTheFuture {
+            path: "/lock".to_owned(),
+            found: 2,
+            expected: 1,
+        },
     ];
     for error in errors {
         let text = error.to_string();

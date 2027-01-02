@@ -1,5 +1,5 @@
-use std::net::SocketAddr;
 use super::super::SocketError;
+use std::net::SocketAddr;
 
 #[test]
 fn every_error_explains_itself() {

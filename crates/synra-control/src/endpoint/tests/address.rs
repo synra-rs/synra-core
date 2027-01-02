@@ -1,7 +1,10 @@
-use std::path::{Path, PathBuf};
-use crate::ChannelError;
-use super::super::{Client, Listener, MAX_SOCKET_PATH_BYTES, REPLY_TIMEOUT, SOCKET_FILE_NAME, SocketError, check_bindable, socket_path};
+use super::super::{
+    Client, Listener, MAX_SOCKET_PATH_BYTES, REPLY_TIMEOUT, SOCKET_FILE_NAME, SocketError,
+    check_bindable, socket_path,
+};
 use super::TempDir;
+use crate::ChannelError;
+use std::path::{Path, PathBuf};
 
 #[test]
 fn the_socket_lives_beside_the_database() {
@@ -166,5 +169,8 @@ fn a_second_kernel_cannot_bind_while_the_first_is_listening() {
     let second = Listener::bind(dir.path());
     assert!(second.is_err(), "a second kernel bound the same socket");
     drop(first);
-    assert!(Listener::bind(dir.path()).is_ok(), "shutdown released the address");
+    assert!(
+        Listener::bind(dir.path()).is_ok(),
+        "shutdown released the address"
+    );
 }

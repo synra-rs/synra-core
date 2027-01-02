@@ -1,6 +1,6 @@
-use synra_plugin_api::publisher::PublisherTrustStore;
 use super::super::{DependencyGraph, Stage, VerifyError, verify};
 use super::Fixture;
+use synra_plugin_api::publisher::PublisherTrustStore;
 
 #[test]
 fn a_dependency_cycle_stops_at_that_step_and_names_the_cycle() {
@@ -26,13 +26,17 @@ fn a_dependency_cycle_stops_at_that_step_and_names_the_cycle() {
 fn a_graph_without_a_cycle_passes() {
     let mut fixture = Fixture::new();
     let mut graph = DependencyGraph::new();
-    graph.set("@acme/hello".to_owned(), vec!["@acme/a".to_owned(), "@acme/b".to_owned()]);
+    graph.set(
+        "@acme/hello".to_owned(),
+        vec!["@acme/a".to_owned(), "@acme/b".to_owned()],
+    );
     graph.set("@acme/a".to_owned(), vec!["@acme/c".to_owned()]);
     graph.set("@acme/b".to_owned(), vec!["@acme/c".to_owned()]);
     graph.set("@acme/c".to_owned(), Vec::new());
     fixture.graph = graph;
 
-    let report = verify(&fixture.candidate(None, false), &PublisherTrustStore::new()).expect("a report");
+    let report =
+        verify(&fixture.candidate(None, false), &PublisherTrustStore::new()).expect("a report");
     assert!(report.is_acceptable());
 }
 
@@ -47,15 +51,20 @@ fn a_cycle_this_plugin_is_not_part_of_is_not_its_problem() {
     graph.set("@acme/y".to_owned(), vec!["@acme/x".to_owned()]);
     fixture.graph = graph;
 
-    let report = verify(&fixture.candidate(None, false), &PublisherTrustStore::new()).expect("a report");
+    let report =
+        verify(&fixture.candidate(None, false), &PublisherTrustStore::new()).expect("a report");
     assert!(report.is_acceptable());
 }
 
 #[test]
 fn a_plugin_that_depends_on_itself_is_a_cycle() {
-    let graph: DependencyGraph =
-        [("@acme/hello".to_owned(), vec!["@acme/hello".to_owned()])].into_iter().collect();
-    assert_eq!(graph.cycle_from("@acme/hello"), Some(vec!["@acme/hello".to_owned(), "@acme/hello".to_owned()]));
+    let graph: DependencyGraph = [("@acme/hello".to_owned(), vec!["@acme/hello".to_owned()])]
+        .into_iter()
+        .collect();
+    assert_eq!(
+        graph.cycle_from("@acme/hello"),
+        Some(vec!["@acme/hello".to_owned(), "@acme/hello".to_owned()])
+    );
 }
 
 #[test]
@@ -64,7 +73,10 @@ fn a_deep_chain_does_not_overflow_a_stack() {
     // would be a stack overflow in the process checking whether the package is safe to run.
     let mut graph = DependencyGraph::new();
     for index in 0..20_000 {
-        graph.set(format!("@acme/p{index}"), vec![format!("@acme/p{}", index + 1)]);
+        graph.set(
+            format!("@acme/p{index}"),
+            vec![format!("@acme/p{}", index + 1)],
+        );
     }
     graph.set("@acme/p20000".to_owned(), Vec::new());
     assert_eq!(graph.cycle_from("@acme/p0"), None);

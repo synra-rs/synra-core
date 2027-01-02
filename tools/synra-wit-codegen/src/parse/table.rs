@@ -14,7 +14,10 @@ impl Contract {
             return table;
         };
         for function in &host.functions {
-            table.insert(function.import_name(&self.package, &host.name), function.gate.clone());
+            table.insert(
+                function.import_name(&self.package, &host.name),
+                function.gate.clone(),
+            );
         }
         table
     }
@@ -30,7 +33,11 @@ impl Contract {
             .filter_map(|gate| gate.capability().map(str::to_owned))
             .collect();
         if let Some(host) = self.host() {
-            capabilities.extend(host.functions.iter().filter_map(|function| function.receiver_capability.clone()));
+            capabilities.extend(
+                host.functions
+                    .iter()
+                    .filter_map(|function| function.receiver_capability.clone()),
+            );
         }
         capabilities.sort();
         capabilities.dedup();
@@ -43,7 +50,10 @@ impl Contract {
         // Only the *host's* functions: the interfaces a plugin exports are the host calling the plugin, so listing their
         // entry points here would put `activate` in a list a reviewer reads as "host calls any plugin may make".
         self.host().map_or_else(Vec::new, |host| {
-            host.functions.iter().filter(|function| function.gate.is_ungated()).collect()
+            host.functions
+                .iter()
+                .filter(|function| function.gate.is_ungated())
+                .collect()
         })
     }
 
@@ -56,7 +66,10 @@ impl Contract {
         // Only the host's functions: a component's import section names what the *host* provides, and the plugin's own
         // exported entry points are what it implements rather than what it may call.
         self.host().map_or_else(Vec::new, |host| {
-            host.functions.iter().map(|function| function.name.clone()).collect()
+            host.functions
+                .iter()
+                .map(|function| function.name.clone())
+                .collect()
         })
     }
 
@@ -74,7 +87,10 @@ impl Contract {
                 .iter()
                 .find(|interface| interface.name == *name)
                 .map_or(0, |interface| interface.functions.len());
-            lines.push(format!("{} {name} ({functions} function(s))", direction.as_str()));
+            lines.push(format!(
+                "{} {name} ({functions} function(s))",
+                direction.as_str()
+            ));
         }
         let table = self.capability_table();
         let ungated = table.values().filter(|gate| gate.is_ungated()).count();

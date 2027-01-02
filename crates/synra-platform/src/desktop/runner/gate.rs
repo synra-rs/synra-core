@@ -1,7 +1,10 @@
 //! Shared admission and delayed child reaping for desktop commands.
 
 use std::process::Child;
-use std::sync::{Arc, atomic::{AtomicBool, AtomicUsize, Ordering}};
+use std::sync::{
+    Arc,
+    atomic::{AtomicBool, AtomicUsize, Ordering},
+};
 
 use parking_lot::Mutex;
 
@@ -108,5 +111,3 @@ impl Drop for Lease {
         self.gate.active.fetch_sub(1, Ordering::AcqRel);
     }
 }
-
-

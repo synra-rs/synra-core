@@ -1,9 +1,9 @@
-use synra_observe::audit::AuditOutcome;
-use synra_protocol::ids::PluginId;
 use super::super::{CallError, HostCalls};
+use super::{all_capabilities, budget, granted, session};
 use crate::host_surface;
 use crate::test_host::Stub;
-use super::{all_capabilities, budget, granted, session};
+use synra_observe::audit::AuditOutcome;
+use synra_protocol::ids::PluginId;
 
 #[test]
 fn a_plugin_cannot_emit_an_event_in_another_plugins_namespace() {
@@ -42,7 +42,11 @@ fn a_plugin_cannot_emit_a_host_event() {
     let mut audit = Vec::new();
     let mut calls = session(&host, &grants, &budget, &mut audit);
 
-    for event in ["_synra.device.changed", "device.hello", "synra.internal.anything"] {
+    for event in [
+        "_synra.device.changed",
+        "device.hello",
+        "synra.internal.anything",
+    ] {
         let refused = calls
             .call(
                 "synra:plugin/host#event-emit",

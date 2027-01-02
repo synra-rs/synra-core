@@ -1,10 +1,10 @@
-use std::net::SocketAddr;
-use std::sync::Arc;
+use super::super::{HostError, millis_reading, reading_millis, shared};
+use super::{A, B, device, host, listening, network_now};
 use crate::link::LinkError;
 use crate::peer::HandshakeError;
 use crate::sessions::SessionRegistry;
-use super::super::{HostError, millis_reading, reading_millis, shared};
-use super::{A, B, device, host, network_now, listening};
+use std::net::SocketAddr;
+use std::sync::Arc;
 
 #[test]
 fn a_host_that_is_not_listening_cannot_accept() {

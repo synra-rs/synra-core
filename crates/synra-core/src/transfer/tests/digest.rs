@@ -32,8 +32,15 @@ fn the_digest_is_accepted_by_the_protocols_own_validator() {
     let digest = ObjectDigest::of(b"anything");
     // Through the accessor, because `SriDigest`'s fields are private and the validation already happened in `of`.
     assert_eq!(digest.as_sri().algorithm(), DigestAlgorithm::Sha256);
-    assert_eq!(digest.encoded().len(), 43, "SHA-256 base64 without padding is 43 characters");
-    assert!(!digest.encoded().contains('='), "padding is not part of the wire form");
+    assert_eq!(
+        digest.encoded().len(),
+        43,
+        "SHA-256 base64 without padding is 43 characters"
+    );
+    assert!(
+        !digest.encoded().contains('='),
+        "padding is not part of the wire form"
+    );
 }
 
 #[test]

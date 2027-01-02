@@ -19,13 +19,17 @@ pub fn count_in_code(roots: &[PathBuf], token: &str) -> usize {
 /// The occurrences of a token under one root.
 fn count_in(root: &Path, token: &str) -> usize {
     let mut total = 0;
-    visit_files(root, &["target", "node_modules", ".git", "dist", "vendor"], |path| {
-        if is_code(&path)
-            && let Ok(text) = std::fs::read_to_string(path)
-        {
-            total += text.matches(token).count();
-        }
-    });
+    visit_files(
+        root,
+        &["target", "node_modules", ".git", "dist", "vendor"],
+        |path| {
+            if is_code(&path)
+                && let Ok(text) = std::fs::read_to_string(path)
+            {
+                total += text.matches(token).count();
+            }
+        },
+    );
     total
 }
 

@@ -15,9 +15,15 @@ fn the_plan_includes_the_required_sections_and_none_of_the_optional_ones() {
 fn only_two_sections_are_optional_and_they_are_the_user_s_own_data() {
     // What the user did, and the detail lines that name their devices and files. Everything else is state
     // the application would report about itself anyway.
-    let optional: Vec<BundleSection> =
-        BundleSection::ALL.iter().copied().filter(|s| s.is_optional()).collect();
-    assert_eq!(optional, vec![BundleSection::AuditTrail, BundleSection::DebugLogs]);
+    let optional: Vec<BundleSection> = BundleSection::ALL
+        .iter()
+        .copied()
+        .filter(|s| s.is_optional())
+        .collect();
+    assert_eq!(
+        optional,
+        vec![BundleSection::AuditTrail, BundleSection::DebugLogs]
+    );
 
     for section in BundleSection::ALL {
         assert_eq!(section.is_default(), !section.is_optional(), "{section:?}");
@@ -27,7 +33,10 @@ fn only_two_sections_are_optional_and_they_are_the_user_s_own_data() {
 #[test]
 fn a_section_with_no_source_is_not_offered() {
     // A checkbox that does nothing is a checkbox that confuses.
-    let sources = BundleSources { environment: None, ..sources() };
+    let sources = BundleSources {
+        environment: None,
+        ..sources()
+    };
     let plan = BundlePlan::plan(sources, 0, PathBuf::from("/tmp/x.json"));
     assert!(!plan.includes(BundleSection::Environment));
     assert!(!plan.is_available(BundleSection::Environment));

@@ -10,8 +10,8 @@ use std::sync::Arc;
 
 use parking_lot::Mutex;
 use synra_protocol::ids::DeviceId;
-use synra_store::sqlite::{DbError, SynraDb};
 use synra_store::IdentityRow;
+use synra_store::sqlite::{DbError, SynraDb};
 
 /// A fixture could not be prepared.
 #[derive(Debug, thiserror::Error)]
@@ -57,7 +57,6 @@ impl NetworkFixture {
     pub fn open_connection(&self) -> Result<SynraDb, DbError> {
         SynraDb::open(&self.root().join(synra_store::DB_FILE_NAME))
     }
-
 
     /// Creates a migrated file database with a local identity and nothing else.
     /// # Errors

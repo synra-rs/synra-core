@@ -14,8 +14,18 @@ fn device_row(
     blocked: Option<i64>,
 ) -> Result<DeviceRow, RowError> {
     DeviceRow::from_columns(
-        DeviceText { device_id, display_name, platform, features, address: None },
-        DeviceNumbers { paired_at_ms, last_seen_ms, blocked },
+        DeviceText {
+            device_id,
+            display_name,
+            platform,
+            features,
+            address: None,
+        },
+        DeviceNumbers {
+            paired_at_ms,
+            last_seen_ms,
+            blocked,
+        },
     )
 }
 
@@ -29,7 +39,11 @@ fn a_device_row_is_built_from_the_columns_in_order() {
             features: Some(r#"["eventStream"]"#),
             address: Some("10.0.0.4:51000"),
         },
-        DeviceNumbers { paired_at_ms: Some(1_000), last_seen_ms: Some(2_000), blocked: Some(0) },
+        DeviceNumbers {
+            paired_at_ms: Some(1_000),
+            last_seen_ms: Some(2_000),
+            blocked: Some(0),
+        },
     )
     .expect("a row");
     assert_eq!(row.device_id, "dev_a");
@@ -56,7 +70,11 @@ fn an_address_of_nothing_is_absent_rather_than_empty() {
                 features: Some("[]"),
                 address: value,
             },
-            DeviceNumbers { paired_at_ms: Some(1_000), last_seen_ms: Some(2_000), blocked: Some(0) },
+            DeviceNumbers {
+                paired_at_ms: Some(1_000),
+                last_seen_ms: Some(2_000),
+                blocked: Some(0),
+            },
         )
         .expect("a row");
         assert_eq!(row.address, None, "{value:?}");
@@ -67,8 +85,16 @@ fn an_address_of_nothing_is_absent_rather_than_empty() {
 fn a_blocked_device_is_not_usable() {
     // ★ The question the kernel actually asks. Written as a method rather than as a condition at each call site,
     // because the call sites are where it gets left out.
-    let row = device_row(Some("d"), Some("n"), Some("p"), Some("[]"), Some(0), Some(0), Some(1))
-        .expect("a row");
+    let row = device_row(
+        Some("d"),
+        Some("n"),
+        Some("p"),
+        Some("[]"),
+        Some(0),
+        Some(0),
+        Some(1),
+    )
+    .expect("a row");
     assert!(row.blocked);
     assert!(!row.is_usable());
 }
@@ -90,13 +116,14 @@ fn a_missing_not_null_column_is_refused_and_named() {
         let mut numbers: Vec<Option<i64>> = vec![Some(0), Some(0), Some(0)];
         if index < 4 {
             args[index] = None;
-        }
-        else {
+        } else {
             // The address is the eighth column and is allowed to be absent — that is what `None` means for it — so
             // the loop only walks the three integers the row requires.
             numbers[index - 4] = None;
         }
-        match device_row(args[0], args[1], args[2], args[3], numbers[0], numbers[1], numbers[2]) {
+        match device_row(
+            args[0], args[1], args[2], args[3], numbers[0], numbers[1], numbers[2],
+        ) {
             Err(RowError::Missing { column: reported }) => {
                 assert_eq!(reported, column, "index {index}");
             }
@@ -110,7 +137,15 @@ fn a_features_column_that_is_not_a_list_of_strings_is_refused_rather_than_emptie
     // ★ A fallback to "no features" would produce a device that pairs and then fails every transfer with a message
     // about a missing feature — pointing at the peer rather than at the row that is wrong.
     for text in ["[1, 2]", "{}", "not json", r#""a string""#] {
-        match device_row(Some("d"), Some("n"), Some("p"), Some(text), Some(0), Some(0), Some(0)) {
+        match device_row(
+            Some("d"),
+            Some("n"),
+            Some("p"),
+            Some(text),
+            Some(0),
+            Some(0),
+            Some(0),
+        ) {
             Err(RowError::WrongType { column, .. }) => assert_eq!(column, "features", "{text}"),
             other => panic!("`{text}` was accepted: {other:?}"),
         }
@@ -120,8 +155,16 @@ fn a_features_column_that_is_not_a_list_of_strings_is_refused_rather_than_emptie
 #[test]
 fn an_empty_features_list_is_the_ordinary_case() {
     // The schema's own default is `'[]'`, so it is the value most rows have.
-    let row = device_row(Some("d"), Some("n"), Some("p"), Some("[]"), Some(0), Some(0), Some(0))
-        .expect("a row");
+    let row = device_row(
+        Some("d"),
+        Some("n"),
+        Some("p"),
+        Some("[]"),
+        Some(0),
+        Some(0),
+        Some(0),
+    )
+    .expect("a row");
     assert!(row.features.is_empty());
 }
 
@@ -131,7 +174,15 @@ fn a_boolean_column_holding_something_else_is_refused() {
     // would treat a `2` — which the schema forbids and a corrupt file can contain — as `true`. The point of checking
     // is that a value the schema does not allow is reported rather than interpreted.
     for value in [2_i64, -1, 99] {
-        match device_row(Some("d"), Some("n"), Some("p"), Some("[]"), Some(0), Some(0), Some(value)) {
+        match device_row(
+            Some("d"),
+            Some("n"),
+            Some("p"),
+            Some("[]"),
+            Some(0),
+            Some(0),
+            Some(value),
+        ) {
             Err(RowError::NotABoolean { column, found }) => {
                 assert_eq!(column, "blocked");
                 assert!(found.contains(&value.to_string()), "{found}");
@@ -161,11 +212,22 @@ fn a_seen_device_row_is_built_from_its_columns() {
 fn the_rows_are_serialisable_which_is_what_the_dump_needs() {
     // `synra db dump` prints these as JSON, and a type that could not be serialised would make the command's own
     // output impossible.
-    let row = device_row(Some("d"), Some("n"), Some("p"), Some(r#"["a"]"#), Some(1), Some(2), Some(0))
-        .expect("a row");
+    let row = device_row(
+        Some("d"),
+        Some("n"),
+        Some("p"),
+        Some(r#"["a"]"#),
+        Some(1),
+        Some(2),
+        Some(0),
+    )
+    .expect("a row");
     let json = serde_json::to_string(&row).expect("serialises");
     assert!(json.contains("\"device_id\":\"d\""), "{json}");
-    assert!(json.contains("\"address\":null"), "an absent address is null rather than an empty string: {json}");
+    assert!(
+        json.contains("\"address\":null"),
+        "an absent address is null rather than an empty string: {json}"
+    );
     let back: DeviceRow = serde_json::from_str(&json).expect("deserialises");
     assert_eq!(back, row);
 }

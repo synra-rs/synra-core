@@ -1,9 +1,9 @@
-use std::path::Path;
 use super::super::actions::{PlatformAction, Policies};
 use super::super::error::{PathRefusal, PlatformError, UrlRefusal};
 use super::super::host::HeadlessPlatform;
-use super::absolute;
 use super::super::host::Platform as _;
+use super::absolute;
+use std::path::Path;
 
 #[test]
 fn a_headless_host_performs_nothing() {
@@ -11,10 +11,22 @@ fn a_headless_host_performs_nothing() {
     // a real implementation finds out immediately.
     let host = HeadlessPlatform::new();
     assert_eq!(host.name(), "headless");
-    assert!(matches!(host.open_url("https://example.com"), Err(PlatformError::Unsupported(_))));
-    assert!(matches!(host.read_clipboard(), Err(PlatformError::Unsupported(_))));
-    assert!(matches!(host.write_clipboard("x"), Err(PlatformError::Unsupported(_))));
-    assert!(matches!(host.notify("t", "b"), Err(PlatformError::Unsupported(_))));
+    assert!(matches!(
+        host.open_url("https://example.com"),
+        Err(PlatformError::Unsupported(_))
+    ));
+    assert!(matches!(
+        host.read_clipboard(),
+        Err(PlatformError::Unsupported(_))
+    ));
+    assert!(matches!(
+        host.write_clipboard("x"),
+        Err(PlatformError::Unsupported(_))
+    ));
+    assert!(matches!(
+        host.notify("t", "b"),
+        Err(PlatformError::Unsupported(_))
+    ));
     // Key simulation is refused for a second reason before the host is consulted: it is off by default, and
     // that refusal is about the policy rather than about the host having no keyboard.
     assert!(matches!(
@@ -51,7 +63,10 @@ fn a_headless_host_uses_the_policies_it_was_given() {
     let host = HeadlessPlatform::with_policies(Policies::new().with_insecure_urls(true));
     assert!(host.policies().allows_insecure_urls());
     // Still unsupported, but the address check passed, so the error is about the host.
-    assert!(matches!(host.open_url("http://example.com"), Err(PlatformError::Unsupported(_))));
+    assert!(matches!(
+        host.open_url("http://example.com"),
+        Err(PlatformError::Unsupported(_))
+    ));
 }
 
 #[test]
@@ -74,13 +89,30 @@ fn the_headless_host_checks_paths_before_refusing() {
 #[test]
 fn platform_errors_explain_themselves() {
     let errors = vec![
-        PlatformError::BadUrl { url: "u".to_owned(), reason: UrlRefusal::Insecure },
-        PlatformError::BadPath { path: "p".to_owned(), reason: PathRefusal::Executable },
+        PlatformError::BadUrl {
+            url: "u".to_owned(),
+            reason: UrlRefusal::Insecure,
+        },
+        PlatformError::BadPath {
+            path: "p".to_owned(),
+            reason: PathRefusal::Executable,
+        },
         PlatformError::SimulateKeysNotGranted,
         PlatformError::NoRecentInteraction { elapsed_ms: 5_000 },
-        PlatformError::RateLimited { action: PlatformAction::Notify, remaining_ms: 10 },
-        PlatformError::QuotaExceeded { action: PlatformAction::Notify, used: 3, limit: 3 },
-        PlatformError::TooLong { field: "f", len: 1, max: 0 },
+        PlatformError::RateLimited {
+            action: PlatformAction::Notify,
+            remaining_ms: 10,
+        },
+        PlatformError::QuotaExceeded {
+            action: PlatformAction::Notify,
+            used: 3,
+            limit: 3,
+        },
+        PlatformError::TooLong {
+            field: "f",
+            len: 1,
+            max: 0,
+        },
         PlatformError::Unavailable("do a thing"),
         PlatformError::Unsupported("do a thing"),
     ];

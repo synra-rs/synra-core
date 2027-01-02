@@ -1,8 +1,8 @@
-use synra_core::network::NetworkGuard;
-use synra_core::network::IpPolicy;
-use synra_protocol::error::ErrorCode;
-use crate::{Client, Limits};
 use super::{Server, client, get, response};
+use crate::{Client, Limits};
+use synra_core::network::IpPolicy;
+use synra_core::network::NetworkGuard;
+use synra_protocol::error::ErrorCode;
 
 #[test]
 fn the_guard_runs_before_the_request_is_made() {
@@ -14,7 +14,9 @@ fn the_guard_runs_before_the_request_is_made() {
         Limits::default(),
     );
 
-    let refused = client.fetch(&get(&server.url("/"))).expect_err("not granted");
+    let refused = client
+        .fetch(&get(&server.url("/")))
+        .expect_err("not granted");
 
     assert_eq!(refused.code, ErrorCode::HostNotAllowed, "{refused}");
     assert_eq!(server.requests(), 0, "nothing was sent");

@@ -2,7 +2,7 @@ use super::arguments::NotifyArguments;
 use super::{CallError, CallResult, HostCalls, PlatformAction};
 
 impl HostCalls<'_> {
-/// Runs a platform action through the one host function they all share.
+    /// Runs a platform action through the one host function they all share.
     pub(super) fn platform(&self, action: PlatformAction, argument: &str) -> CallResult {
         // Only the write-clipboard action carries text; the rest carry a URL, a path or a chord, and notify carries a
         // title and a body as JSON.

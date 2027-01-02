@@ -96,7 +96,10 @@ fn an_existing_series_is_reused_without_touching_the_guard() {
     for _ in 0..100 {
         recorder.counter_inc(&k);
     }
-    assert_eq!(recorder.snapshot().get("frames_total{event=ping}"), Some(&Value::Counter(101)));
+    assert_eq!(
+        recorder.snapshot().get("frames_total{event=ping}"),
+        Some(&Value::Counter(101))
+    );
     // And the guard still holds exactly one series for the metric.
     assert_eq!(recorder.guard().series_count("frames_total"), 1);
     assert_eq!(recorder.guard().overflowed_total(), 0);

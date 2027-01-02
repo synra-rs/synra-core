@@ -1,8 +1,8 @@
-use synra_store::{Health, Paths, SynraDb};
-use crate::args::{DbAction, OutputFormat};
-use crate::session::CommandOutcome;
 use super::super::outcome_at;
 use super::{Root, args};
+use crate::args::{DbAction, OutputFormat};
+use crate::session::CommandOutcome;
+use synra_store::{Health, Paths, SynraDb};
 
 #[test]
 fn a_backup_writes_a_file_the_engine_can_open() {
@@ -11,7 +11,9 @@ fn a_backup_writes_a_file_the_engine_can_open() {
     let outcome = outcome_at(
         &root.0,
         Some(OutputFormat::Text),
-        &args(DbAction::Backup { path: destination.clone() }),
+        &args(DbAction::Backup {
+            path: destination.clone(),
+        }),
     );
 
     assert!(matches!(outcome, CommandOutcome::Lines(_)), "{outcome:?}");
@@ -35,7 +37,9 @@ fn a_backup_does_not_overwrite_one_that_is_already_there() {
     let outcome = outcome_at(
         &root.0,
         Some(OutputFormat::Text),
-        &args(DbAction::Backup { path: destination.clone() }),
+        &args(DbAction::Backup {
+            path: destination.clone(),
+        }),
     );
 
     match outcome {
@@ -82,15 +86,26 @@ fn a_restore_puts_the_backup_back_and_keeps_what_was_there() {
     let db = SynraDb::open(&paths.db_path()).expect("the restored database opens");
     let config = db.config().expect("reads");
     assert_eq!(
-        config.iter().find(|row| row.key == "test.key").map(|row| row.value.clone()),
+        config
+            .iter()
+            .find(|row| row.key == "test.key")
+            .map(|row| row.value.clone()),
         Some(serde_json::json!("from the backup").to_string()),
         "the backup's value was not restored"
     );
     let previous = std::fs::read_dir(&root.0)
         .expect("reads")
         .flatten()
-        .find(|entry| entry.file_name().to_string_lossy().contains(".before-restore-"));
-    assert!(previous.is_some(), "the database that was replaced was not kept");
+        .find(|entry| {
+            entry
+                .file_name()
+                .to_string_lossy()
+                .contains(".before-restore-")
+        });
+    assert!(
+        previous.is_some(),
+        "the database that was replaced was not kept"
+    );
 }
 
 #[test]
@@ -101,7 +116,8 @@ fn a_damaged_backup_is_refused_and_the_database_is_untouched() {
         let paths = Paths::under(&root.0);
         let mut db = SynraDb::open(&paths.db_path()).expect("opens");
         db.migrate().expect("migrates");
-        db.set_config("test.key", &serde_json::json!("current"), 1).expect("written");
+        db.set_config("test.key", &serde_json::json!("current"), 1)
+            .expect("written");
     }
     std::fs::write(&damaged, b"not a database").expect("the damaged file");
 
@@ -116,7 +132,10 @@ fn a_damaged_backup_is_refused_and_the_database_is_untouched() {
     let db = SynraDb::open(&paths.db_path()).expect("the current database still opens");
     let config = db.config().expect("reads");
     assert_eq!(
-        config.iter().find(|row| row.key == "test.key").map(|row| row.value.clone()),
+        config
+            .iter()
+            .find(|row| row.key == "test.key")
+            .map(|row| row.value.clone()),
         Some(serde_json::json!("current").to_string()),
         "a refused restore changed the database"
     );
@@ -134,13 +153,16 @@ fn a_container_export_and_import_round_trip() {
         db.migrate().expect("migrates");
         db.set_config("test.key", &serde_json::json!("from the container"), 1)
             .expect("written");
-        db.insert_plugin("@acme/hello", true, true, "healthy", 1, 1).expect("inserted");
+        db.insert_plugin("@acme/hello", true, true, "healthy", 1, 1)
+            .expect("inserted");
     }
 
     let outcome = outcome_at(
         &root.0,
         Some(OutputFormat::Text),
-        &args(DbAction::Export { path: archive.clone() }),
+        &args(DbAction::Export {
+            path: archive.clone(),
+        }),
     );
     match outcome {
         CommandOutcome::Lines(lines) => {
@@ -176,11 +198,18 @@ fn a_container_export_and_import_round_trip() {
     let db = SynraDb::open(&paths.db_path()).expect("the imported database opens");
     let config = db.config().expect("reads");
     assert_eq!(
-        config.iter().find(|row| row.key == "test.key").map(|row| row.value.clone()),
+        config
+            .iter()
+            .find(|row| row.key == "test.key")
+            .map(|row| row.value.clone()),
         Some(serde_json::json!("from the container").to_string()),
         "the container's value was not imported"
     );
-    assert_eq!(db.plugins().expect("reads").len(), 1, "the plugin record came back");
+    assert_eq!(
+        db.plugins().expect("reads").len(),
+        1,
+        "the plugin record came back"
+    );
 }
 
 #[test]

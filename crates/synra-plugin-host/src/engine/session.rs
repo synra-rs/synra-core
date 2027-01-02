@@ -62,8 +62,19 @@ pub struct LinkerSession {
 impl LinkerSession {
     /// A session that keeps its own record.
     #[must_use]
-    pub fn new(plugin: PluginId, grants: CapabilitySet, budget: Arc<Budget>, host: Arc<dyn Host>) -> Self {
-        Self::with_audit(plugin, grants, budget, host, Arc::new(Mutex::new(Vec::new())))
+    pub fn new(
+        plugin: PluginId,
+        grants: CapabilitySet,
+        budget: Arc<Budget>,
+        host: Arc<dyn Host>,
+    ) -> Self {
+        Self::with_audit(
+            plugin,
+            grants,
+            budget,
+            host,
+            Arc::new(Mutex::new(Vec::new())),
+        )
     }
 
     /// A session whose record is shared with the caller that keeps the instance.
@@ -78,7 +89,14 @@ impl LinkerSession {
         host: Arc<dyn Host>,
         audit: Arc<Mutex<Vec<AuditEntry>>>,
     ) -> Self {
-        Self { plugin, grants, budget, audit, host, metrics: None }
+        Self {
+            plugin,
+            grants,
+            budget,
+            audit,
+            host,
+            metrics: None,
+        }
     }
 
     /// The same session, counting what it does.

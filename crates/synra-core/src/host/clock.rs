@@ -14,8 +14,7 @@
 pub const fn millis_reading(value: u64) -> i64 {
     if value > i64::MAX as u64 {
         i64::MAX
-    }
-    else {
+    } else {
         value as i64
     }
 }
@@ -36,10 +35,5 @@ pub const fn millis_reading(value: u64) -> i64 {
 /// Saturating at zero rather than casting, for the same reason: a clock before the epoch is not a reading anyone measured,
 /// and a wrap would turn it into one.
 pub const fn reading_millis(value: i64) -> u64 {
-    if value < 0 {
-        0
-    }
-    else {
-        value as u64
-    }
+    if value < 0 { 0 } else { value as u64 }
 }

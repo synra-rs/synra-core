@@ -1,9 +1,9 @@
-use std::sync::atomic::Ordering;
-use synra_protocol::PluginId;
-use synra_core::supervisor::Cancellation;
-use super::{Registry, configure, installed, signed_source};
 use super::super::check_all;
+use super::{Registry, configure, installed, signed_source};
+use std::sync::atomic::Ordering;
 use synra_control::Kernel as _;
+use synra_core::supervisor::Cancellation;
+use synra_protocol::PluginId;
 
 #[test]
 fn both_registry_formats_apply_only_policy_and_signature_admitted_updates() {

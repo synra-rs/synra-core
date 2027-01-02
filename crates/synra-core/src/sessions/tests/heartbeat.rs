@@ -1,7 +1,7 @@
-use synra_protocol::limits;
 use super::super::registry::{RegistryEvent, SessionRegistry};
 use super::super::state::{ClosureReason, LinkState};
-use super::{opened, agreed};
+use super::{agreed, opened};
+use synra_protocol::limits;
 
 #[test]
 fn a_frame_from_the_peer_moves_the_deadline() {
@@ -9,13 +9,18 @@ fn a_frame_from_the_peer_moves_the_deadline() {
     // is there.
     let mut registry = SessionRegistry::with_heartbeat_timeout(1_000);
     let key = opened(&mut registry, "a", 0);
-    assert_eq!(registry.get(key).expect("key").heartbeat_deadline_ms(), 1_000);
+    assert_eq!(
+        registry.get(key).expect("key").heartbeat_deadline_ms(),
+        1_000
+    );
 
     registry.record_frame_in(key, 800).expect("frame");
-    assert_eq!(registry.get(key).expect("key").heartbeat_deadline_ms(), 1_800);
+    assert_eq!(
+        registry.get(key).expect("key").heartbeat_deadline_ms(),
+        1_800
+    );
     assert_eq!(registry.get(key).expect("key").frames_in(), 1);
 }
-
 
 #[test]
 fn a_sweep_closes_a_silent_peer_and_says_for_how_long() {
@@ -48,7 +53,10 @@ fn a_sweep_before_the_deadline_closes_nothing() {
     let mut registry = SessionRegistry::with_heartbeat_timeout(1_000);
     let key = opened(&mut registry, "a", 0);
     assert!(registry.sweep_expired(999).is_empty());
-    assert_eq!(registry.get(key).expect("key").state(), LinkState::Connecting);
+    assert_eq!(
+        registry.get(key).expect("key").state(),
+        LinkState::Connecting
+    );
 }
 
 #[test]
@@ -89,7 +97,13 @@ fn closing_a_closed_session_does_not_replace_the_reason() {
     // the first explanation.
     let mut registry = SessionRegistry::with_heartbeat_timeout(1_000);
     let key = opened(&mut registry, "a", 0);
-    registry.close(key, ClosureReason::Peer { why: Some("done".to_owned()) }, 100);
+    registry.close(
+        key,
+        ClosureReason::Peer {
+            why: Some("done".to_owned()),
+        },
+        100,
+    );
     let events = registry.close(
         key,
         ClosureReason::HeartbeatMissed { silent_ms: 9_000 },
@@ -140,10 +154,16 @@ fn a_deadline_is_stored_rather_than_recomputed() {
     // life of a session that is already gone.
     let mut registry = SessionRegistry::with_heartbeat_timeout(1_000);
     let key = opened(&mut registry, "a", 0);
-    assert_eq!(registry.get(key).expect("key").heartbeat_deadline_ms(), 1_000);
+    assert_eq!(
+        registry.get(key).expect("key").heartbeat_deadline_ms(),
+        1_000
+    );
 
     // A new registry would have a different timeout; this session keeps its own.
     let other = SessionRegistry::with_heartbeat_timeout(5_000);
     assert_eq!(other.heartbeat_timeout_ms(), 5_000);
-    assert_eq!(registry.get(key).expect("key").heartbeat_deadline_ms(), 1_000);
+    assert_eq!(
+        registry.get(key).expect("key").heartbeat_deadline_ms(),
+        1_000
+    );
 }

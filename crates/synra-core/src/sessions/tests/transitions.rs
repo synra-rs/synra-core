@@ -1,7 +1,7 @@
 use super::super::identity::SessionKey;
 use super::super::registry::{RegistryError, RegistryEvent, SessionRegistry};
 use super::super::state::{ClosureReason, LinkState};
-use super::{opened, agreed};
+use super::{agreed, opened};
 
 #[test]
 fn a_link_becomes_ready_only_after_an_agreement() {
@@ -79,7 +79,13 @@ fn a_draining_link_still_exchanges_frames_but_takes_no_work() {
 fn a_closed_link_takes_nothing() {
     let mut registry = SessionRegistry::new();
     let key = opened(&mut registry, "a", 1000);
-    registry.close(key, ClosureReason::Local { why: "the user asked".to_owned() }, 1_100);
+    registry.close(
+        key,
+        ClosureReason::Local {
+            why: "the user asked".to_owned(),
+        },
+        1_100,
+    );
 
     assert!(!registry.get(key).expect("key").state().accepts_frames());
     assert!(!registry.get(key).expect("key").accepts_work());
@@ -97,7 +103,10 @@ fn a_transition_to_the_same_state_changes_nothing() {
     let key = opened(&mut registry, "a", 1000);
     registry.begin_handshake(key, 1_100).expect("handshake");
     assert!(registry.begin_handshake(key, 1_200).is_ok());
-    assert_eq!(registry.get(key).expect("key").state(), LinkState::Handshaking);
+    assert_eq!(
+        registry.get(key).expect("key").state(),
+        LinkState::Handshaking
+    );
 }
 
 #[test]
@@ -110,8 +119,18 @@ fn an_unknown_key_is_an_error_rather_than_a_panic() {
         registry.begin_handshake(ghost, 1_000),
         Err(RegistryError::NoSuchSession(_))
     ));
-    assert!(matches!(registry.record_frame_out(ghost), Err(RegistryError::NoSuchSession(_))));
-    assert!(matches!(registry.forget(ghost), Err(RegistryError::NoSuchSession(_))));
+    assert!(matches!(
+        registry.record_frame_out(ghost),
+        Err(RegistryError::NoSuchSession(_))
+    ));
+    assert!(matches!(
+        registry.forget(ghost),
+        Err(RegistryError::NoSuchSession(_))
+    ));
     // And closing one is a no-op rather than an error: the caller has nothing to do about it.
-    assert!(registry.close(ghost, ClosureReason::Local { why: String::new() }, 1_000).is_empty());
+    assert!(
+        registry
+            .close(ghost, ClosureReason::Local { why: String::new() }, 1_000)
+            .is_empty()
+    );
 }

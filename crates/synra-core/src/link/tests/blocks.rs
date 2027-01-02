@@ -1,5 +1,5 @@
-use super::{LOCAL, PEER, device, connected, agreed, link, envelope};
 use super::super::*;
+use super::{LOCAL, PEER, agreed, connected, device, envelope, link};
 
 #[test]
 fn a_block_travels_from_one_link_to_the_other() {

@@ -1,7 +1,7 @@
-use rstest::rstest;
-use synra_protocol::PluginId;
 use super::super::error::ManifestError;
 use super::super::version::{check_plugin_id, to_project_slug};
+use rstest::rstest;
+use synra_protocol::PluginId;
 
 #[rstest]
 #[case("@synra-plugin/chat", "chat")]

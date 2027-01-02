@@ -2,7 +2,7 @@
 
 use serde::{Deserialize, Serialize};
 
-use super::{required, RowError};
+use super::{RowError, required};
 
 /// One round of sync, as `sync_log` keeps it — a row of **history**, not of state.
 ///
@@ -102,5 +102,3 @@ impl SyncRow {
         })
     }
 }
-
-

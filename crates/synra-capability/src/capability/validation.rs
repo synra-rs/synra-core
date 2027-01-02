@@ -15,7 +15,7 @@ pub(super) fn is_prefix_name(text: &str) -> bool {
 /// Whether a string is usable as a qualifier segment.
 pub(super) fn is_qualifier_segment(text: &str) -> bool {
     !text.is_empty()
-        && text.chars().all(|ch| {
-            ch.is_ascii_alphanumeric() || matches!(ch, '.' | '_' | '@' | '/' | '*' | '-')
-        })
+        && text
+            .chars()
+            .all(|ch| ch.is_ascii_alphanumeric() || matches!(ch, '.' | '_' | '@' | '/' | '*' | '-'))
 }

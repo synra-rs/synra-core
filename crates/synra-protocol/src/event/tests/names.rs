@@ -1,13 +1,16 @@
-use crate::ids::PluginId;
-use rstest::rstest;
 use super::super::{EventName, EventNameError, MAX_EVENT_NAME_LEN, events};
 use super::slug;
+use crate::ids::PluginId;
+use rstest::rstest;
 
 #[test]
 fn host_events_parse_and_are_recognised() {
     let name = EventName::parse(events::BYE).expect("valid");
     assert!(name.is_transport(), "device.* is the link protocol");
-    assert!(!name.is_system(), "only _synra.* is the host event namespace");
+    assert!(
+        !name.is_system(),
+        "only _synra.* is the host event namespace"
+    );
     assert!(!name.is_plugin());
     assert!(!name.is_data_plane());
     assert_eq!(name.plugin_scope(), None);
@@ -123,12 +126,18 @@ fn constructors_produce_the_expected_shape() {
         "_synra.device.changed"
     );
     assert_eq!(
-        EventName::plugin(&slug("chat"), "text").expect("valid").as_str(),
+        EventName::plugin(&slug("chat"), "text")
+            .expect("valid")
+            .as_str(),
         "_plugin.@acme/chat.text"
     );
     assert_eq!(
         EventName::internal("host.boot").expect("valid").as_str(),
         "synra.internal.host.boot"
     );
-    assert!(EventName::internal("host.boot").expect("valid").is_internal());
+    assert!(
+        EventName::internal("host.boot")
+            .expect("valid")
+            .is_internal()
+    );
 }

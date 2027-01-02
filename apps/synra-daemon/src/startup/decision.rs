@@ -83,7 +83,12 @@ impl Startup {
                 lines
             }
             Self::AlreadyRunning { lines, .. } => lines.clone(),
-            Self::Ready { plan, claim, reclaimed_from, .. } => {
+            Self::Ready {
+                plan,
+                claim,
+                reclaimed_from,
+                ..
+            } => {
                 let mut lines = plan.lines();
                 match (claim.as_ref(), reclaimed_from.as_deref()) {
                     // ★ Reported rather than silent: taking a claim from a dead daemon means the last session ended

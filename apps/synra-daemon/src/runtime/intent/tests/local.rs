@@ -1,9 +1,9 @@
-use std::sync::Arc;
-use parking_lot::Mutex;
-use synra_core::dispatch::PluginSet;
-use synra_plugin_host::Backend;
 use super::super::{cancel, decide, dispatch, snapshot};
 use super::{item, local_device, set_that_accepts, set_that_accepts_without_a_place};
+use parking_lot::Mutex;
+use std::sync::Arc;
+use synra_core::dispatch::PluginSet;
+use synra_plugin_host::Backend;
 
 #[test]
 fn a_share_reaches_the_plugins_and_its_candidates_come_back() {
@@ -40,15 +40,19 @@ fn a_decided_share_runs_the_plugin_and_records_what_it_returned() {
     let intent = routed["intent"].as_str().expect("an id").to_owned();
 
     // The shim hands back the typed answer now, so a test about the rendered shape renders it.
-    let answer =
-        decide(&plugins, &board, local_device(), &intent, None, None, 2_000).expect("decided").to_json();
+    let answer = decide(&plugins, &board, local_device(), &intent, None, None, 2_000)
+        .expect("decided")
+        .to_json();
 
     assert_eq!(answer["ok"], true, "{answer}");
     assert_eq!(answer["pluginId"], "@acme/opener");
     assert_eq!(answer["action"], "open");
     // ★ One action, one trace: the decision answers with the id the routing answer used, which is what a user pastes
     // into `synra logs --trace`.
-    assert_eq!(answer["trace"], routed["trace"], "the decision keeps the action's trace");
+    assert_eq!(
+        answer["trace"], routed["trace"],
+        "the decision keeps the action's trace"
+    );
     // The plugin's own return value, carried through rather than replaced by a status word.
     assert_eq!(answer["result"], "opened");
     assert_eq!(answer["state"], "succeeded", "{answer}");
@@ -94,12 +98,14 @@ fn a_share_whose_plugin_named_no_device_is_aimed_and_then_runs() {
     let board = Arc::new(Mutex::new(synra_core::intent::Board::new()));
     let routed = dispatch(&plugins, &board, &item(), 1_000).expect("routed");
     let intent = routed["intent"].as_str().expect("an id").to_owned();
-    assert_eq!(routed["state"], "choosing", "the question is where: {routed}");
+    assert_eq!(
+        routed["state"], "choosing",
+        "the question is where: {routed}"
+    );
 
     // A decision with no place is refused rather than silently run somewhere — and the refusal is the board's own, so
     // it says what state the intent is in.
-    let without_a_place =
-        decide(&plugins, &board, local_device(), &intent, None, None, 2_000);
+    let without_a_place = decide(&plugins, &board, local_device(), &intent, None, None, 2_000);
     assert!(without_a_place.is_err(), "where was never answered");
 
     // Answering it is what lets the intent move, and the action runs.
@@ -129,7 +135,10 @@ fn an_unknown_intent_is_refused_rather_than_answered_with_an_empty_one() {
 
     let refused = snapshot(&board, "01a140ce-0000-7000-8000-000000000000");
 
-    assert!(refused.is_err(), "an unknown intent is not an empty snapshot");
+    assert!(
+        refused.is_err(),
+        "an unknown intent is not an empty snapshot"
+    );
     // And an identifier that is not one is refused before the board is consulted at all.
     assert!(snapshot(&board, "not-an-intent").is_err());
     let _ = plugins;
@@ -142,16 +151,28 @@ fn cancelling_an_intent_ends_it_and_says_so() {
     let routed = dispatch(&plugins, &board, &item(), 1_000).expect("routed");
     let intent = routed["intent"].as_str().expect("an id").to_owned();
 
-    let answer =
-        cancel(&board, local_device(), &intent, "the user changed their mind").expect("cancelled");
+    let answer = cancel(
+        &board,
+        local_device(),
+        &intent,
+        "the user changed their mind",
+    )
+    .expect("cancelled");
     let rendered = answer.to_json();
 
     assert_eq!(rendered["state"], "cancelled", "{rendered}");
     // Nothing was dispatched, so there is nothing to tell another device.
-    assert_eq!(rendered["cancelledAt"], serde_json::Value::Null, "{rendered}");
+    assert_eq!(
+        rendered["cancelledAt"],
+        serde_json::Value::Null,
+        "{rendered}"
+    );
     // ★ And it is no longer live: a cancelled intent that still appeared in the list would be a prompt a user
     // could answer after saying no.
-    assert!(board.lock().live().is_empty(), "a cancelled intent is not live");
+    assert!(
+        board.lock().live().is_empty(),
+        "a cancelled intent is not live"
+    );
 }
 
 #[test]
@@ -176,5 +197,8 @@ fn a_share_nobody_can_handle_is_told_apart_from_nothing_being_installed() {
     assert_eq!(answer["asked"], 0, "nothing was installed to ask: {answer}");
     assert_eq!(answer["candidates"].as_array().map(Vec::len), Some(0));
     assert_eq!(answer["state"], "noHandler");
-    assert!(answer["misbehaved"].as_array().is_some_and(Vec::is_empty), "{answer}");
+    assert!(
+        answer["misbehaved"].as_array().is_some_and(Vec::is_empty),
+        "{answer}"
+    );
 }

@@ -41,8 +41,8 @@ pub use network::{
 };
 pub use result::{ProbeReport, ProbeResult, ProbeStatus};
 pub use storage::{
-    DISK_PROBE_SAMPLE_BYTES, LOW_DISK_BYTES, free_space, is_low_disk_space, probe_data_dir_writable,
-    probe_disk_space, probe_plugin_dir,
+    DISK_PROBE_SAMPLE_BYTES, LOW_DISK_BYTES, free_space, is_low_disk_space,
+    probe_data_dir_writable, probe_disk_space, probe_plugin_dir,
 };
 pub use targets::{HostFacts, ProbeTargets};
 
@@ -53,8 +53,14 @@ pub use targets::{HostFacts, ProbeTargets};
 #[must_use]
 pub fn run_probes(targets: &ProbeTargets, host: &HostFacts) -> ProbeReport {
     let mut report = ProbeReport::new();
-    report.push(probe_port_available("tcp_port_available", targets.listen_port));
-    report.push(probe_port_available("discovery_port_available", targets.discovery_port));
+    report.push(probe_port_available(
+        "tcp_port_available",
+        targets.listen_port,
+    ));
+    report.push(probe_port_available(
+        "discovery_port_available",
+        targets.discovery_port,
+    ));
     report.push(probe_udp_port_available(targets.discovery_port));
     report.push(probe_network_interfaces());
     report.push(probe_firewall_hint(host));

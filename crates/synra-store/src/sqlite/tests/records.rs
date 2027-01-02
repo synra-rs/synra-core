@@ -1,5 +1,5 @@
-use rusqlite::params;
 use super::migrated;
+use rusqlite::params;
 
 #[test]
 fn saved_addresses_are_scoped_to_one_approved_peer() {
@@ -18,7 +18,10 @@ fn saved_addresses_are_scoped_to_one_approved_peer() {
             )
             .expect("fixture");
     }
-    assert_eq!(db.paired_address("a").expect("lookup").as_deref(), Some("127.0.0.1:1"));
+    assert_eq!(
+        db.paired_address("a").expect("lookup").as_deref(),
+        Some("127.0.0.1:1")
+    );
     for id in ["b", "c", "unpaired"] {
         assert_eq!(db.paired_address(id).expect("lookup"), None);
     }

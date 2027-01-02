@@ -81,8 +81,7 @@ impl RateLimiter {
                             action,
                             remaining_ms: interval_ms - elapsed,
                         })
-                    }
-                    else {
+                    } else {
                         Ok(())
                     }
                 }

@@ -1,6 +1,6 @@
-use synra_protocol::inbound::MAX_WILDCARD_RULES;
 use super::super::{MAX_DISTINCT_NAMES, RouteOutcome, RouterError};
 use super::{key, registry, rules};
+use synra_protocol::inbound::MAX_WILDCARD_RULES;
 
 #[test]
 fn a_duplicate_rule_is_refused() {

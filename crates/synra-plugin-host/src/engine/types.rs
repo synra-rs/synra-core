@@ -14,8 +14,8 @@ mod traits;
 mod work;
 
 pub use backend::Backend;
+pub use backend::WasmBackend;
 pub use enforcement::Enforcement;
 pub use outcome::{BackendError, CallBudget, CallOutcome};
-pub use backend::WasmBackend;
 pub use traits::{CompiledArtifact, PluginInstance};
 pub use work::{BackendKind, HostKind, Work};

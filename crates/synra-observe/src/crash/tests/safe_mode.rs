@@ -25,13 +25,19 @@ fn one_recent_crash_is_reported_without_safe_mode() {
 
     // Matched by reference, so the verdict can still be asked about after its contents are inspected.
     match &verdict {
-        StartupVerdict::Crashed { latest, recent_count } => {
+        StartupVerdict::Crashed {
+            latest,
+            recent_count,
+        } => {
             assert_eq!(*recent_count, 1);
             assert_eq!(latest.location_key(), Some("a.rs:1:1"));
         }
         other => panic!("expected a crash prompt, got {other:?}"),
     }
-    assert!(verdict.allows_plugins(), "one crash is not a reason to disable plugins");
+    assert!(
+        verdict.allows_plugins(),
+        "one crash is not a reason to disable plugins"
+    );
     assert!(verdict.needs_attention());
 }
 
@@ -46,13 +52,18 @@ fn the_same_place_crashing_three_times_enters_safe_mode() {
 
     let verdict = startup_verdict(&reports, now);
     match &verdict {
-        StartupVerdict::SafeMode { location, count, .. } => {
+        StartupVerdict::SafeMode {
+            location, count, ..
+        } => {
             assert_eq!(location, "plugin.rs:99:1");
             assert_eq!(*count, SAFE_MODE_THRESHOLD);
         }
         other => panic!("expected safe mode, got {other:?}"),
     }
-    assert!(!verdict.allows_plugins(), "safe mode exists to start without plugins");
+    assert!(
+        !verdict.allows_plugins(),
+        "safe mode exists to start without plugins"
+    );
     assert!(verdict.explain().contains("without plugins"));
 }
 
@@ -135,7 +146,9 @@ fn the_location_that_crashed_most_decides_safe_mode() {
     ];
 
     match startup_verdict(&reports, now) {
-        StartupVerdict::SafeMode { location, count, .. } => {
+        StartupVerdict::SafeMode {
+            location, count, ..
+        } => {
             assert_eq!(location, "b.rs:2:2");
             assert_eq!(count, 4);
         }
@@ -149,7 +162,9 @@ fn a_verdict_explains_itself_for_every_case() {
     let crashed = startup_verdict(&[report(now - 1, Some("a.rs:1:1"))], now);
     assert!(crashed.explain().contains("1 time"));
 
-    let reports: Vec<CrashReport> = (0..3).map(|i| report(now - i as i64, Some("a.rs:1:1"))).collect();
+    let reports: Vec<CrashReport> = (0..3)
+        .map(|i| report(now - i as i64, Some("a.rs:1:1")))
+        .collect();
     let safe = startup_verdict(&reports, now);
     assert!(safe.explain().contains("a.rs:1:1"));
     assert!(safe.explain().contains('3'));

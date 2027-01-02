@@ -1,6 +1,6 @@
 use super::super::memory::MemoryStream;
-use super::{LOCAL, PEER, connected, link_with_timeout, link_with_stream, envelope};
 use super::super::*;
+use super::{LOCAL, PEER, connected, envelope, link_with_stream, link_with_timeout};
 
 #[test]
 fn the_callers_write_deadline_wins_over_the_negotiated_one() {

@@ -18,7 +18,9 @@ pub enum ParseError {
     ///
     /// ★ The refusal this whole module exists for. A host function without a gate is one any plugin can call, and the
     /// failure is silent: nothing in the kernel would be wrong, and nothing would say so.
-    #[error("line {line}: `{function}` has neither @ungated nor @capability, so the host would not know what to check")]
+    #[error(
+        "line {line}: `{function}` has neither @ungated nor @capability, so the host would not know what to check"
+    )]
     UngatedFunction {
         /// Which line.
         line: usize,

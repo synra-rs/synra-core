@@ -1,5 +1,5 @@
-use super::{DbError, MAX_ATTEMPTS, PluginUpdateCheck, RETRY_BASE_MS, SynraDb};
 use super::super::PluginVersionRecord;
+use super::{DbError, MAX_ATTEMPTS, PluginUpdateCheck, RETRY_BASE_MS, SynraDb};
 
 fn check(db: &SynraDb) -> PluginUpdateCheck {
     PluginUpdateCheck {
@@ -100,9 +100,16 @@ fn later_successful_request_wins_even_if_the_clock_went_back() {
     earlier.available_version = Some("3.0.0".to_owned());
     let mut later = check(&concurrent);
     later.checked_at_ms = earlier.checked_at_ms - 1;
-    assert!(concurrent.save_plugin_update_check(&later).expect("new answer"));
+    assert!(
+        concurrent
+            .save_plugin_update_check(&later)
+            .expect("new answer")
+    );
     assert!(!db.save_plugin_update_check(&earlier).expect("late answer"));
-    assert_eq!(db.plugin_update_check(&later.plugin_id).expect("read"), Some(later));
+    assert_eq!(
+        db.plugin_update_check(&later.plugin_id).expect("read"),
+        Some(later)
+    );
 }
 
 #[test]

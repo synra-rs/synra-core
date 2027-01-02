@@ -14,7 +14,11 @@ fn a_burst_within_the_allowance_is_admitted() {
 
 #[test]
 fn exceeding_the_burst_is_refused_and_recorded() {
-    let budget = Budget::new(Quota { host_calls_burst: 2, host_calls_per_sec: 1, ..Quota::default() });
+    let budget = Budget::new(Quota {
+        host_calls_burst: 2,
+        host_calls_per_sec: 1,
+        ..Quota::default()
+    });
     assert_eq!(budget.consume(RateKind::HostCalls, 1, 0), Ok(()));
     assert_eq!(budget.consume(RateKind::HostCalls, 1, 0), Ok(()));
 
@@ -28,7 +32,11 @@ fn exceeding_the_burst_is_refused_and_recorded() {
 #[test]
 fn each_kind_has_its_own_bucket() {
     // A plugin that emits a thousand events should not thereby be unable to read a file.
-    let budget = Budget::new(Quota { events_per_sec: 1, fs_ops_per_sec: 100, ..Quota::default() });
+    let budget = Budget::new(Quota {
+        events_per_sec: 1,
+        fs_ops_per_sec: 100,
+        ..Quota::default()
+    });
     assert_eq!(budget.consume(RateKind::Events, 1, 0), Ok(()));
     assert!(budget.consume(RateKind::Events, 1, 0).is_err());
     // The filesystem bucket is untouched.

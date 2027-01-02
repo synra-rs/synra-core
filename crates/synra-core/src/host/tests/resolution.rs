@@ -1,8 +1,8 @@
+use super::super::HostError;
+use super::{A, B, device, host};
 use std::net::SocketAddr;
 use synra_protocol::discovery::DeviceAnnouncement;
 use synra_protocol::handshake::PROTOCOL_VERSION;
-use super::super::HostError;
-use super::{A, B, device, host};
 
 #[test]
 fn resolving_an_unknown_name_says_so_rather_than_dialling_nothing() {

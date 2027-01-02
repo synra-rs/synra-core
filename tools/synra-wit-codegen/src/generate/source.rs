@@ -22,23 +22,27 @@ pub fn workspace_source(contract_path: &Path) -> Result<Option<String>, Generate
         return Ok(None);
     }
     let source_directory = directory.join("source");
-    if !source_directory.try_exists().map_err(|source| GenerateError::Read {
-        path: source_directory,
-        source,
-    })? {
+    if !source_directory
+        .try_exists()
+        .map_err(|source| GenerateError::Read {
+            path: source_directory,
+            source,
+        })?
+    {
         return Ok(None);
     }
 
     let mut fragments = Vec::with_capacity(WORKSPACE_FRAGMENTS.len());
     for fragment in WORKSPACE_FRAGMENTS {
         let path = directory.join(fragment);
-        let contents = std::fs::read_to_string(&path).map_err(|source| GenerateError::Read {
-            path,
-            source,
-        })?;
+        let contents = std::fs::read_to_string(&path)
+            .map_err(|source| GenerateError::Read { path, source })?;
         fragments.push(contents.replace("\r\n", "\n"));
     }
-    let sections: Vec<&str> = fragments.iter().map(|fragment| fragment.trim_end()).collect();
+    let sections: Vec<&str> = fragments
+        .iter()
+        .map(|fragment| fragment.trim_end())
+        .collect();
     Ok(Some(sections.join("\n\n")))
 }
 

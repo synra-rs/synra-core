@@ -75,22 +75,42 @@ fn set() -> (crate::dispatch::PluginSet, ScriptedBackend) {
 
 /// Records the user's decision about every capability the manifest declares.
 fn consent(db: &synra_store::SynraDb, plugins: &Path, plugin_id: &str, granted: &[&str]) {
-    let text = std::fs::read_to_string(plugin_dir(plugins, plugin_id).join("manifest.json")).expect("the manifest");
+    let text = std::fs::read_to_string(plugin_dir(plugins, plugin_id).join("manifest.json"))
+        .expect("the manifest");
     let manifest: synra_plugin_api::Manifest = serde_json::from_str(&text).expect("a manifest");
     let decisions: Vec<(String, bool)> = manifest
         .capabilities
         .iter()
-        .map(|declared| (declared.cap.clone(), granted.contains(&declared.cap.as_str())))
+        .map(|declared| {
+            (
+                declared.cap.clone(),
+                granted.contains(&declared.cap.as_str()),
+            )
+        })
         .collect();
-    db.record_grants(plugin_id, &decisions, 200, &synra_plugin_api::manifest_digest(&text))
-        .expect("the decisions");
+    db.record_grants(
+        plugin_id,
+        &decisions,
+        200,
+        &synra_plugin_api::manifest_digest(&text),
+    )
+    .expect("the decisions");
 }
 
-fn install(db: &synra_store::SynraDb, plugins: &Path, plugin_id: &str, enabled: bool, trusted: bool) {
-    db.insert_plugin(plugin_id, enabled, trusted, "healthy", 100, 200).expect("a plugin row");
+fn install(
+    db: &synra_store::SynraDb,
+    plugins: &Path,
+    plugin_id: &str,
+    enabled: bool,
+    trusted: bool,
+) {
+    db.insert_plugin(plugin_id, enabled, trusted, "healthy", 100, 200)
+        .expect("a plugin row");
     let directory = plugin_dir(plugins, plugin_id);
     let text = std::fs::read_to_string(directory.join("manifest.json")).unwrap();
-    let digest = crate::ObjectDigest::of(b"\0asm\x01\0\0\0").as_sri().to_string();
+    let digest = crate::ObjectDigest::of(b"\0asm\x01\0\0\0")
+        .as_sri()
+        .to_string();
     db.record_plugin_version(&synra_store::PluginVersionRecord {
         plugin_id,
         version: "1.0.0",
@@ -99,7 +119,8 @@ fn install(db: &synra_store::SynraDb, plugins: &Path, plugin_id: &str, enabled: 
         manifest: &text,
         installed_ms: 100,
         ..Default::default()
-    }).unwrap();
+    })
+    .unwrap();
 }
 
 mod activation;

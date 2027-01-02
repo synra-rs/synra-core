@@ -1,7 +1,7 @@
-use core::time::Duration;
 use super::super::actions::{PlatformAction, Policies};
 use super::super::error::PlatformError;
 use super::super::guard::RateLimiter;
+use core::time::Duration;
 
 /// A limiter with a short interval so the arithmetic is easy to read.
 fn limiter() -> RateLimiter {
@@ -29,9 +29,15 @@ fn key_chords_are_spaced_out() {
     assert_eq!(limiter.admit(PlatformAction::SimulateKeys, 0), Ok(()));
 
     match limiter.admit(PlatformAction::SimulateKeys, 50) {
-        Err(PlatformError::RateLimited { action, remaining_ms }) => {
+        Err(PlatformError::RateLimited {
+            action,
+            remaining_ms,
+        }) => {
             assert_eq!(action, PlatformAction::SimulateKeys);
-            assert_eq!(remaining_ms, 50, "the wait is the remainder, not the whole interval");
+            assert_eq!(
+                remaining_ms, 50,
+                "the wait is the remainder, not the whole interval"
+            );
         }
         other => panic!("expected a rate limit, got {other:?}"),
     }
@@ -64,7 +70,11 @@ fn an_hourly_ceiling_applies_to_notifications() {
         );
     }
     match limiter.admit(PlatformAction::Notify, 3_000) {
-        Err(PlatformError::QuotaExceeded { action, used, limit }) => {
+        Err(PlatformError::QuotaExceeded {
+            action,
+            used,
+            limit,
+        }) => {
             assert_eq!(action, PlatformAction::Notify);
             assert_eq!(used, 3);
             assert_eq!(limit, 3);
@@ -79,7 +89,9 @@ fn the_notification_window_slides() {
     // of the next.
     let limiter = limiter();
     for index in 0..3u64 {
-        limiter.admit(PlatformAction::Notify, index * 1_000).expect("within the ceiling");
+        limiter
+            .admit(PlatformAction::Notify, index * 1_000)
+            .expect("within the ceiling");
     }
     assert_eq!(limiter.notifications_in_window(3_000), 3);
 

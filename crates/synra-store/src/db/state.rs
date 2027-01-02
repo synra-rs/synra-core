@@ -54,9 +54,10 @@ pub fn schema_state(recorded: Option<u32>) -> SchemaState {
     match recorded {
         None => SchemaState::Empty,
         Some(0) => SchemaState::Empty,
-        Some(version) if version > latest_version() => {
-            SchemaState::Newer { found: version, known: latest_version() }
-        }
+        Some(version) if version > latest_version() => SchemaState::Newer {
+            found: version,
+            known: latest_version(),
+        },
         Some(version) => SchemaState::At { version },
     }
 }

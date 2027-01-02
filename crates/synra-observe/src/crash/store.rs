@@ -14,7 +14,9 @@ impl CrashStore {
     /// A store under `log_dir/crash`.
     #[must_use]
     pub fn new(log_dir: &Path) -> Self {
-        Self { directory: log_dir.join(CRASH_DIR) }
+        Self {
+            directory: log_dir.join(CRASH_DIR),
+        }
     }
 
     /// A store at an explicit directory, for a test.
@@ -56,10 +58,15 @@ impl CrashStore {
             let path = if suffix == 0 {
                 self.directory.join(format!("crash-{}.json", report.at_ms))
             } else {
-                self.directory.join(format!("crash-{}-{suffix}.json", report.at_ms))
+                self.directory
+                    .join(format!("crash-{}-{suffix}.json", report.at_ms))
             };
 
-            match std::fs::OpenOptions::new().write(true).create_new(true).open(&path) {
+            match std::fs::OpenOptions::new()
+                .write(true)
+                .create_new(true)
+                .open(&path)
+            {
                 Ok(mut file) => {
                     use std::io::Write as _;
                     file.write_all(&json)?;
@@ -157,5 +164,3 @@ impl CrashStore {
         }
     }
 }
-
-

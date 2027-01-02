@@ -1,10 +1,10 @@
-use bytes::Bytes;
-use serde_json::value::RawValue;
-use crate::event::{EventName, events};
-use crate::ids::{RequestId, TraceId};
-use crate::error::ErrorCode;
 use super::super::{Envelope, EnvelopeError, envelope_error_to_synra, parse_envelope};
 use super::{device, spec};
+use crate::error::ErrorCode;
+use crate::event::{EventName, events};
+use crate::ids::{RequestId, TraceId};
+use bytes::Bytes;
+use serde_json::value::RawValue;
 
 #[test]
 fn unknown_fields_are_rejected() {
@@ -28,14 +28,20 @@ fn wire_field_names_are_camel_case() {
     let json = serde_json::to_string(&envelope).expect("serialises");
 
     for name in ["requestId", "traceId", "sentAtMs"] {
-        assert!(json.contains(&format!("\"{name}\"")), "{name} missing from {json}");
+        assert!(
+            json.contains(&format!("\"{name}\"")),
+            "{name} missing from {json}"
+        );
     }
     for absent in ["request_id", "trace_id", "sent_at_ms"] {
         assert!(!json.contains(absent), "{absent} leaked into {json}");
     }
     // Optional fields are absent rather than null, so a reader never has to handle both.
     for absent in ["replyTo", "ttlMs", "payload"] {
-        assert!(!json.contains(absent), "{absent} should be omitted, not null: {json}");
+        assert!(
+            !json.contains(absent),
+            "{absent} should be omitted, not null: {json}"
+        );
     }
 }
 
@@ -64,13 +70,25 @@ fn built_in_events_are_accepted_and_nonsense_is_not() {
 #[test]
 fn envelope_errors_map_to_stable_codes() {
     let too_large = EnvelopeError::PayloadTooLarge { len: 1, max: 0 };
-    assert_eq!(envelope_error_to_synra(&too_large).code, ErrorCode::PayloadTooLarge);
+    assert_eq!(
+        envelope_error_to_synra(&too_large).code,
+        ErrorCode::PayloadTooLarge
+    );
 
-    let wrong_device = EnvelopeError::NotForUs { target: device(), local: device() };
-    assert_eq!(envelope_error_to_synra(&wrong_device).code, ErrorCode::ProtocolViolation);
+    let wrong_device = EnvelopeError::NotForUs {
+        target: device(),
+        local: device(),
+    };
+    assert_eq!(
+        envelope_error_to_synra(&wrong_device).code,
+        ErrorCode::ProtocolViolation
+    );
 
     let missing = EnvelopeError::MissingField { field: "event" };
-    assert_eq!(envelope_error_to_synra(&missing).code, ErrorCode::InvalidArgument);
+    assert_eq!(
+        envelope_error_to_synra(&missing).code,
+        ErrorCode::InvalidArgument
+    );
 }
 
 #[test]

@@ -1,7 +1,9 @@
+use super::super::{
+    EventRegistry, MAX_DISTINCT_NAMES, Registration, RouteOutcome, RouterError, RouterReport,
+};
+use super::{key, registry, rules};
 use synra_protocol::ids::PluginId;
 use synra_protocol::inbound::MAX_WILDCARD_RULES;
-use super::super::{EventRegistry, MAX_DISTINCT_NAMES, Registration, RouteOutcome, RouterError, RouterReport};
-use super::{key, registry, rules};
 
 #[test]
 fn the_report_carries_what_the_interface_needs() {

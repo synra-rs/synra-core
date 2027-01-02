@@ -1,7 +1,7 @@
-use synra_protocol::discovery::TrustLevel;
-use synra_protocol::session::PlatformKind;
 use super::super::{Absorbed, UNUSABLE_NAME};
 use super::{LOCAL, PEER, address, announcement, device, table};
+use synra_protocol::discovery::TrustLevel;
+use synra_protocol::session::PlatformKind;
 
 #[test]
 fn an_announcement_from_an_unknown_device_is_new() {

@@ -24,8 +24,7 @@ fn main() -> ExitCode {
     // does not have it buried among the output.
     if outcome.is_failure() {
         eprintln!("{}", outcome.diagnostic_text());
-    }
-    else {
+    } else {
         println!("{}", outcome.text());
     }
     ExitCode::from(outcome.exit_code())

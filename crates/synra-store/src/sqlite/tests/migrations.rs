@@ -1,12 +1,16 @@
-use rusqlite::params;
-use crate::db::{Health, MIGRATIONS, VERSION_TABLE_NAME};
 use super::super::{DbError, SynraDb, migration_versions};
 use super::migrated;
+use crate::db::{Health, MIGRATIONS, VERSION_TABLE_NAME};
+use rusqlite::params;
 
 #[test]
 fn a_fresh_database_migrates_to_the_latest_version() {
     let mut db = SynraDb::open_in_memory().expect("opens");
-    assert_eq!(db.recorded_version().expect("reads"), None, "a fresh file has no version");
+    assert_eq!(
+        db.recorded_version().expect("reads"),
+        None,
+        "a fresh file has no version"
+    );
 
     let applied = db.migrate().expect("migrates");
     assert!(applied > 0);
@@ -59,8 +63,10 @@ fn the_migrations_create_the_columns_the_record_lists() {
         // Every name the row's list gives must exist in the table, and the ones that exist must not appear in a
         // different relative order than the list gives them: the list is what a `SELECT` is built from, so a name it
         // has that the table does not is a query that fails only when it runs.
-        let missing: Vec<&&str> =
-            expected.iter().filter(|name| !actual.iter().any(|column| column == *name)).collect();
+        let missing: Vec<&&str> = expected
+            .iter()
+            .filter(|name| !actual.iter().any(|column| column == *name))
+            .collect();
         assert!(missing.is_empty(), "{table} has no {missing:?}");
         let present: Vec<&str> = actual
             .iter()
@@ -142,7 +148,9 @@ fn the_foreign_key_cascade_the_schema_declares_is_enforced() {
         )
         .expect("a version");
 
-    db.connection.execute("DELETE FROM plugins WHERE plugin_id = '@a/b'", []).expect("removes");
+    db.connection
+        .execute("DELETE FROM plugins WHERE plugin_id = '@a/b'", [])
+        .expect("removes");
 
     let left: i64 = db
         .connection
@@ -158,7 +166,10 @@ fn the_migration_versions_are_the_ones_the_contract_declares() {
     // Ascending and starting at one: the contract's own rule, asserted through the binding so a mismatch between
     // the two cannot be a difference in reading.
     assert_eq!(versions[0], 1);
-    assert!(versions.windows(2).all(|pair| pair[0] < pair[1]), "{versions:?}");
+    assert!(
+        versions.windows(2).all(|pair| pair[0] < pair[1]),
+        "{versions:?}"
+    );
 }
 
 #[test]
@@ -175,7 +186,10 @@ fn the_database_can_be_opened_from_a_file() {
     // Reopening finds the schema already there, which is the ordinary second start.
     let mut again = SynraDb::open(&path).expect("reopens");
     assert_eq!(again.migrate().expect("migrates"), 0);
-    assert_eq!(again.recorded_version().expect("reads"), Some(SynraDb::known_version()));
+    assert_eq!(
+        again.recorded_version().expect("reads"),
+        Some(SynraDb::known_version())
+    );
     drop(again);
 
     let _ = std::fs::remove_file(&path);
@@ -195,27 +209,54 @@ fn the_clipboard_capability_is_renamed_to_the_name_the_gate_checks() {
     let db = SynraDb::open_in_memory().expect("opens");
     for earlier in MIGRATIONS.iter().filter(|migration| migration.version < 10) {
         for statement in earlier.statements {
-            db.connection.execute_batch(statement).expect("an earlier migration");
+            db.connection
+                .execute_batch(statement)
+                .expect("an earlier migration");
         }
     }
 
     // A legacy grant row, a canonical row that must not be touched, and a plugin that somehow has both.
-    db.insert_plugin("@acme/legacy", true, true, "installed", 1, 1).expect("a row");
-    db.record_grants("@acme/legacy", &[("platform:clipboard:read".to_owned(), true)], 2, "digest")
-        .expect("a legacy decision");
+    db.insert_plugin("@acme/legacy", true, true, "installed", 1, 1)
+        .expect("a row");
+    db.record_grants(
+        "@acme/legacy",
+        &[("platform:clipboard:read".to_owned(), true)],
+        2,
+        "digest",
+    )
+    .expect("a legacy decision");
 
-    db.insert_plugin("@acme/canonical", true, true, "installed", 1, 1).expect("a row");
-    db.record_grants("@acme/canonical", &[("platform:read-clipboard".to_owned(), false)], 2, "digest")
-        .expect("a canonical decision");
+    db.insert_plugin("@acme/canonical", true, true, "installed", 1, 1)
+        .expect("a row");
+    db.record_grants(
+        "@acme/canonical",
+        &[("platform:read-clipboard".to_owned(), false)],
+        2,
+        "digest",
+    )
+    .expect("a canonical decision");
 
-    db.insert_plugin("@acme/both", true, true, "installed", 1, 1).expect("a row");
-    db.record_grants("@acme/both", &[("platform:read-clipboard".to_owned(), false)], 2, "digest")
-        .expect("the canonical decision");
-    db.record_grants("@acme/both", &[("platform:clipboard:read".to_owned(), true)], 2, "digest")
-        .expect("and the legacy one");
+    db.insert_plugin("@acme/both", true, true, "installed", 1, 1)
+        .expect("a row");
+    db.record_grants(
+        "@acme/both",
+        &[("platform:read-clipboard".to_owned(), false)],
+        2,
+        "digest",
+    )
+    .expect("the canonical decision");
+    db.record_grants(
+        "@acme/both",
+        &[("platform:clipboard:read".to_owned(), true)],
+        2,
+        "digest",
+    )
+    .expect("and the legacy one");
 
     for statement in migration.statements {
-        db.connection.execute_batch(statement).expect("the migration applies");
+        db.connection
+            .execute_batch(statement)
+            .expect("the migration applies");
     }
 
     let legacy = db.plugin_grants("@acme/legacy").expect("the decisions");
@@ -226,11 +267,17 @@ fn the_clipboard_capability_is_renamed_to_the_name_the_gate_checks() {
     let canonical = db.plugin_grants("@acme/canonical").expect("the decisions");
     assert_eq!(canonical.len(), 1);
     assert_eq!(canonical[0].capability, "platform:read-clipboard");
-    assert!(!canonical[0].granted, "a refusal is not turned into a grant");
+    assert!(
+        !canonical[0].granted,
+        "a refusal is not turned into a grant"
+    );
 
     // The collision the primary key would otherwise refuse: one row, and it is the canonical one's decision.
     let both = db.plugin_grants("@acme/both").expect("the decisions");
     assert_eq!(both.len(), 1, "the rename left two rows: {both:?}");
     assert_eq!(both[0].capability, "platform:read-clipboard");
-    assert!(!both[0].granted, "the canonical decision was replaced by the legacy one");
+    assert!(
+        !both[0].granted,
+        "the canonical decision was replaced by the legacy one"
+    );
 }

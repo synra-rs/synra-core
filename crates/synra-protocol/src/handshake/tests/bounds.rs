@@ -42,9 +42,18 @@ fn handshake_budgets_must_bound_every_phase() {
     assert_eq!(HandshakeBudget::default().validate(), Ok(()));
 
     for budget in [
-        HandshakeBudget { await_hello: Duration::ZERO, ..HandshakeBudget::default() },
-        HandshakeBudget { await_ack: Duration::ZERO, ..HandshakeBudget::default() },
-        HandshakeBudget { await_pairing: Duration::ZERO, ..HandshakeBudget::default() },
+        HandshakeBudget {
+            await_hello: Duration::ZERO,
+            ..HandshakeBudget::default()
+        },
+        HandshakeBudget {
+            await_ack: Duration::ZERO,
+            ..HandshakeBudget::default()
+        },
+        HandshakeBudget {
+            await_pairing: Duration::ZERO,
+            ..HandshakeBudget::default()
+        },
     ] {
         assert!(budget.validate().is_err());
     }
@@ -53,7 +62,10 @@ fn handshake_budgets_must_bound_every_phase() {
 #[test]
 fn the_default_hello_timeout_matches_the_protocol_limit() {
     // Two sources for the same number is how they drift apart.
-    assert_eq!(HandshakeBudget::default().await_hello, limits::HELLO_TIMEOUT);
+    assert_eq!(
+        HandshakeBudget::default().await_hello,
+        limits::HELLO_TIMEOUT
+    );
     assert_eq!(HandshakeBudget::default().await_ack, limits::HELLO_TIMEOUT);
 }
 

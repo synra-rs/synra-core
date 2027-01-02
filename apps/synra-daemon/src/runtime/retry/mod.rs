@@ -123,7 +123,12 @@ pub(crate) fn run(
         persist(queue.row(*id), db, *id);
     }
 
-    let mut host = DaemonRetry { host, board, db, local };
+    let mut host = DaemonRetry {
+        host,
+        board,
+        db,
+        local,
+    };
     let mut now = synra_store::sqlite::now_ms;
     let mut sleep = |wait| sleep_unless_cancelled(cancel, wait);
     run_loop(&mut queue, cancel, &mut host, &mut now, &mut sleep);
@@ -144,9 +149,10 @@ impl RetryHost for DaemonRetry<'_> {
 
     fn attempt(&mut self, id: IntentId) -> Attempt {
         // The intent may have ended between the snapshot and this moment.
-        let Some((_, outbound)) = outbound_pairs(self.board, self.local, synra_store::sqlite::now_ms())
-            .into_iter()
-            .find(|(candidate, _)| *candidate == id)
+        let Some((_, outbound)) =
+            outbound_pairs(self.board, self.local, synra_store::sqlite::now_ms())
+                .into_iter()
+                .find(|(candidate, _)| *candidate == id)
         else {
             return Attempt::Ended;
         };
@@ -198,7 +204,10 @@ fn send_attempt(
         },
         Ok(None) => Outcome::Unanswered,
         Err(error) => {
-            eprintln!("synra-daemon: {} could not be sent again: {error}", outbound.to);
+            eprintln!(
+                "synra-daemon: {} could not be sent again: {error}",
+                outbound.to
+            );
             Outcome::Failed
         }
     }
@@ -224,7 +233,10 @@ fn outbound_pairs(
 
 /// The ids the loop would send right now.
 fn pending_ids(board: &Arc<Mutex<Board>>, local: DeviceId, now_ms: i64) -> Vec<IntentId> {
-    outbound_pairs(board, local, now_ms).into_iter().map(|(id, _)| id).collect()
+    outbound_pairs(board, local, now_ms)
+        .into_iter()
+        .map(|(id, _)| id)
+        .collect()
 }
 
 /// Writes a schedule down, or removes it when the intent is no longer being retried.
@@ -245,7 +257,9 @@ fn persist(row: Option<synra_store::IntentRetryRow>, db: &Arc<Mutex<SynraDb>>, i
 /// Removes a row whose intent is no longer in flight.
 fn forget_row(db: &Arc<Mutex<SynraDb>>, intent: &str) {
     if let Err(error) = db.lock().forget_intent_retry(intent) {
-        eprintln!("synra-daemon: the stale retry schedule for {intent} could not be removed: {error}");
+        eprintln!(
+            "synra-daemon: the stale retry schedule for {intent} could not be removed: {error}"
+        );
     }
 }
 

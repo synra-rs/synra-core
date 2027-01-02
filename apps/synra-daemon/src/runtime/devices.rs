@@ -21,22 +21,27 @@ impl Runtime {
 
         // The protocol's scan budget is the ceiling: a client may not ask the kernel to broadcast for longer than one
         // scan is allowed to run, because the request is unauthenticated input from a local process.
-        let budget = scan_ms.min(u64::try_from(synra_protocol::limits::SCAN_TOTAL.as_millis()).unwrap_or(u64::MAX));
+        let budget = scan_ms
+            .min(u64::try_from(synra_protocol::limits::SCAN_TOTAL.as_millis()).unwrap_or(u64::MAX));
         let deadline = now_ms().saturating_add(budget);
-        self.scan_until_ms
-            .store(synra_core::millis_reading(deadline), std::sync::atomic::Ordering::Relaxed);
+        self.scan_until_ms.store(
+            synra_core::millis_reading(deadline),
+            std::sync::atomic::Ordering::Relaxed,
+        );
 
         // The wait is on the clock rather than on the table, because a table that stopped changing is not the signal —
         // the signal is the budget running out. Discovery's own scan window is what the protocol specifies.
         let started = std::time::Instant::now();
-        let window = synra_protocol::limits::SCAN_PASSIVE.min(std::time::Duration::from_millis(budget));
+        let window =
+            synra_protocol::limits::SCAN_PASSIVE.min(std::time::Duration::from_millis(budget));
         while started.elapsed() < window {
             std::thread::sleep(std::time::Duration::from_millis(20));
         }
         // Released here rather than left to expire, so a scan does not keep broadcasting for the remainder of its
         // deadline after the client has been answered. The worker's own check would catch it, but only within one tick.
         let _ = discovery;
-        self.scan_until_ms.store(0, std::sync::atomic::Ordering::Relaxed);
+        self.scan_until_ms
+            .store(0, std::sync::atomic::Ordering::Relaxed);
 
         // ★ And what the scan heard, which is the question the design's discovery group exists for.
         //

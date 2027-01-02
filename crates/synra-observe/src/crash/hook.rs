@@ -55,10 +55,7 @@ pub fn install_panic_hook(store: CrashStore, version: impl Into<String>) {
 /// shared by every test in a binary, and a test that installed one would change how the other tests in the same binary
 /// report their own failures.
 #[must_use]
-fn report_from_panic(
-    info: &std::panic::PanicHookInfo<'_>,
-    version: &str,
-) -> CrashReport {
+fn report_from_panic(info: &std::panic::PanicHookInfo<'_>, version: &str) -> CrashReport {
     // `file:line:column`, which is the key the repeat count is kept on. A panic with no location cannot contribute to
     // safe mode — the store's own comment explains why: an unknown location is not evidence that the same bug happened
     // again.
@@ -114,5 +111,3 @@ pub fn panic_message(payload: &(dyn core::any::Any + Send)) -> Option<String> {
     }
     payload.downcast_ref::<String>().cloned()
 }
-
-

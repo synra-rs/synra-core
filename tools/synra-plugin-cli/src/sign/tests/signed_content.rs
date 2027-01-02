@@ -1,6 +1,6 @@
-use synra_plugin_api::publisher::{self, PublisherTrustStore, SignatureFile};
 use super::super::{SignError, SignedContent, expected_fingerprint, verify};
 use super::{Package, key};
+use synra_plugin_api::publisher::{self, PublisherTrustStore, SignatureFile};
 
 #[test]
 fn an_artifact_that_is_not_there_is_named_rather_than_signed_as_nothing() {
@@ -46,10 +46,17 @@ fn the_signed_at_claim_is_recorded_and_changes_nothing() {
 #[test]
 fn a_public_key_beside_the_package_is_read_as_a_fingerprint() {
     let package = Package::new("pinned", "plugin.wasm");
-    assert_eq!(expected_fingerprint(&package.path), None, "nothing pinned yet");
+    assert_eq!(
+        expected_fingerprint(&package.path),
+        None,
+        "nothing pinned yet"
+    );
 
     package.write("public-key.txt", key(7).public_hex().as_bytes());
-    assert_eq!(expected_fingerprint(&package.path), Some(key(7).fingerprint()));
+    assert_eq!(
+        expected_fingerprint(&package.path),
+        Some(key(7).fingerprint())
+    );
     // And a file that is not a key is not a fingerprint, rather than a wrong one.
     package.write("public-key.txt", b"not a key");
     assert_eq!(expected_fingerprint(&package.path), None);

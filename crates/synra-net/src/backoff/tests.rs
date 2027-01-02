@@ -38,7 +38,10 @@ fn failures_follow_the_protocol_schedule() {
     for _ in 0..3 {
         let delay = backoff.record_failure(0).expect("schedules");
         let base_ms = u64::try_from(RECONNECT_BASE.as_millis()).unwrap_or(0);
-        assert!((delay.as_millis() as u64) <= base_ms * 120 / 100, "{delay:?}");
+        assert!(
+            (delay.as_millis() as u64) <= base_ms * 120 / 100,
+            "{delay:?}"
+        );
     }
 }
 
@@ -63,7 +66,9 @@ fn consecutive_attempts_do_not_move_in_a_straight_line() {
     // A plain `seed + attempt` would make every peer with an adjacent seed retry at adjacent times, which is the
     // lockstep the jitter exists to break.
     let mut backoff = Backoff::new(1_000);
-    let delays: Vec<u128> = (0..4).map(|_| backoff.record_failure(0).expect("schedules").as_millis()).collect();
+    let delays: Vec<u128> = (0..4)
+        .map(|_| backoff.record_failure(0).expect("schedules").as_millis())
+        .collect();
     // Within the short schedule the delays grow, so the assertion is about the *jitter offsets* rather than the
     // delays: they are not all the same fraction of their nominal value.
     let nominal: Vec<u128> = RECONNECT_BACKOFF.iter().map(|d| d.as_millis()).collect();
@@ -75,7 +80,13 @@ fn consecutive_attempts_do_not_move_in_a_straight_line() {
     let fractions: Vec<i128> = offsets
         .iter()
         .zip(&nominal)
-        .map(|(offset, nominal)| if *nominal == 0 { 0 } else { offset * 100 / *nominal as i128 })
+        .map(|(offset, nominal)| {
+            if *nominal == 0 {
+                0
+            } else {
+                offset * 100 / *nominal as i128
+            }
+        })
         .collect();
     assert!(
         fractions.windows(2).any(|pair| pair[0] != pair[1]),
@@ -171,7 +182,11 @@ fn retrying_is_given_up_on_after_the_ceiling() {
     assert_eq!(backoff.attempts(), MAX_ATTEMPTS);
     assert!(!backoff.has_given_up());
 
-    assert_eq!(backoff.record_failure(0), None, "the ceiling schedules nothing");
+    assert_eq!(
+        backoff.record_failure(0),
+        None,
+        "the ceiling schedules nothing"
+    );
     assert!(backoff.has_given_up());
     assert_eq!(backoff.due_at_ms(), None);
 }
@@ -212,7 +227,11 @@ fn resetting_clears_everything_including_the_giving_up() {
 fn every_reset_reason_clears_the_schedule() {
     // The reason is recorded rather than only the effect, but the effect is the same for all three: a schedule
     // that reset when it should not have is otherwise invisible.
-    for reason in [ResetReason::Connected, ResetReason::UserRequest, ResetReason::Unpaired] {
+    for reason in [
+        ResetReason::Connected,
+        ResetReason::UserRequest,
+        ResetReason::Unpaired,
+    ] {
         let mut backoff = Backoff::new(1);
         backoff.record_failure(0).expect("schedules");
         backoff.reset(reason);
@@ -269,7 +288,11 @@ fn every_trigger_and_refusal_explains_itself() {
 
 #[test]
 fn a_pending_retry_carries_what_the_interface_shows() {
-    let pending = PendingRetry { peer: "@peer".to_owned(), attempts: 3, in_ms: 8_000 };
+    let pending = PendingRetry {
+        peer: "@peer".to_owned(),
+        attempts: 3,
+        in_ms: 8_000,
+    };
     assert_eq!(pending.attempts, 3);
     assert_eq!(pending.in_ms, 8_000);
     assert_eq!(pending.clone(), pending);

@@ -83,7 +83,9 @@ impl SynraDb {
             })? {
                 Ok(())
             } else {
-                Err(DbError::Statement { why: "the automatic update check is no longer current".to_owned() })
+                Err(DbError::Statement {
+                    why: "the automatic update check is no longer current".to_owned(),
+                })
             }
         })
     }

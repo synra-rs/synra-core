@@ -1,7 +1,7 @@
+use super::super::{PluginSet, PluginSetError, PluginSpec};
+use super::{component_bytes, host, id, load};
 use synra_capability::CapabilitySet;
 use synra_plugin_host::{Backend, InstancePolicy, Scripted, ScriptedBackend};
-use super::super::{PluginSet, PluginSetError, PluginSpec};
-use super::{host, id, component_bytes, load};
 
 #[test]
 fn an_artifact_importing_a_function_its_capabilities_do_not_cover_is_refused_at_load() {
@@ -39,7 +39,11 @@ fn an_artifact_importing_a_function_its_capabilities_do_not_cover_is_refused_at_
     }
 
     // And nothing was loaded, so a refused plugin cannot be called by accident.
-    assert!(set.is_empty(), "a refused plugin must not be in the set: {:?}", set.ids());
+    assert!(
+        set.is_empty(),
+        "a refused plugin must not be in the set: {:?}",
+        set.ids()
+    );
 }
 
 #[test]
@@ -75,10 +79,20 @@ fn a_loaded_plugin_is_granted_until_activation_is_recorded() {
     let backend = std::sync::Arc::new(ScriptedBackend::default());
     let mut set = PluginSet::new(Backend::new(std::sync::Arc::clone(&backend)), host());
     let plugin = id("@synra/aaa-lifecycle");
-    load(&mut set, &backend, "@synra/aaa-lifecycle", Scripted::Ok(r#"{"handled":true}"#.to_owned()));
+    load(
+        &mut set,
+        &backend,
+        "@synra/aaa-lifecycle",
+        Scripted::Ok(r#"{"handled":true}"#.to_owned()),
+    );
 
-    let lifecycle = set.lifecycle(&plugin).expect("a loaded plugin has a lifecycle");
-    assert!(!lifecycle.is_running(), "a compiled plugin has not been activated");
+    let lifecycle = set
+        .lifecycle(&plugin)
+        .expect("a loaded plugin has a lifecycle");
+    assert!(
+        !lifecycle.is_running(),
+        "a compiled plugin has not been activated"
+    );
     assert!(
         matches!(
             lifecycle.state(),
@@ -88,9 +102,13 @@ fn a_loaded_plugin_is_granted_until_activation_is_recorded() {
         lifecycle.state()
     );
 
-    set.mark_active(&plugin).expect("activation is a legal move");
+    set.mark_active(&plugin)
+        .expect("activation is a legal move");
     assert!(set.lifecycle(&plugin).expect("still loaded").is_running());
 
     assert!(set.unload(&plugin));
-    assert!(set.lifecycle(&plugin).is_none(), "unloading drops the state with the code");
+    assert!(
+        set.lifecycle(&plugin).is_none(),
+        "unloading drops the state with the code"
+    );
 }

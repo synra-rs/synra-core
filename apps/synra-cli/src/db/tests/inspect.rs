@@ -1,14 +1,18 @@
-use crate::args::{DbAction, OutputFormat};
-use crate::session::CommandOutcome;
 use super::super::outcome_at;
 use super::{Root, args};
+use crate::args::{DbAction, OutputFormat};
+use crate::session::CommandOutcome;
 
 #[test]
 fn integrity_answers_rather_than_refusing() {
     // ★ The test that would have failed before this module existed: every `db` invocation ended in "this command
     // reads the database directly, which is not implemented yet", so a user with a suspect database had nothing to run.
     let root = Root::new("integrity");
-    let outcome = outcome_at(&root.0, Some(OutputFormat::Text), &args(DbAction::Integrity));
+    let outcome = outcome_at(
+        &root.0,
+        Some(OutputFormat::Text),
+        &args(DbAction::Integrity),
+    );
 
     match outcome {
         CommandOutcome::Lines(lines) => {
@@ -24,7 +28,9 @@ fn a_dump_of_one_table_carries_that_table() {
     let outcome = outcome_at(
         &root.0,
         Some(OutputFormat::Json),
-        &args(DbAction::Dump { table: Some("config".to_owned()) }),
+        &args(DbAction::Dump {
+            table: Some("config".to_owned()),
+        }),
     );
 
     match outcome {
@@ -46,13 +52,18 @@ fn a_dump_of_an_unknown_table_names_the_ones_it_knows() {
     let outcome = outcome_at(
         &root.0,
         Some(OutputFormat::Text),
-        &args(DbAction::Dump { table: Some("devicez".to_owned()) }),
+        &args(DbAction::Dump {
+            table: Some("devicez".to_owned()),
+        }),
     );
 
     match outcome {
         CommandOutcome::Failed(message) => {
             assert!(message.contains("devicez"), "{message}");
-            assert!(message.contains("devices"), "the known tables are listed: {message}");
+            assert!(
+                message.contains("devices"),
+                "the known tables are listed: {message}"
+            );
         }
         other => panic!("a typo is a failure, got {other:?}"),
     }
@@ -63,13 +74,20 @@ fn every_table_is_in_a_dump_of_all_of_them() {
     // The single-table path and `all` share one list, so this is what stops a table being reachable by name and
     // missing from the whole dump.
     let root = Root::new("dump-all");
-    let outcome = outcome_at(&root.0, Some(OutputFormat::Json), &args(DbAction::Dump { table: None }));
+    let outcome = outcome_at(
+        &root.0,
+        Some(OutputFormat::Json),
+        &args(DbAction::Dump { table: None }),
+    );
 
     let CommandOutcome::Json { body, ok } = outcome else {
         panic!("expected JSON");
     };
     assert!(ok, "{body}");
     for table in ["identity", "devices", "seen", "plugins", "grants", "config"] {
-        assert!(body.contains(&format!("\"{table}\"")), "{table} is missing from {body}");
+        assert!(
+            body.contains(&format!("\"{table}\"")),
+            "{table} is missing from {body}"
+        );
     }
 }

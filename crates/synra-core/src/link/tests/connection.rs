@@ -1,5 +1,5 @@
-use super::{LOCAL, PEER, device, connected, link, envelope};
 use super::super::*;
+use super::{LOCAL, PEER, connected, device, envelope, link};
 
 #[test]
 fn a_ping_is_answered_without_the_caller_seeing_it() {

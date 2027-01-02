@@ -1,7 +1,7 @@
-use std::time::{Duration, Instant};
+use super::{A, B, loopback};
 use crate::discovery::Absorbed;
 use crate::test_support::{announcement, device, host};
-use super::{A, B, loopback};
+use std::time::{Duration, Instant};
 
 #[test]
 fn a_scan_stops_at_its_deadline_and_returns_what_it_heard() {

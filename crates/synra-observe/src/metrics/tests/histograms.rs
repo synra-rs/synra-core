@@ -20,9 +20,15 @@ fn a_histogram_counts_every_observation() {
     // The cumulative counts are non-decreasing and end at the total, which is what a graph plots.
     // Asserting the individual buckets would restate the default bounds; asserting the shape does not.
     let cumulative = histogram.cumulative();
-    assert!(cumulative.windows(2).all(|pair| pair[0].1 <= pair[1].1), "{cumulative:?}");
+    assert!(
+        cumulative.windows(2).all(|pair| pair[0].1 <= pair[1].1),
+        "{cumulative:?}"
+    );
     assert_eq!(cumulative.last().map(|(_, count)| *count), Some(7));
-    assert_eq!(cumulative.last().map(|(bound, _)| *bound), Some(f64::INFINITY));
+    assert_eq!(
+        cumulative.last().map(|(bound, _)| *bound),
+        Some(f64::INFINITY)
+    );
 }
 
 #[test]
@@ -51,10 +57,19 @@ fn an_empty_histogram_reports_no_mean() {
     let Some(Value::Histogram(histogram)) = snapshot.get("nothing") else {
         panic!("expected a histogram");
     };
-    assert_eq!(histogram.mean(), Some(0.0), "one observation of zero is a real mean");
+    assert_eq!(
+        histogram.mean(),
+        Some(0.0),
+        "one observation of zero is a real mean"
+    );
     // An empty histogram has no mean: "no observations" and "zero" are different facts, and a panel
     // that showed 0 would claim the operation was instantaneous.
-    let empty = HistogramSnapshot { bounds: Vec::new(), buckets: Vec::new(), count: 0, sum: 0.0 };
+    let empty = HistogramSnapshot {
+        bounds: Vec::new(),
+        buckets: Vec::new(),
+        count: 0,
+        sum: 0.0,
+    };
     assert_eq!(empty.mean(), None, "no observations has no mean");
 }
 
@@ -83,15 +98,28 @@ fn duplicate_histogram_bounds_are_collapsed() {
         panic!("expected a histogram");
     };
     assert_eq!(histogram.bounds, vec![1.0, 2.0]);
-    assert_eq!(histogram.buckets.len(), 3, "one per bound plus the open top bucket");
+    assert_eq!(
+        histogram.buckets.len(),
+        3,
+        "one per bound plus the open top bucket"
+    );
 }
 
 #[test]
 fn default_bounds_are_ascending_and_cover_a_wide_range() {
     let bounds = default_histogram_bounds();
-    assert!(bounds.windows(2).all(|pair| pair[0] < pair[1]), "{bounds:?}");
-    assert!(bounds.first().is_some_and(|first| *first < 1.0), "sub-millisecond host calls");
-    assert!(bounds.last().is_some_and(|last| *last >= 30_000.0), "a slow transfer");
+    assert!(
+        bounds.windows(2).all(|pair| pair[0] < pair[1]),
+        "{bounds:?}"
+    );
+    assert!(
+        bounds.first().is_some_and(|first| *first < 1.0),
+        "sub-millisecond host calls"
+    );
+    assert!(
+        bounds.last().is_some_and(|last| *last >= 30_000.0),
+        "a slow transfer"
+    );
 }
 
 #[test]

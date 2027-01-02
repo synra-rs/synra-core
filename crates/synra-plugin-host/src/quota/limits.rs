@@ -133,7 +133,9 @@ impl Quota {
             // The other kinds have no separate burst in the design document, so the burst is the per-second rate:
             // a bucket that could hold a whole second's worth is already tolerant of ordinary bursts.
             RateKind::Events => (self.events_per_sec, self.events_per_sec),
-            RateKind::NetworkRequests => (self.network_requests_per_sec, self.network_requests_per_sec),
+            RateKind::NetworkRequests => {
+                (self.network_requests_per_sec, self.network_requests_per_sec)
+            }
             RateKind::DeviceSends => (self.device_sends_per_sec, self.device_sends_per_sec),
             RateKind::FsOps => (self.fs_ops_per_sec, self.fs_ops_per_sec),
         }

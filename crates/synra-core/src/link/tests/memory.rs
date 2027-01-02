@@ -1,6 +1,6 @@
 use super::super::memory::MemoryStream;
-use super::{LOCAL, PEER, device, link_with_stream, envelope};
 use super::super::*;
+use super::{LOCAL, PEER, device, envelope, link_with_stream};
 
 #[test]
 fn two_links_exchange_an_envelope_over_memory_rather_than_a_socket() {

@@ -104,7 +104,9 @@ pub trait Kernel {
         _package: &str,
         _version: Option<&str>,
     ) -> Result<serde_json::Value, Refusal> {
-        Err(unsupported("this kernel does not install plugins from a registry"))
+        Err(unsupported(
+            "this kernel does not install plugins from a registry",
+        ))
     }
 
     /// Lists known publisher keys and trust decisions.
@@ -133,7 +135,9 @@ pub trait Kernel {
     /// # Errors
     /// Unsupported by default; implementations validate sources before writing.
     fn plugin_registry(&self, _urls: Option<&[String]>) -> Result<serde_json::Value, Refusal> {
-        Err(unsupported("this kernel does not configure plugin registries"))
+        Err(unsupported(
+            "this kernel does not configure plugin registries",
+        ))
     }
 
     /// Reads or changes background update policy.
@@ -280,7 +284,6 @@ pub trait Kernel {
         verbose: bool,
         trace: Option<&str>,
     ) -> Result<serde_json::Value, Refusal>;
-
 }
 
 fn unsupported(message: &str) -> Refusal {

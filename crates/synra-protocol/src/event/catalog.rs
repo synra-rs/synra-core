@@ -191,8 +191,7 @@ pub enum AckPolicy {
 pub fn ack_policy(event: &EventName) -> AckPolicy {
     if NO_AUTO_ACK.contains(&event.as_str()) {
         AckPolicy::FireAndForget
-    }
-    else {
+    } else {
         AckPolicy::Await
     }
 }
@@ -253,5 +252,3 @@ impl fmt::Display for DataPlaneEvent {
         f.write_str(self.as_str())
     }
 }
-
-

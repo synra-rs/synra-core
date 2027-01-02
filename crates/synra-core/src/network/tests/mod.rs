@@ -13,9 +13,14 @@ fn guard() -> NetworkGuard {
 }
 
 fn hosts(names: &[&str]) -> NetworkGuard {
-    NetworkGuard::for_hosts(&names.iter().map(|name| (*name).to_owned()).collect::<Vec<_>>())
+    NetworkGuard::for_hosts(
+        &names
+            .iter()
+            .map(|name| (*name).to_owned())
+            .collect::<Vec<_>>(),
+    )
 }
 
-mod urls;
 mod addresses;
 mod redirects_and_ranges;
+mod urls;

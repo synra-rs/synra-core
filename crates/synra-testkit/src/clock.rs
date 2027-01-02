@@ -62,7 +62,9 @@ impl SystemClock {
     /// A clock whose origin is now.
     #[must_use]
     pub fn new() -> Self {
-        Self { origin: std::time::Instant::now() }
+        Self {
+            origin: std::time::Instant::now(),
+        }
     }
 }
 
@@ -150,7 +152,10 @@ impl MockClock {
     /// For a test that wants to start somewhere other than the origin, such as one about a persisted timestamp.
     #[must_use]
     pub fn starting_at(ms: u64) -> Self {
-        Self { now: parking_lot::Mutex::new(ms), ..Self::new() }
+        Self {
+            now: parking_lot::Mutex::new(ms),
+            ..Self::new()
+        }
     }
 
     /// Moves the clock forward.
@@ -162,7 +167,10 @@ impl MockClock {
         let by_ms = u64::try_from(by.as_millis()).unwrap_or(u64::MAX);
         let current = *self.now.lock();
         let Some(next) = current.checked_add(by_ms) else {
-            return Err(ClockError::Overflow { from: current, by: by_ms });
+            return Err(ClockError::Overflow {
+                from: current,
+                by: by_ms,
+            });
         };
         self.move_to(next)
     }
@@ -195,7 +203,10 @@ impl MockClock {
     pub fn set_limit(&self, limit: u64) -> Result<(), ClockError> {
         let current = *self.now.lock();
         if limit < current {
-            return Err(ClockError::Backwards { from: current, to: limit });
+            return Err(ClockError::Backwards {
+                from: current,
+                to: limit,
+            });
         }
         *self.limit.lock() = Some(limit);
         Ok(())
@@ -242,7 +253,9 @@ impl Deadline {
     /// A deadline `after` from a reading.
     #[must_use]
     pub const fn after(now_ms: u64, after: Duration) -> Self {
-        Self { at_ms: now_ms.saturating_add(after.as_millis() as u64) }
+        Self {
+            at_ms: now_ms.saturating_add(after.as_millis() as u64),
+        }
     }
 
     /// A deadline at an absolute reading.

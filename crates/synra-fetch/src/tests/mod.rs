@@ -113,7 +113,11 @@ fn read_request(stream: &TcpStream) -> String {
 
 /// A whole HTTP response.
 fn response(status: u16, body: &str, extra: &[(&str, &str)]) -> String {
-    let reason = if (300..400).contains(&status) { "Found" } else { "OK" };
+    let reason = if (300..400).contains(&status) {
+        "Found"
+    } else {
+        "OK"
+    };
     let mut head = format!(
         "HTTP/1.1 {status} {reason}\r\ncontent-length: {}\r\nconnection: close\r\n",
         body.len()
@@ -137,7 +141,10 @@ fn response(status: u16, body: &str, extra: &[(&str, &str)]) -> String {
 fn local_guard() -> NetworkGuard {
     NetworkGuard::for_hosts(&["127.0.0.1".to_owned()])
         .allowing_insecure(true)
-        .with_policy(IpPolicy { allow_loopback: true, ..IpPolicy::default() })
+        .with_policy(IpPolicy {
+            allow_loopback: true,
+            ..IpPolicy::default()
+        })
 }
 
 fn client() -> Client {
@@ -161,7 +168,9 @@ fn raw_server(body: Vec<u8>) -> SocketAddr {
     let listener = TcpListener::bind((Ipv4Addr::LOCALHOST, 0)).expect("a port");
     let address = listener.local_addr().expect("an address");
     std::thread::spawn(move || {
-        let Ok((mut stream, _)) = listener.accept() else { return };
+        let Ok((mut stream, _)) = listener.accept() else {
+            return;
+        };
         let mut scratch = [0u8; 1024];
         let _ = stream.read(&mut scratch);
         let header = format!(

@@ -1,5 +1,5 @@
 use super::super::error::ManifestError;
-use super::super::types::{Manifest, ManifestContext, MANIFEST_SCHEMA};
+use super::super::types::{MANIFEST_SCHEMA, Manifest, ManifestContext};
 use super::{MINIMAL, minimal, parse};
 
 #[test]
@@ -97,7 +97,12 @@ fn optional_arrays_are_absent_rather_than_empty() {
     assert!(manifest.actions.is_empty());
     assert!(manifest.events.is_empty());
     assert!(manifest.handles.is_empty());
-    assert!(serde_json::to_value(&manifest).unwrap().get("pages").is_none());
+    assert!(
+        serde_json::to_value(&manifest)
+            .unwrap()
+            .get("pages")
+            .is_none()
+    );
     assert!(manifest.network.is_none());
 
     // And a round trip does not turn them into empty arrays, so two manifests of the same plugin compare

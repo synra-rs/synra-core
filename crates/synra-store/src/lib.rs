@@ -20,7 +20,6 @@
 
 #![forbid(unsafe_code)]
 #![warn(missing_docs)]
-
 // Test code is exempt from the no-panic rules; see `synra-protocol` for the reasoning.
 #![cfg_attr(
     test,
@@ -53,12 +52,12 @@ macro_rules! timed_write {
     }};
 }
 
-pub mod db;
-pub mod records;
-pub mod sqlite;
-pub mod paths;
-pub mod sandbox;
 mod backup;
+pub mod db;
+pub mod paths;
+pub mod records;
+pub mod sandbox;
+pub mod sqlite;
 pub use backup::{
     BackupError, BackupManifest, BackupSummary, ENTRIES as BACKUP_ENTRIES, FORMAT as BACKUP_FORMAT,
     ImportedBackup, PluginEntry, VERSION as BACKUP_VERSION, export_backup, import_backup,
@@ -67,19 +66,19 @@ pub use backup::{
 
 pub use db::{Health, Migration, MigrationOutcome, SchemaError, SchemaState, latest_version};
 pub use records::{
-    ActiveVersion, ConfigRow, DeviceRow, IdentityRow, PluginActionRow, PluginGrantRow, PluginRow, RowError, Seen,
-    SeenDeviceRow, columns,
+    ActiveVersion, ConfigRow, DeviceRow, IdentityRow, PluginActionRow, PluginGrantRow, PluginRow,
+    RowError, Seen, SeenDeviceRow, columns,
 };
 // `Paired` is here because `SynraDb::pair_device` takes one: a public method whose argument type is not exported is
 // a method no caller outside this crate can call at all.
 pub use sqlite::{
-    ConfigChange, DbError, IntentRetryRow, Paired, PluginActivation, PluginAuthority, PluginReplacement,
-    PluginSigner, PluginUiSnapshot, PluginUpdateCheck, PluginUpdateOrder, PluginVersionRecord, RestoreReport, SynraDb,
-    WriteObserver, migration_versions, restore_from,
+    ConfigChange, DbError, IntentRetryRow, Paired, PluginActivation, PluginAuthority,
+    PluginReplacement, PluginSigner, PluginUiSnapshot, PluginUpdateCheck, PluginUpdateOrder,
+    PluginVersionRecord, RestoreReport, SynraDb, WriteObserver, migration_versions, restore_from,
 };
 mod plugin_files;
 
-pub use sqlite::{PublisherRow, TRUST_REVOKED, TRUST_SEEN, TRUST_TRUSTED};
-pub use plugin_files::{PluginFiles, Removal, Sweep, remove_tree};
 pub use paths::{DB_FILE_NAME, PathError, Paths, is_within, sanitise_component};
-pub use sandbox::{CACHE, FILES, PluginDataRoot, SandboxMeta, SUBDIRECTORIES};
+pub use plugin_files::{PluginFiles, Removal, Sweep, remove_tree};
+pub use sandbox::{CACHE, FILES, PluginDataRoot, SUBDIRECTORIES, SandboxMeta};
+pub use sqlite::{PublisherRow, TRUST_REVOKED, TRUST_SEEN, TRUST_TRUSTED};

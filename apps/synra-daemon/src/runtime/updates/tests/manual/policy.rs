@@ -1,10 +1,10 @@
+use super::super::{Registry, configure, installed, signed_source};
 use std::sync::Arc;
 use std::sync::atomic::Ordering;
 use std::time::Duration;
+use synra_control::Kernel as _;
 use synra_protocol::PluginId;
 use synra_protocol::error::ErrorCode;
-use super::super::{Registry, configure, installed, signed_source};
-use synra_control::Kernel as _;
 
 #[test]
 fn a_source_changed_during_download_is_refused_before_the_old_instance_stops() {

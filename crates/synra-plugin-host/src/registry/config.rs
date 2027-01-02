@@ -144,7 +144,11 @@ impl RegistryMirror {
     /// A mirror at a priority.
     #[must_use]
     pub fn new(url: impl Into<String>, priority: u8) -> Self {
-        Self { url: url.into(), enabled: true, priority }
+        Self {
+            url: url.into(),
+            enabled: true,
+            priority,
+        }
     }
 
     /// The same mirror, switched off.
@@ -212,7 +216,11 @@ pub struct RegistryConfig {
 
 impl Default for RegistryConfig {
     fn default() -> Self {
-        Self { default: DEFAULT_REGISTRY.to_owned(), mirrors: Vec::new(), overrides: Vec::new() }
+        Self {
+            default: DEFAULT_REGISTRY.to_owned(),
+            mirrors: Vec::new(),
+            overrides: Vec::new(),
+        }
     }
 }
 
@@ -263,17 +271,22 @@ impl RegistryConfig {
             }
         }
 
-        let mut enabled: Vec<&RegistryMirror> = self.mirrors.iter().filter(|mirror| mirror.enabled).collect();
+        let mut enabled: Vec<&RegistryMirror> = self
+            .mirrors
+            .iter()
+            .filter(|mirror| mirror.enabled)
+            .collect();
         // Sorted by priority, and *stably*, so two mirrors at the same priority are tried in the order they were
         // configured rather than in whatever order the sort happened to leave them.
         enabled.sort_by_key(|mirror| mirror.priority);
 
-        let mut order: Vec<String> = enabled.into_iter().map(|mirror| mirror.url.clone()).collect();
+        let mut order: Vec<String> = enabled
+            .into_iter()
+            .map(|mirror| mirror.url.clone())
+            .collect();
         if !order.contains(&self.default) {
             order.push(self.default.clone());
         }
         order
     }
 }
-
-

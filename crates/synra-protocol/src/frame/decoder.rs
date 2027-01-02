@@ -2,8 +2,8 @@
 
 use bytes::{Bytes, BytesMut};
 
-use super::{Frame, FrameError, FrameKind, FRAME_HEADER_LEN, MAX_FRAME_LEN};
 use super::validation::{build_body, validate_declared, validate_shape};
+use super::{FRAME_HEADER_LEN, Frame, FrameError, FrameKind, MAX_FRAME_LEN};
 
 /// A validated frame header.
 #[derive(Debug, Clone, Copy)]
@@ -40,7 +40,11 @@ fn build_frame(region: &Bytes, header: Header) -> Result<Frame, FrameError> {
     // Skip the header. `slice` is O(1), so the body is still the same allocation.
     let body = build_body(kind, region.slice(FRAME_HEADER_LEN..))?;
 
-    Ok(Frame { kind, flags: header.flags, body })
+    Ok(Frame {
+        kind,
+        flags: header.flags,
+        body,
+    })
 }
 
 /// Incremental decoder.
@@ -86,7 +90,10 @@ impl FrameDecoder {
     /// A decoder with a lowered ceiling, for tests and for hosts that want a smaller limit.
     #[must_use]
     pub fn with_max_frame(max_frame: u32) -> Self {
-        Self { max_frame, ..Self::new() }
+        Self {
+            max_frame,
+            ..Self::new()
+        }
     }
 
     /// Whether an earlier operation failed.
@@ -124,8 +131,7 @@ impl FrameDecoder {
         // first bytes, which shows up later as a length read from the middle of a message.
         if self.head.as_ref().is_some_and(|head| !head.is_empty()) || !self.scratch.is_empty() {
             self.absorb_into_scratch(input);
-        }
-        else {
+        } else {
             self.head = Some(input.clone());
         }
         Ok(())
@@ -272,7 +278,3 @@ impl FrameDecoder {
         self.poisoned = true;
     }
 }
-
-
-
-

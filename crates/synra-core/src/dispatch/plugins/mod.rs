@@ -41,10 +41,10 @@ use synra_protocol::ids::PluginId;
 
 /// Guest execution and outcome handling.
 mod execute;
-mod shared;
-mod recycling;
 /// Load, lifecycle and fault transitions.
 mod lifecycle;
+mod recycling;
+mod shared;
 /// Plugin registry, metrics and audit storage.
 mod state;
 /// Shared plugin vocabulary and internal state.

@@ -35,7 +35,9 @@ pub(super) fn integrity(format: Option<crate::args::OutputFormat>, db: &SynraDb)
             // ★ `Health` is `#[non_exhaustive]`, so a variant added later is matched here rather than failing to
             // compile. It is reported as unknown rather than as sound: a state this build does not recognise is not a
             // pass, and saying "sound" would be the one answer that hides it.
-            _ => CommandOutcome::Failed("the database reported a state this build does not recognise".to_owned()),
+            _ => CommandOutcome::Failed(
+                "the database reported a state this build does not recognise".to_owned(),
+            ),
         },
     }
 }
@@ -47,7 +49,11 @@ pub(super) fn integrity(format: Option<crate::args::OutputFormat>, db: &SynraDb)
 /// Because the single-table path and `all` answer the same question about the same six tables, and two lists would drift:
 /// a table added to one and not the other is a `db dump --table x` that works while `db dump` silently omits it. The map
 /// is the only list.
-pub(super) fn dump(format: Option<crate::args::OutputFormat>, db: &SynraDb, table: Option<&str>) -> CommandOutcome {
+pub(super) fn dump(
+    format: Option<crate::args::OutputFormat>,
+    db: &SynraDb,
+    table: Option<&str>,
+) -> CommandOutcome {
     let tables = |name: &str| -> Option<Result<serde_json::Value, String>> {
         match name {
             "identity" => Some(json(db.identity())),
@@ -112,7 +118,9 @@ fn grants(db: &SynraDb) -> Result<serde_json::Value, String> {
     let plugins = db.plugins().map_err(|error| error.to_string())?;
     let mut by_plugin = serde_json::Map::new();
     for plugin in plugins {
-        let rows = db.plugin_grants(&plugin.plugin_id).map_err(|error| error.to_string())?;
+        let rows = db
+            .plugin_grants(&plugin.plugin_id)
+            .map_err(|error| error.to_string())?;
         let value = serde_json::to_value(rows).map_err(|error| error.to_string())?;
         by_plugin.insert(plugin.plugin_id.clone(), value);
     }
@@ -120,7 +128,9 @@ fn grants(db: &SynraDb) -> Result<serde_json::Value, String> {
 }
 
 /// Serialises a reader's answer, reporting a failure as text.
-fn json<T: serde::Serialize>(rows: Result<T, synra_store::DbError>) -> Result<serde_json::Value, String> {
+fn json<T: serde::Serialize>(
+    rows: Result<T, synra_store::DbError>,
+) -> Result<serde_json::Value, String> {
     let rows = rows.map_err(|error| error.to_string())?;
     serde_json::to_value(rows).map_err(|error| error.to_string())
 }

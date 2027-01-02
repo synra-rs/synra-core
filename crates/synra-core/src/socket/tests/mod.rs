@@ -12,8 +12,8 @@ fn loopback() -> DiscoverySocket {
     DiscoverySocket::bind(SocketAddr::from((Ipv4Addr::LOCALHOST, 0))).expect("binds")
 }
 
+mod broadcast;
 mod datagrams;
+mod errors;
 mod receiving;
 mod scanning;
-mod broadcast;
-mod errors;

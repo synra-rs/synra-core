@@ -14,7 +14,8 @@ fn sighting(name: &str, seen_at_ms: i64) -> crate::Seen {
 #[test]
 fn a_device_that_was_heard_from_is_remembered() {
     let db = migrated();
-    db.record_seen_device(&sighting("Study PC", 500)).expect("records");
+    db.record_seen_device(&sighting("Study PC", 500))
+        .expect("records");
 
     let seen = db.seen_devices().expect("reads");
     assert_eq!(seen.len(), 1);
@@ -31,19 +32,26 @@ fn hearing_the_same_device_twice_is_one_row_and_not_two() {
     // Discovery announces the same machine on every scan; one row per announcement is a table that grows without bound
     // for a device sitting on the same desk.
     let db = migrated();
-    db.record_seen_device(&sighting("Study PC", 500)).expect("first");
-    db.record_seen_device(&sighting("Study PC", 900)).expect("second");
+    db.record_seen_device(&sighting("Study PC", 500))
+        .expect("first");
+    db.record_seen_device(&sighting("Study PC", 900))
+        .expect("second");
 
     let seen = db.seen_devices().expect("reads");
     assert_eq!(seen.len(), 1, "one device is one row");
-    assert_eq!(seen[0].last_seen_ms, 900, "and the latest sighting is the one kept");
+    assert_eq!(
+        seen[0].last_seen_ms, 900,
+        "and the latest sighting is the one kept"
+    );
 }
 
 #[test]
 fn the_first_sighting_is_never_moved_forward() {
     let db = migrated();
-    db.record_seen_device(&sighting("Study PC", 500)).expect("first");
-    db.record_seen_device(&sighting("Study PC", 900)).expect("second");
+    db.record_seen_device(&sighting("Study PC", 500))
+        .expect("first");
+    db.record_seen_device(&sighting("Study PC", 900))
+        .expect("second");
     assert_eq!(
         db.seen_devices().expect("reads").remove(0).first_seen_ms,
         500,
@@ -59,17 +67,24 @@ fn an_older_sighting_arriving_late_does_not_move_the_last_seen_backwards() {
     // slow path can land after a newer one. Without this, "last seen" goes backwards and a device that is present looks
     // like it has not been heard from for longer than it has — which is what makes a working device get shown as stale.
     let db = migrated();
-    db.record_seen_device(&sighting("Study PC", 900)).expect("the newer one");
-    db.record_seen_device(&sighting("Study PC", 500)).expect("the older one, arriving late");
+    db.record_seen_device(&sighting("Study PC", 900))
+        .expect("the newer one");
+    db.record_seen_device(&sighting("Study PC", 500))
+        .expect("the older one, arriving late");
 
-    assert_eq!(db.seen_devices().expect("reads").remove(0).last_seen_ms, 900);
+    assert_eq!(
+        db.seen_devices().expect("reads").remove(0).last_seen_ms,
+        900
+    );
 }
 
 #[test]
 fn a_device_that_changes_its_name_is_still_one_row() {
     let db = migrated();
-    db.record_seen_device(&sighting("Old name", 500)).expect("first");
-    db.record_seen_device(&sighting("New name", 900)).expect("second");
+    db.record_seen_device(&sighting("Old name", 500))
+        .expect("first");
+    db.record_seen_device(&sighting("New name", 900))
+        .expect("second");
     let seen = db.seen_devices().expect("reads");
     assert_eq!(seen.len(), 1);
     assert_eq!(seen[0].display_name, "New name", "the current name wins");
@@ -89,8 +104,13 @@ fn a_paired_device_that_is_also_heard_from_keeps_both_records() {
         paired_at_ms: 400,
     })
     .expect("pairs");
-    db.record_seen_device(&sighting("Study PC", 500)).expect("records a sighting");
+    db.record_seen_device(&sighting("Study PC", 500))
+        .expect("records a sighting");
 
     assert_eq!(db.paired_devices().expect("reads").len(), 1, "still paired");
-    assert_eq!(db.seen_devices().expect("reads").len(), 1, "and still heard from");
+    assert_eq!(
+        db.seen_devices().expect("reads").len(),
+        1,
+        "and still heard from"
+    );
 }

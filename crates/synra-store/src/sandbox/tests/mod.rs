@@ -33,6 +33,6 @@ impl Drop for Fixture {
 }
 
 mod layout;
-mod resolution;
 mod maintenance;
 mod proptests;
+mod resolution;

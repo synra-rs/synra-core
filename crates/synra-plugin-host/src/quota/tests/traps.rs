@@ -20,7 +20,11 @@ fn a_plugin_that_keeps_trapping_is_degraded() {
         }
     }
 
-    assert_ne!(budget.health(), Health::Good, "twelve bad windows should have moved the ladder");
+    assert_ne!(
+        budget.health(),
+        Health::Good,
+        "twelve bad windows should have moved the ladder"
+    );
 }
 
 #[test]

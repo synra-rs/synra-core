@@ -102,8 +102,14 @@ impl DoctorReport {
             .collect();
 
         Self {
-            failed: probes.iter().filter(|line| line.status == ProbeStatus::Fail).count(),
-            warned: probes.iter().filter(|line| line.status == ProbeStatus::Warn).count(),
+            failed: probes
+                .iter()
+                .filter(|line| line.status == ProbeStatus::Fail)
+                .count(),
+            warned: probes
+                .iter()
+                .filter(|line| line.status == ProbeStatus::Warn)
+                .count(),
             probes,
             host: HostSummary {
                 platform: std::env::consts::OS.to_owned(),
@@ -134,7 +140,10 @@ impl DoctorReport {
     /// Only the probes that reported a failure, for `--failures-only`.
     #[must_use]
     pub fn failures(&self) -> Vec<&ProbeLine> {
-        self.probes.iter().filter(|line| line.status == ProbeStatus::Fail).collect()
+        self.probes
+            .iter()
+            .filter(|line| line.status == ProbeStatus::Fail)
+            .collect()
     }
 
     /// The lines a user sees, as a vector rather than printed.
@@ -150,8 +159,7 @@ impl DoctorReport {
 
         let shown: Vec<&ProbeLine> = if failures_only {
             self.failures()
-        }
-        else {
+        } else {
             self.probes.iter().collect()
         };
 

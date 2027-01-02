@@ -47,7 +47,14 @@ pub(crate) fn report_block(
     sent_at_ms: i64,
 ) -> Result<(), SessionError> {
     let ack = super::control::BlockAck { transfer_id, block };
-    let envelope = envelope_for(Message::Progress, link.local(), link.peer(), trace_id, sent_at_ms, &ack)?;
+    let envelope = envelope_for(
+        Message::Progress,
+        link.local(),
+        link.peer(),
+        trace_id,
+        sent_at_ms,
+        &ack,
+    )?;
     link.send(&envelope)?;
     Ok(())
 }

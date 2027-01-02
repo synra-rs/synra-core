@@ -1,6 +1,6 @@
 use super::super::CallError;
-use crate::test_host::Stub;
 use super::{all_capabilities, budget, session};
+use crate::test_host::Stub;
 
 #[test]
 fn a_pure_session_refuses_the_calls_that_act() {
@@ -39,7 +39,10 @@ fn a_pure_session_refuses_the_calls_that_act() {
         ("secret-set", r#"{"key":"k","value":"v"}"#),
         ("platform-open-url", "https://example"),
         ("platform-notify", r#"{"title":"t","body":"b"}"#),
-        ("action-invoke", r#"{"plugin":"@acme/other","name":"greet","args":"{}"}"#),
+        (
+            "action-invoke",
+            r#"{"plugin":"@acme/other","name":"greet","args":"{}"}"#,
+        ),
     ] {
         let refused = calls
             .call(&format!("synra:plugin/host#{import}"), argument)
@@ -49,7 +52,11 @@ fn a_pure_session_refuses_the_calls_that_act() {
         // ★ The message names the reason, because the code alone does not tell an author what to do. "Side effect not
         // allowed" during a matching pass means "move this call into `share.execute`", and saying so is the difference
         // between a fixable refusal and a mysterious one.
-        assert!(refused.message.contains("can-handle"), "{import}: {}", refused.message);
+        assert!(
+            refused.message.contains("can-handle"),
+            "{import}: {}",
+            refused.message
+        );
     }
 }
 
@@ -83,6 +90,9 @@ fn a_matching_pass_may_still_read_and_log() {
             .as_ref()
             .err()
             .is_some_and(|error| error.code == CallError::SIDE_EFFECT_NOT_ALLOWED);
-        assert!(!refused_for_purity, "{import} reads, so it is allowed: {answer:?}");
+        assert!(
+            !refused_for_purity,
+            "{import} reads, so it is allowed: {answer:?}"
+        );
     }
 }

@@ -43,7 +43,10 @@ fn check_http_host(scheme: &str, authority: &str, kind: &str) -> Result<(), Stri
         Some((host, port)) if port.chars().all(|character| character.is_ascii_digit()) => host,
         _ => authority,
     };
-    let loopback = matches!(host.trim_matches(['[', ']']), "127.0.0.1" | "localhost" | "::1");
+    let loopback = matches!(
+        host.trim_matches(['[', ']']),
+        "127.0.0.1" | "localhost" | "::1"
+    );
     if scheme == "http" && !loopback {
         return Err(format!(
             "plain http is only for a local {kind}; a published package must travel over https"

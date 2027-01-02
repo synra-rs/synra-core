@@ -4,8 +4,8 @@
 //! and an exact override must **not** fall back to the public registry. Both are tested by building the configuration
 //! that would do it and asserting the refusal.
 
-use sha2::{Sha256, Sha384, Sha512};
 use super::*;
+use sha2::{Sha256, Sha384, Sha512};
 
 fn config() -> RegistryConfig {
     RegistryConfig::new()
@@ -36,6 +36,6 @@ fn packument_json() -> Vec<u8> {
     .into_bytes()
 }
 
+mod integrity;
 mod mirrors;
 mod packument;
-mod integrity;

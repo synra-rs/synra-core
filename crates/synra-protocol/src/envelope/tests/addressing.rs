@@ -1,8 +1,8 @@
-use serde_json::value::RawValue;
-use crate::event::EventName;
-use crate::ids::{RequestId, TraceId};
 use super::super::{Envelope, EnvelopeError};
 use super::{device, spec};
+use crate::event::EventName;
+use crate::ids::{RequestId, TraceId};
+use serde_json::value::RawValue;
 
 #[test]
 fn outbound_sets_every_addressing_field() {
@@ -20,8 +20,8 @@ fn outbound_sets_every_addressing_field() {
 #[test]
 fn a_reply_inverts_the_addressing_and_inherits_the_trace() {
     let (a, b) = (device(), device());
-    let request = Envelope::outbound(spec("device.pairing.request", a, b), None::<&()>)
-        .expect("builds");
+    let request =
+        Envelope::outbound(spec("device.pairing.request", a, b), None::<&()>).expect("builds");
 
     let reply = Envelope::reply_to(
         &request,
@@ -32,10 +32,16 @@ fn a_reply_inverts_the_addressing_and_inherits_the_trace() {
     )
     .expect("builds");
 
-    assert_eq!(reply.from, b, "a reply comes from the device that received the request");
+    assert_eq!(
+        reply.from, b,
+        "a reply comes from the device that received the request"
+    );
     assert_eq!(reply.target, a, "and goes back to the device that asked");
     assert_eq!(reply.reply_to, Some(request.request_id));
-    assert_eq!(reply.trace_id, request.trace_id, "both halves share one trace");
+    assert_eq!(
+        reply.trace_id, request.trace_id,
+        "both halves share one trace"
+    );
     // A reply is its own request, so it needs its own id.
     assert_ne!(reply.request_id, request.request_id);
 }
@@ -84,7 +90,10 @@ fn ttl_is_measured_as_a_duration() {
     let envelope = Envelope::outbound(outbound, None::<&()>).expect("builds");
 
     assert!(!envelope.is_expired(1_000), "not yet");
-    assert!(!envelope.is_expired(1_500), "exactly at the deadline still counts");
+    assert!(
+        !envelope.is_expired(1_500),
+        "exactly at the deadline still counts"
+    );
     assert!(envelope.is_expired(1_501), "past it");
 
     // No ttl means it never expires.
@@ -103,7 +112,10 @@ fn a_sender_clock_in_the_future_does_not_expire_a_message_immediately() {
     // A clock that runs fast must not make every message look already-expired, which would
     // silently break the device. The difference is clamped to zero, so the TTL is measured from
     // arrival instead — the message lives for its full second and no longer.
-    assert!(!envelope.is_expired(0), "a future timestamp means nothing has elapsed yet");
+    assert!(
+        !envelope.is_expired(0),
+        "a future timestamp means nothing has elapsed yet"
+    );
     assert!(!envelope.is_expired(i64::MAX - 1), "still within its TTL");
     // And it does expire, rather than being kept alive by arithmetic that wrapped.
     assert!(envelope.sent_at_ms == i64::MAX && envelope.ttl_ms == Some(1));

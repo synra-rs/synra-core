@@ -1,7 +1,7 @@
 use core::fmt;
 
-use super::{DEFAULT_MAX_VALUE_LEN, REDACTED, Redacted, Redaction, TRUNCATION_MARK};
 use super::url::strip_url_query;
+use super::{DEFAULT_MAX_VALUE_LEN, REDACTED, Redacted, Redaction, TRUNCATION_MARK};
 
 /// Field-name fragments that mark a value as secret.
 ///
@@ -64,7 +64,9 @@ impl Redactor {
     /// A redactor with the default cap.
     #[must_use]
     pub const fn new() -> Self {
-        Self { max_value_len: DEFAULT_MAX_VALUE_LEN }
+        Self {
+            max_value_len: DEFAULT_MAX_VALUE_LEN,
+        }
     }
 
     /// A redactor with a different cap, for tests and for a verbose mode.
@@ -98,7 +100,10 @@ impl Redactor {
     #[must_use]
     pub fn value(&self, field: &str, value: &str) -> Redacted {
         if Self::is_secret_field(field) {
-            return Redacted { text: REDACTED.to_owned(), decision: Redaction::Replaced };
+            return Redacted {
+                text: REDACTED.to_owned(),
+                decision: Redaction::Replaced,
+            };
         }
 
         // A URL keeps its scheme, host and path: those are usually the diagnosis. The query and
@@ -106,15 +111,13 @@ impl Redactor {
         let (stripped, removed) = strip_url_query(value);
         let after_url = if removed > 0 {
             stripped
-        }
-        else {
+        } else {
             value.to_owned()
         };
 
         let url_decision = if removed > 0 {
             Some(Redaction::UrlStripped { removed })
-        }
-        else {
+        } else {
             None
         };
 
@@ -130,7 +133,10 @@ impl Redactor {
         }
 
         match url_decision {
-            Some(decision) => Redacted { text: after_url, decision },
+            Some(decision) => Redacted {
+                text: after_url,
+                decision,
+            },
             None => Redacted::untouched(after_url),
         }
     }

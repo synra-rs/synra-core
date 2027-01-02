@@ -73,7 +73,10 @@ pub(super) fn write(
     // what it is, and it is on the same volume as the destination, so the rename below stays a rename.
     let staging_root = super::recovery::staging_root(plugins_dir);
     if super::recovery::removal::pending(&staging_root, &manifest.id) {
-        return Err(InstallRefusal::new("write", "an earlier removal needs recovery"));
+        return Err(InstallRefusal::new(
+            "write",
+            "an earlier removal needs recovery",
+        ));
     }
     std::fs::create_dir_all(&staging_root).map_err(|error| {
         InstallRefusal::new("write", format!("{}: {error}", staging_root.display()))

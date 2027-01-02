@@ -94,7 +94,10 @@ where
     })?;
 
     if text.len() > MAX_PAYLOAD_LEN {
-        return Err(EnvelopeError::PayloadTooLarge { len: text.len(), max: MAX_PAYLOAD_LEN });
+        return Err(EnvelopeError::PayloadTooLarge {
+            len: text.len(),
+            max: MAX_PAYLOAD_LEN,
+        });
     }
     check_depth(&text)?;
 
@@ -115,11 +118,9 @@ pub(super) fn check_depth(json: &str) -> Result<(), EnvelopeError> {
         if in_string {
             if escaped {
                 escaped = false;
-            }
-            else if byte == b'\\' {
+            } else if byte == b'\\' {
                 escaped = true;
-            }
-            else if byte == b'"' {
+            } else if byte == b'"' {
                 in_string = false;
             }
             continue;
@@ -130,7 +131,9 @@ pub(super) fn check_depth(json: &str) -> Result<(), EnvelopeError> {
             b'{' | b'[' => {
                 depth += 1;
                 if depth > MAX_PAYLOAD_DEPTH {
-                    return Err(EnvelopeError::TooDeep { max: MAX_PAYLOAD_DEPTH });
+                    return Err(EnvelopeError::TooDeep {
+                        max: MAX_PAYLOAD_DEPTH,
+                    });
                 }
             }
             b'}' | b']' => depth = depth.saturating_sub(1),
@@ -173,8 +176,7 @@ pub fn envelope_error_to_synra(error: &EnvelopeError) -> SynraError {
 /// [`EnvelopeError::NotUtf8`] if the bytes are not text, plus as [`Envelope::inbound`].
 pub fn parse_envelope(bytes: &Bytes, local: DeviceId) -> Result<Envelope, EnvelopeError> {
     let text = core::str::from_utf8(bytes).map_err(|_| EnvelopeError::NotUtf8)?;
-    let raw = RawValue::from_string(text.to_owned()).map_err(|_| EnvelopeError::MalformedPayload)?;
+    let raw =
+        RawValue::from_string(text.to_owned()).map_err(|_| EnvelopeError::MalformedPayload)?;
     Envelope::inbound(&raw, local)
 }
-
-

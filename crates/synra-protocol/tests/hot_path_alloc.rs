@@ -35,7 +35,7 @@
     clippy::unwrap_used,
     clippy::expect_used,
     clippy::panic,
-    clippy::missing_const_for_fn,
+    clippy::missing_const_for_fn
 )]
 
 use bytes::Bytes;
@@ -87,7 +87,10 @@ fn sample_bytes() -> Bytes {
 ///
 /// So the push happens here, outside the measured region, and only [`FrameDecoder::next_frame`] is under test. What is
 /// left is the parse: reading the header, validating the length, slicing the body out of the buffer.
-fn push_then_decode(decoder: &mut FrameDecoder, bytes: &Bytes) -> Result<Option<Frame>, FrameError> {
+fn push_then_decode(
+    decoder: &mut FrameDecoder,
+    bytes: &Bytes,
+) -> Result<Option<Frame>, FrameError> {
     decoder.push(bytes).expect("push");
     decoder.next_frame()
 }
@@ -166,7 +169,10 @@ fn decoding_many_frames_does_not_allocate_per_frame() {
     }
     let count = counter.read();
 
-    assert_eq!(decoded, 512, "every iteration should decode the sample frame");
+    assert_eq!(
+        decoded, 512,
+        "every iteration should decode the sample frame"
+    );
     // The per-frame budget multiplied out, rather than a zero total. A flat total of zero would assert that the decoder
     // became allocation-free; this asserts that its cost has not grown, which is the property that can hold today.
     assert_eq!(
@@ -186,8 +192,15 @@ fn parsing_an_event_name_allocates_nothing() {
 
     let (parsed, count) = CounterGuard::counted(|| EventName::parse("device.hello"));
 
-    assert!(parsed.is_ok(), "the sample event name must parse, or this measures nothing");
-    assert_eq!(count.allocations, 0, "parsing an event name allocated {} time(s)", count.allocations);
+    assert!(
+        parsed.is_ok(),
+        "the sample event name must parse, or this measures nothing"
+    );
+    assert_eq!(
+        count.allocations, 0,
+        "parsing an event name allocated {} time(s)",
+        count.allocations
+    );
 }
 
 #[test]
@@ -207,7 +220,10 @@ fn rejecting_a_malformed_frame_allocates_nothing() {
     push_only(&mut decoder, &malformed);
     let (outcome, count) = CounterGuard::counted(|| decoder.next_frame());
 
-    assert!(outcome.is_err(), "an unknown kind must be refused, or this measures a success twice");
+    assert!(
+        outcome.is_err(),
+        "an unknown kind must be refused, or this measures a success twice"
+    );
     assert_eq!(
         count.allocations, PER_FRAME_BUDGET,
         "refusing a frame allocated {} time(s); the budget is zero",
@@ -226,7 +242,10 @@ fn rejecting_a_malformed_frame_allocates_nothing() {
 fn the_counter_counts_an_allocation_that_definitely_happens() {
     let (built, count) = CounterGuard::counted(|| format!("{}", 1_234u32));
 
-    assert_eq!(built, "1234", "the sample allocation must produce what it should");
+    assert_eq!(
+        built, "1234",
+        "the sample allocation must produce what it should"
+    );
     assert!(
         count.allocations > 0,
         "building a String allocated, and the counter reported {} — so a zero in the other tests proves nothing",

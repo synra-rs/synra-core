@@ -66,7 +66,10 @@ impl LinkState {
     /// A `Draining` link must: the goodbye and the in-flight replies are frames. A `Closed` one must not.
     #[must_use]
     pub const fn accepts_frames(self) -> bool {
-        matches!(self, Self::Connecting | Self::Handshaking | Self::Ready | Self::Draining)
+        matches!(
+            self,
+            Self::Connecting | Self::Handshaking | Self::Ready | Self::Draining
+        )
     }
 
     /// Whether the link is over.

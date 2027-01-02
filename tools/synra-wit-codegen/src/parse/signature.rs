@@ -6,7 +6,11 @@ pub(super) fn split_function(line: &str) -> Option<(String, &str)> {
     let name = name.trim();
     // A name is an identifier: a keyword or a dotted path would be something else, and `use types.{…}` is already
     // handled above.
-    if name.is_empty() || !name.chars().all(|ch| ch.is_ascii_alphanumeric() || ch == '-' || ch == '_') {
+    if name.is_empty()
+        || !name
+            .chars()
+            .all(|ch| ch.is_ascii_alphanumeric() || ch == '-' || ch == '_')
+    {
         return None;
     }
     let rest = rest.trim();

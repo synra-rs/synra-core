@@ -19,7 +19,10 @@ fn routing_an_event_stays_within_its_budget() {
         !matches!(outcome, synra_core::routing::RouteOutcome::Unknown { .. }),
         "the event did not route: {outcome:?}"
     );
-    assert!(within(count, ROUTING_BUDGET), "routing an event allocated: {count}, budget {ROUTING_BUDGET}");
+    assert!(
+        within(count, ROUTING_BUDGET),
+        "routing an event allocated: {count}, budget {ROUTING_BUDGET}"
+    );
 }
 
 #[test]

@@ -55,6 +55,6 @@ pub(super) fn database() -> synra_store::SynraDb {
 mod installation;
 mod integrity;
 mod packaging;
-mod review;
 mod recovery;
 mod removal;
+mod review;

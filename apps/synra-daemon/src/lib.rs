@@ -29,7 +29,6 @@
 
 #![forbid(unsafe_code)]
 #![warn(missing_docs)]
-
 // Test code is exempt from the no-panic rules; see `synra-protocol` for the reasoning.
 #![cfg_attr(
     test,
@@ -57,13 +56,13 @@ pub use lock::{
     Claim, HEARTBEAT_INTERVAL_MS, HEARTBEAT_STALE_AFTER_MS, LOCK_FORMAT_VERSION, LockError,
     LockFile, LockOwner, decide,
 };
-pub use startup::{
-    Startup, StartupReport, begin, looks_like_a_data_dir, mark_clean_shutdown, now_ms, release,
-    startup,
-};
-pub use runtime::{Runtime, now_ms as runtime_now_ms};
-pub use serve::serve;
 pub use plan::{
     DATA_DIR_VAR, DEFAULT_DISCOVERY_PORT, DEFAULT_LISTEN_PORT, DaemonOptions, DaemonPlan,
     LOCK_FILE_NAME, PlanError, checked_component, data_root_from, default_data_root,
+};
+pub use runtime::{Runtime, now_ms as runtime_now_ms};
+pub use serve::serve;
+pub use startup::{
+    Startup, StartupReport, begin, looks_like_a_data_dir, mark_clean_shutdown, now_ms, release,
+    startup,
 };

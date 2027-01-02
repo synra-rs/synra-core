@@ -5,8 +5,13 @@ fn too_many_entries_is_refused_by_count_before_any_path_is_checked() {
     // ★ The order matters: a listing of a million entries should fail on its count rather than after a million path
     // validations. The fixture's paths are all *invalid*, so a plan that checked paths first would report a traversal
     // instead.
-    let limits = ArchiveLimits { max_entries: 4, ..ArchiveLimits::default() };
-    let entries: Vec<Entry> = (0..5).map(|index| Entry::file(format!("../{index}"), 1)).collect();
+    let limits = ArchiveLimits {
+        max_entries: 4,
+        ..ArchiveLimits::default()
+    };
+    let entries: Vec<Entry> = (0..5)
+        .map(|index| Entry::file(format!("../{index}"), 1))
+        .collect();
 
     match plan(&entries, limits) {
         Err(ArtifactError::TooManyFiles { found, limit }) => {
@@ -19,7 +24,10 @@ fn too_many_entries_is_refused_by_count_before_any_path_is_checked() {
 
 #[test]
 fn a_total_over_the_bound_is_refused() {
-    let limits = ArchiveLimits { max_total_uncompressed: 100, ..ArchiveLimits::default() };
+    let limits = ArchiveLimits {
+        max_total_uncompressed: 100,
+        ..ArchiveLimits::default()
+    };
     let entries = vec![Entry::file("a", 60), Entry::file("b", 60)];
     match plan(&entries, limits) {
         Err(ArtifactError::TooLarge { found, limit }) => {
@@ -32,7 +40,11 @@ fn a_total_over_the_bound_is_refused() {
 
 #[test]
 fn a_single_file_over_the_bound_is_refused_even_when_the_total_is_fine() {
-    let limits = ArchiveLimits { max_single_file: 100, max_total_uncompressed: 1_000, ..ArchiveLimits::default() };
+    let limits = ArchiveLimits {
+        max_single_file: 100,
+        max_total_uncompressed: 1_000,
+        ..ArchiveLimits::default()
+    };
     let entries = vec![Entry::file("big", 101), Entry::file("small", 10)];
     match plan(&entries, limits) {
         Err(ArtifactError::TooLarge { found, limit }) => {
@@ -55,9 +67,14 @@ fn a_saturated_total_is_refused_rather_than_wrapped() {
     }
 
     // With a huge per-file allowance, the total is what has to catch it.
-    let limits = ArchiveLimits { max_single_file: u64::MAX, ..ArchiveLimits::default() };
+    let limits = ArchiveLimits {
+        max_single_file: u64::MAX,
+        ..ArchiveLimits::default()
+    };
     match plan(&entries, limits) {
-        Err(ArtifactError::TooLarge { found, .. }) => assert_eq!(found, u64::MAX, "the sum saturated"),
+        Err(ArtifactError::TooLarge { found, .. }) => {
+            assert_eq!(found, u64::MAX, "the sum saturated")
+        }
         other => panic!("expected a saturated total to be refused, got {other:?}"),
     }
 }
@@ -66,9 +83,19 @@ fn a_saturated_total_is_refused_rather_than_wrapped() {
 fn a_compression_bomb_is_refused_by_its_ratio() {
     // ★ The bound a count and a total do not catch: one entry, a few kilobytes compressed, expanding to the whole
     // allowance. The ratio is the only one of the three that notices.
-    let entry = Entry { path: "bomb.bin".to_owned(), kind: EntryKind::File, size: 64 * 1024 * 1024, compressed: Some(1_024) };
+    let entry = Entry {
+        path: "bomb.bin".to_owned(),
+        kind: EntryKind::File,
+        size: 64 * 1024 * 1024,
+        compressed: Some(1_024),
+    };
     match plan(&[entry], ArchiveLimits::default()) {
-        Err(ArtifactError::CompressionBomb { path, expanded, compressed, limit }) => {
+        Err(ArtifactError::CompressionBomb {
+            path,
+            expanded,
+            compressed,
+            limit,
+        }) => {
             assert_eq!(path, "bomb.bin");
             assert_eq!(expanded, 64 * 1024 * 1024);
             assert_eq!(compressed, 1_024);
@@ -81,10 +108,20 @@ fn a_compression_bomb_is_refused_by_its_ratio() {
 #[test]
 fn an_entry_that_says_it_compressed_to_nothing_is_refused() {
     // Not a ratio of infinity to be reasoned about: it is an archive lying about a size.
-    let entry = Entry { path: "a".to_owned(), kind: EntryKind::File, size: 10, compressed: Some(0) };
+    let entry = Entry {
+        path: "a".to_owned(),
+        kind: EntryKind::File,
+        size: 10,
+        compressed: Some(0),
+    };
     assert!(plan(&[entry], ArchiveLimits::default()).is_err());
     // And an *empty* entry that compressed to nothing is fine, because there is nothing behind the claim.
-    let empty = Entry { path: "a".to_owned(), kind: EntryKind::File, size: 0, compressed: Some(0) };
+    let empty = Entry {
+        path: "a".to_owned(),
+        kind: EntryKind::File,
+        size: 0,
+        compressed: Some(0),
+    };
     assert!(plan(&[empty], ArchiveLimits::default()).is_ok());
 }
 

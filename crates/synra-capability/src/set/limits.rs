@@ -83,14 +83,15 @@ impl CapabilitySet {
             // The limit is checked before a bucket is borrowed, so the borrow does not have to be
             // released in order to ask how large the set is.
             if self.total() >= MAX_CAPABILITIES {
-                return Err(SetError::TooMany { max: MAX_CAPABILITIES });
+                return Err(SetError::TooMany {
+                    max: MAX_CAPABILITIES,
+                });
             }
             let bucket = self.bucket_for_mut(domain);
             if !bucket.contains(&capability) {
                 bucket.push(capability);
             }
-        }
-        else {
+        } else {
             if self.patterns.len() >= MAX_PATTERNS {
                 return Err(SetError::TooManyPatterns { max: MAX_PATTERNS });
             }
@@ -139,7 +140,9 @@ impl CapabilitySet {
         // Every pattern is tried, and the result is the disjunction. There is no early exit that
         // could make the answer depend on which pattern came first, because there is only one kind of
         // result: allowed. A set has no negative capabilities to short-circuit on.
-        self.patterns.iter().any(|pattern| pattern.matches(capability))
+        self.patterns
+            .iter()
+            .any(|pattern| pattern.matches(capability))
     }
 
     /// Whether any capability in the set covers `capability`.
@@ -199,7 +202,11 @@ impl CapabilitySet {
 
     /// How many capabilities are held in total.
     fn total(&self) -> usize {
-        self.exact.iter().map(|(_, bucket)| bucket.len()).sum::<usize>() + self.patterns.len()
+        self.exact
+            .iter()
+            .map(|(_, bucket)| bucket.len())
+            .sum::<usize>()
+            + self.patterns.len()
     }
 
     /// The bucket for a domain, if it exists.

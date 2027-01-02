@@ -1,4 +1,4 @@
-use super::super::actions::{MAX_NOTIFICATION_LEN, MAX_CHORD_LEN};
+use super::super::actions::{MAX_CHORD_LEN, MAX_NOTIFICATION_LEN};
 use super::super::error::PlatformError;
 use super::super::guard::check_notification;
 use crate::{KeyChord, KeyChordError};
@@ -22,7 +22,10 @@ fn an_over_long_notification_is_refused_and_names_the_field() {
     }
     assert!(matches!(
         check_notification("title", &long),
-        Err(PlatformError::TooLong { field: "notification body", .. })
+        Err(PlatformError::TooLong {
+            field: "notification body",
+            ..
+        })
     ));
 }
 
@@ -64,10 +67,17 @@ fn malformed_chords_report_the_parse_failure() {
         ("^c", KeyChordError::UnknownKey),
         ("Ctrl+S Alt+F4", KeyChordError::ExpectedModifier),
     ] {
-        assert_eq!(input.parse::<KeyChord>(), Err(PlatformError::BadKeyChord(reason)), "{input}");
+        assert_eq!(
+            input.parse::<KeyChord>(),
+            Err(PlatformError::BadKeyChord(reason)),
+            "{input}"
+        );
     }
     assert!(matches!(
         "x".repeat(MAX_CHORD_LEN + 1).parse::<KeyChord>(),
-        Err(PlatformError::TooLong { field: "key chord", .. })
+        Err(PlatformError::TooLong {
+            field: "key chord",
+            ..
+        })
     ));
 }

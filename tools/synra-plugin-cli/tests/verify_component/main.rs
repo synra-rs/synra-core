@@ -50,6 +50,6 @@ fn verify(root: &Path) -> (ExitStatus, serde_json::Value) {
     (status, report)
 }
 
-mod contracts;
-mod artifacts;
 mod archives;
+mod artifacts;
+mod contracts;

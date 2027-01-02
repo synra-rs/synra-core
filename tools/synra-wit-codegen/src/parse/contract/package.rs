@@ -24,4 +24,3 @@ pub(super) fn parse_package(text: &str) -> Result<(String, String), ParseError> 
     }
     Err(ParseError::NoPackage)
 }
-

@@ -1,10 +1,10 @@
-use crate::handshake::PROTOCOL_VERSION;
-use crate::ids::DeviceId;
 use super::super::{
     Candidate, DeviceAnnouncement, Discovery, DiscoveryDatagram, DiscoveryError, DiscoveryQuery,
     MAX_ANNOUNCED_NAME, OfflineAnnouncement, TrustLevel, encode_query,
 };
 use super::{device, ip};
+use crate::handshake::PROTOCOL_VERSION;
+use crate::ids::DeviceId;
 
 #[test]
 fn an_announcement_from_another_protocol_version_is_refused() {

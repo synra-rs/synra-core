@@ -65,4 +65,3 @@ pub use types::Desktop;
 
 #[cfg(test)]
 mod tests;
-

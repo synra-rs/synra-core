@@ -2,7 +2,7 @@
 
 use serde::{Deserialize, Serialize};
 
-use super::{required, RowError};
+use super::{RowError, required};
 
 /// One setting, as the `config` table holds it.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -47,5 +47,3 @@ impl ConfigRow {
         })
     }
 }
-
-

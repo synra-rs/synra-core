@@ -90,7 +90,11 @@ impl CommandPlatform {
     pub fn read_selected_clipboard(&self) -> Result<Option<String>, PlatformError> {
         self.limiter
             .admit(PlatformAction::SimulateKeys, Self::now_ms())?;
-        let modifier = if self.desktop == Desktop::MacOs { Modifier::Meta } else { Modifier::Ctrl };
+        let modifier = if self.desktop == Desktop::MacOs {
+            Modifier::Meta
+        } else {
+            Modifier::Ctrl
+        };
         self.emit_chord(KeyChord::copy_with(modifier))?;
         std::thread::sleep(Duration::from_millis(50));
         self.read_clipboard()
@@ -174,7 +178,5 @@ impl Default for CommandPlatform {
     }
 }
 
-
 mod actions;
 mod keys;
-

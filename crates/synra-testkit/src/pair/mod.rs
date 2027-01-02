@@ -12,15 +12,15 @@
 //! | `expectation` | what a test expects, and the check that compares it with the record |
 //! | `harness` | two kernels wired to each other, and the helpers that read them |
 
-mod record;
-mod harness;
 mod expectation;
+mod harness;
 mod helpers;
+mod record;
 
 #[cfg(test)]
 mod tests;
 
 pub use expectation::{Expectation, check};
-pub use helpers::{PairedKernel, frame_event};
 pub use harness::KernelPair;
+pub use helpers::{PairedKernel, frame_event};
 pub use record::{ExpectationError, RECORD_CAPACITY, Side};

@@ -70,10 +70,10 @@ impl LinkHealth {
 
         let percent = u8::try_from(queued.saturating_mul(100) / capacity).unwrap_or(100);
         if percent >= Self::CONGESTED_PERCENT {
-            return Self::Congested { queue_percent: percent };
+            return Self::Congested {
+                queue_percent: percent,
+            };
         }
         Self::Healthy
     }
 }
-
-

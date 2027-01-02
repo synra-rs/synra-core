@@ -32,6 +32,6 @@ pub mod plugins;
 mod tests;
 
 pub use execute::{EXECUTE_BUDGET_MS, REMOTE_RESULT_WAIT, execute, execute_budget};
-pub use orchestrate::{RouteError, Router};
 pub use matching::{MatchReport, Matcher};
+pub use orchestrate::{RouteError, Router};
 pub use plugins::{PluginSet, PluginSetError, PluginSpec};

@@ -5,13 +5,13 @@ use crate::redact::Redaction;
 use rstest::rstest;
 use std::sync::atomic::AtomicI64;
 
-use std::sync::Arc;
 use crate::redact::REDACTED;
+use std::sync::Arc;
 
-use std::sync::atomic::Ordering;
 use crate::redact::Redactor;
+use std::sync::atomic::Ordering;
 
-mod redaction;
-mod writer;
 mod levels;
+mod redaction;
 mod temporary;
+mod writer;

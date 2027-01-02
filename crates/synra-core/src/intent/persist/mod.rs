@@ -131,12 +131,13 @@ pub fn restore_rows(board: &mut Board, rows: &[IntentRecord]) -> Restored {
             Ok(intent) => {
                 if board.restore(intent) {
                     report.restored += 1;
-                }
-                else {
+                } else {
                     report.duplicates.push(row.intent_id.clone());
                 }
             }
-            Err(error) => report.unreadable.push((row.intent_id.clone(), error.to_string())),
+            Err(error) => report
+                .unreadable
+                .push((row.intent_id.clone(), error.to_string())),
         }
     }
     report
@@ -154,7 +155,10 @@ pub fn restore_rows(board: &mut Board, rows: &[IntentRecord]) -> Restored {
 ///
 /// [`DbError`] when the delete is refused.
 pub fn collect(db: &SynraDb, keep_for_ms: i64, now_ms: i64) -> Result<usize, DbError> {
-    db.forget_finished_intents(IntentState::final_kinds(), now_ms.saturating_sub(keep_for_ms))
+    db.forget_finished_intents(
+        IntentState::final_kinds(),
+        now_ms.saturating_sub(keep_for_ms),
+    )
 }
 
 /// Ends dispatched work whose answer can no longer arrive, and names what it ended.

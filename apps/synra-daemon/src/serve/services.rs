@@ -78,16 +78,29 @@ pub(super) fn start_transport(
                 let plugin_events = plugins.lock().event_service();
                 let board = Arc::clone(&receive_board);
                 let local = local_device;
-                Arc::new(move |envelope: &synra_protocol::envelope::Envelope, peer: &synra_protocol::ids::DeviceId| {
-                    let now = synra_store::sqlite::now_ms();
-                    if envelope.event.is_plugin() {
-                        return match synra_core::plugin_events::answer_remote_event(plugin_events.as_ref(), envelope, peer, local, now) {
-                            Ok(receipt) => synra_core::listener::KernelEventOutcome::Receipt(Box::new(receipt)),
-                            Err(error) => synra_core::listener::KernelEventOutcome::Refused(error.to_string()),
-                        };
-                    }
-                    crate::runtime::intent::handle_event(&plugins, &board, local, envelope, now)
-                })
+                Arc::new(
+                    move |envelope: &synra_protocol::envelope::Envelope,
+                          peer: &synra_protocol::ids::DeviceId| {
+                        let now = synra_store::sqlite::now_ms();
+                        if envelope.event.is_plugin() {
+                            return match synra_core::plugin_events::answer_remote_event(
+                                plugin_events.as_ref(),
+                                envelope,
+                                peer,
+                                local,
+                                now,
+                            ) {
+                                Ok(receipt) => synra_core::listener::KernelEventOutcome::Receipt(
+                                    Box::new(receipt),
+                                ),
+                                Err(error) => synra_core::listener::KernelEventOutcome::Refused(
+                                    error.to_string(),
+                                ),
+                            };
+                        }
+                        crate::runtime::intent::handle_event(&plugins, &board, local, envelope, now)
+                    },
+                )
             };
             synra_core::listener::serve(
                 &peers,

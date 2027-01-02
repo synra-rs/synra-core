@@ -27,16 +27,17 @@ pub(super) fn restore(
             })
             .to_string(),
         ),
-        _ => CommandOutcome::Lines(vec![
-            match &report.previous {
-                Some(previous) => format!(
-                    "restored {}; the database that was there is now {}",
-                    backup.display(),
-                    previous.display()
-                ),
-                None => format!("restored {}; there was no database to replace", backup.display()),
-            },
-        ]),
+        _ => CommandOutcome::Lines(vec![match &report.previous {
+            Some(previous) => format!(
+                "restored {}; the database that was there is now {}",
+                backup.display(),
+                previous.display()
+            ),
+            None => format!(
+                "restored {}; there was no database to replace",
+                backup.display()
+            ),
+        }]),
     }
 }
 
@@ -50,9 +51,9 @@ pub(super) fn backup(
         return CommandOutcome::Failed(error.to_string());
     }
     match format {
-        Some(crate::args::OutputFormat::Json) => {
-            CommandOutcome::json(serde_json::json!({ "written": path.display().to_string() }).to_string())
-        }
+        Some(crate::args::OutputFormat::Json) => CommandOutcome::json(
+            serde_json::json!({ "written": path.display().to_string() }).to_string(),
+        ),
         _ => CommandOutcome::Lines(vec![format!("wrote {}", path.display())]),
     }
 }
@@ -100,7 +101,10 @@ pub(super) fn import(
         Ok(report) => report,
         Err(error) => return CommandOutcome::Failed(error.to_string()),
     };
-    let previous = report.previous.as_ref().map(|path| path.display().to_string());
+    let previous = report
+        .previous
+        .as_ref()
+        .map(|path| path.display().to_string());
     match format {
         Some(crate::args::OutputFormat::Json) => CommandOutcome::json(
             serde_json::json!({
@@ -116,7 +120,10 @@ pub(super) fn import(
                     "imported {}; the database that was there is now {previous}",
                     archive.display()
                 ),
-                None => format!("imported {}; there was no database to replace", archive.display()),
+                None => format!(
+                    "imported {}; there was no database to replace",
+                    archive.display()
+                ),
             }];
             if !report.plugins.is_empty() {
                 lines.push("reinstall these plugins:".to_owned());
@@ -150,7 +157,10 @@ fn replacement_refusal(
         )));
     }
     if !source.is_file() {
-        return Some(CommandOutcome::Failed(format!("{} is not a file", source.display())));
+        return Some(CommandOutcome::Failed(format!(
+            "{} is not a file",
+            source.display()
+        )));
     }
     None
 }

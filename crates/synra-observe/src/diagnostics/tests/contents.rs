@@ -25,11 +25,17 @@ fn debug_lines_are_left_out_unless_the_debug_section_is_chosen() {
     // not secrets.
     let mut plan = plan();
     let default_render = plan.render().expect("renders");
-    assert!(!default_render.contains("my-laptop"), "a device name leaked");
+    assert!(
+        !default_render.contains("my-laptop"),
+        "a device name leaked"
+    );
 
     plan.toggle_optional(BundleSection::DebugLogs, true);
     let debug_render = plan.render().expect("renders");
-    assert!(debug_render.contains("my-laptop"), "the chosen section was not included");
+    assert!(
+        debug_render.contains("my-laptop"),
+        "the chosen section was not included"
+    );
 }
 
 #[test]
@@ -56,7 +62,11 @@ fn the_log_slice_keeps_a_tail_and_every_error() {
 #[test]
 fn the_log_tail_respects_its_cap() {
     let mut sources = sources();
-    sources.log_lines = Some((0..500).map(|index| format!("ts={index} level=INFO")).collect());
+    sources.log_lines = Some(
+        (0..500)
+            .map(|index| format!("ts={index} level=INFO"))
+            .collect(),
+    );
     let mut plan = BundlePlan::plan(sources, 0, PathBuf::from("/tmp/x.json"));
 
     plan.set_log_tail_lines(3);
@@ -70,18 +80,29 @@ fn a_very_long_log_line_is_truncated_on_a_character_boundary() {
     // A byte slice would split a multi-byte character, and the resulting string cannot even be built.
     let mut sources = sources();
     let long = format!("ts=1 level=INFO note={}", "电".repeat(5_000));
-    assert!(long.len() > MAX_LOG_LINE_BYTES, "the fixture must exceed the cap");
+    assert!(
+        long.len() > MAX_LOG_LINE_BYTES,
+        "the fixture must exceed the cap"
+    );
     sources.log_lines = Some(vec![long.clone()]);
     let plan = BundlePlan::plan(sources, 0, PathBuf::from("/tmp/x.json"));
     let logs = plan.build().logs.expect("has logs");
 
     assert_eq!(logs.tail.len(), 1, "the fixture line is missing: {logs:?}");
     let line = &logs.tail[0];
-    assert!(line.truncated, "a {} byte line was not truncated", long.len());
+    assert!(
+        line.truncated,
+        "a {} byte line was not truncated",
+        long.len()
+    );
     assert!(line.text.ends_with("…(truncated)"));
     // The kept prefix is whole characters, which `chars().take` guarantees and a byte slice would not, so
     // the byte length can be up to four times the character cap.
-    assert!(line.text.len() <= MAX_LOG_LINE_BYTES * 4 + 32, "{}", line.text.len());
+    assert!(
+        line.text.len() <= MAX_LOG_LINE_BYTES * 4 + 32,
+        "{}",
+        line.text.len()
+    );
 }
 
 #[test]
@@ -95,12 +116,20 @@ fn a_short_log_line_is_not_marked_truncated() {
 fn a_missing_source_leaves_its_field_none_rather_than_empty() {
     // An empty list of plugins reads as "no plugins installed"; `None` reads as "not collected". The
     // difference is what tells a reader whether the absence is information.
-    let sources = BundleSources { plugins: None, devices: Some(Vec::new()), ..sources() };
+    let sources = BundleSources {
+        plugins: None,
+        devices: Some(Vec::new()),
+        ..sources()
+    };
     let plan = BundlePlan::plan(sources, 0, PathBuf::from("/tmp/x.json"));
     let bundle = plan.build();
 
     assert!(bundle.plugins.is_none());
-    assert_eq!(bundle.devices, Some(Vec::new()), "an empty list is a real answer");
+    assert_eq!(
+        bundle.devices,
+        Some(Vec::new()),
+        "an empty list is a real answer"
+    );
 }
 
 #[test]
@@ -108,6 +137,10 @@ fn the_bundle_lists_the_sections_it_holds() {
     let bundle = plan().build();
     assert_eq!(bundle.sections.len(), bundle.len());
     for section in BundleSection::ALL {
-        assert_eq!(bundle.contains(*section), plan().includes(*section), "{section:?}");
+        assert_eq!(
+            bundle.contains(*section),
+            plan().includes(*section),
+            "{section:?}"
+        );
     }
 }

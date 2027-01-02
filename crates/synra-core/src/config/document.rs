@@ -24,7 +24,10 @@ impl Config {
     /// A configuration with no overrides, so every value is its default.
     #[must_use]
     pub const fn new(catalog: Catalog) -> Self {
-        Self { overrides: BTreeMap::new(), catalog }
+        Self {
+            overrides: BTreeMap::new(),
+            catalog,
+        }
     }
 
     /// What this configuration knows about settings.
@@ -108,10 +111,16 @@ impl Config {
     ///
     /// [`ConfigError::SetAndUnset`], [`ConfigError::BadKey`] for a malformed key, or whatever the catalogue says about
     /// a value.
-    pub fn apply(&mut self, set: &[(SettingKey, Value)], unset: &[SettingKey]) -> Result<usize, ConfigError> {
+    pub fn apply(
+        &mut self,
+        set: &[(SettingKey, Value)],
+        unset: &[SettingKey],
+    ) -> Result<usize, ConfigError> {
         for key in unset {
             if set.iter().any(|(candidate, _)| candidate == key) {
-                return Err(ConfigError::SetAndUnset { key: key.as_str().to_owned() });
+                return Err(ConfigError::SetAndUnset {
+                    key: key.as_str().to_owned(),
+                });
             }
         }
         for (key, value) in set {
@@ -159,9 +168,10 @@ impl Config {
     /// [`ConfigError::Unreadable`] for text that is not JSON, [`ConfigError::NotAnObject`] for JSON that is not an
     /// object, and [`ConfigError::BadKey`] for a key or value the configuration refuses.
     pub fn load_json(&mut self, text: &str) -> Result<usize, ConfigError> {
-        let parsed: Value = serde_json::from_str(text).map_err(|error| ConfigError::Unreadable {
-            why: error.to_string(),
-        })?;
+        let parsed: Value =
+            serde_json::from_str(text).map_err(|error| ConfigError::Unreadable {
+                why: error.to_string(),
+            })?;
         self.load_value(parsed)
     }
 
@@ -172,7 +182,9 @@ impl Config {
     /// As [`Config::load_json`], minus the parse.
     pub fn load_value(&mut self, parsed: Value) -> Result<usize, ConfigError> {
         let Value::Object(map) = parsed else {
-            return Err(ConfigError::NotAnObject { found: describe(&parsed) });
+            return Err(ConfigError::NotAnObject {
+                found: describe(&parsed),
+            });
         };
 
         // Checked first, so a file that fails partway through does not leave the configuration half-loaded — the same
@@ -201,10 +213,11 @@ impl Config {
         for (key, value) in &self.overrides {
             map.insert(key.as_str().to_owned(), value.clone());
         }
-        let mut text =
-            serde_json::to_string_pretty(&Value::Object(map)).map_err(|error| {
-                ConfigError::Unreadable { why: error.to_string() }
-            })?;
+        let mut text = serde_json::to_string_pretty(&Value::Object(map)).map_err(|error| {
+            ConfigError::Unreadable {
+                why: error.to_string(),
+            }
+        })?;
         text.push('\n');
         Ok(text)
     }

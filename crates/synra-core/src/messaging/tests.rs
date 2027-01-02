@@ -1,7 +1,7 @@
 use super::*;
 use serde_json::value::RawValue;
 use synra_protocol::envelope::{Envelope, EnvelopeError};
-use synra_protocol::event::{builtin, EventName};
+use synra_protocol::event::{EventName, builtin};
 use synra_protocol::ids::{DeviceId, TraceId};
 
 #[test]

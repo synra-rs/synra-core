@@ -27,14 +27,14 @@
 
 mod data;
 mod moves;
-mod source;
 mod slot;
+mod source;
 mod transition;
 
 pub use data::{Consent, Progress, Resolved, Verified};
-pub use source::{FailStage, Failed, InstallSource, WEAR_OUT_AFTER};
-pub use slot::PluginSlot;
 pub use moves::Move;
+pub use slot::PluginSlot;
+pub use source::{FailStage, Failed, InstallSource, WEAR_OUT_AFTER};
 pub use transition::MoveError;
 
 #[cfg(test)]

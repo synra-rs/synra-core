@@ -4,7 +4,11 @@ use std::process::Command;
 /// The package names `cargo tree` reports for the given packages, as a lowercased set.
 fn tree_of(root: &Path, packages: &[&str]) -> Vec<String> {
     let mut command = Command::new(env!("CARGO"));
-    command.arg("tree").arg("--prefix").arg("none").arg("--no-dedupe");
+    command
+        .arg("tree")
+        .arg("--prefix")
+        .arg("none")
+        .arg("--no-dedupe");
     for package in packages {
         command.arg("-p").arg(package);
     }
@@ -50,12 +54,21 @@ pub(crate) fn banned_lines(lines: &[String], packages: &[&str], banned: &[&str])
 pub(crate) fn guard_no_gui(root: &Path) -> Vec<String> {
     banned_dependencies(
         root,
-        &["synra-core", "synra-net", "synra-protocol", "synra-plugin-host"],
+        &[
+            "synra-core",
+            "synra-net",
+            "synra-protocol",
+            "synra-plugin-host",
+        ],
         &["tauri", "wry", "tao"],
     )
 }
 
 /// 2. The protocol layer must stay free of IO: it is the part both ends agree on, and a runtime there would decide it.
 pub(crate) fn guard_protocol_has_no_io(root: &Path) -> Vec<String> {
-    banned_dependencies(root, &["synra-protocol"], &["tokio", "wasmtime", "rusqlite", "hyper"])
+    banned_dependencies(
+        root,
+        &["synra-protocol"],
+        &["tokio", "wasmtime", "rusqlite", "hyper"],
+    )
 }

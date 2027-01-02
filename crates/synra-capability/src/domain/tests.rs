@@ -27,7 +27,10 @@ fn domain_list_is_unique_and_fits_a_mask() {
 fn each_domain_gets_its_own_bit() {
     let mut bits = std::collections::HashSet::new();
     for domain in Domain::ALL {
-        assert!(bits.insert(domain.bit()), "{domain} shares a bit with another domain");
+        assert!(
+            bits.insert(domain.bit()),
+            "{domain} shares a bit with another domain"
+        );
     }
     // Every bit is a distinct power of two.
     for domain in Domain::ALL {
@@ -46,7 +49,10 @@ fn a_domain_id_is_stable_and_reversible() {
     // Distinct ids.
     let mut ids = std::collections::HashSet::new();
     for domain in Domain::ALL {
-        assert!(ids.insert(DomainId::of(*domain).get()), "duplicate id for {domain}");
+        assert!(
+            ids.insert(DomainId::of(*domain).get()),
+            "duplicate id for {domain}"
+        );
     }
 
     // A stored value from a newer version is refused, rather than mapped to a domain we happen
@@ -80,7 +86,10 @@ fn a_mask_reports_exactly_what_was_added() {
     assert!(!mask.has(Domain::Ui));
     // Adding twice is idempotent: a set, not a count.
     assert_eq!(mask.count(), 2);
-    assert_eq!(mask.iter().collect::<Vec<_>>(), vec![Domain::Network, Domain::Fs]);
+    assert_eq!(
+        mask.iter().collect::<Vec<_>>(),
+        vec![Domain::Network, Domain::Fs]
+    );
 }
 
 #[test]

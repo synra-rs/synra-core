@@ -72,7 +72,10 @@ impl Epoch {
     /// A new epoch at zero.
     #[must_use]
     pub fn new() -> Self {
-        Self { current: Arc::new(AtomicU64::new(0)), observers: Arc::new(Mutex::new(Vec::new())) }
+        Self {
+            current: Arc::new(AtomicU64::new(0)),
+            observers: Arc::new(Mutex::new(Vec::new())),
+        }
     }
 
     /// Registers something to move whenever this epoch moves.
@@ -94,7 +97,10 @@ impl Epoch {
 
     /// Advances by one and returns the new value.
     pub fn advance(&self) -> u64 {
-        let next = self.current.fetch_add(1, Ordering::AcqRel).saturating_add(1);
+        let next = self
+            .current
+            .fetch_add(1, Ordering::AcqRel)
+            .saturating_add(1);
 
         // The observers are copied out and the lock released before any of them runs. An observer that called back into
         // this epoch — registering another, or reading `now` — would deadlock a non-reentrant lock, and the cost of
@@ -171,12 +177,22 @@ impl EpochTicker {
         };
 
         match handle {
-            Ok(handle) => Self { stop, running, epoch, handle: Some(handle) },
+            Ok(handle) => Self {
+                stop,
+                running,
+                epoch,
+                handle: Some(handle),
+            },
             Err(_) => {
                 // A process that cannot start a thread has nothing left to degrade to: the caller learns by reading
                 // `is_running`, and every timeout it asks for will be a budget the engine cannot enforce.
                 running.store(false, Ordering::Release);
-                Self { stop, running, epoch, handle: None }
+                Self {
+                    stop,
+                    running,
+                    epoch,
+                    handle: None,
+                }
             }
         }
     }
@@ -205,7 +221,6 @@ impl Drop for EpochTicker {
         }
     }
 }
-
 
 /// Observe the next actual tick with a channel that cannot block the ticker.
 #[cfg(test)]

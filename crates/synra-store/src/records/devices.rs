@@ -2,7 +2,7 @@
 
 use serde::{Deserialize, Serialize};
 
-use super::{parse_features, required, to_bool, RowError};
+use super::{RowError, parse_features, required, to_bool};
 
 /// A device the kernel has paired with.
 ///
@@ -66,7 +66,10 @@ impl DeviceRow {
             last_seen_ms: required(numbers.last_seen_ms, "last_seen_ms")?,
             // Optional, and empty is absent: the column was added by a migration, so a row written before it has no
             // value at all, and the write path stores nothing rather than an empty string.
-            address: text.address.filter(|address| !address.is_empty()).map(str::to_owned),
+            address: text
+                .address
+                .filter(|address| !address.is_empty())
+                .map(str::to_owned),
             blocked: to_bool(numbers.blocked, "blocked")?,
         })
     }
@@ -157,7 +160,6 @@ pub struct SeenDeviceRow {
 }
 
 impl SeenDeviceRow {
-
     /// Builds a row from the columns `devices_seen` declares, in its order.
     ///
     /// # Errors
@@ -181,5 +183,3 @@ impl SeenDeviceRow {
         })
     }
 }
-
-

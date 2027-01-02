@@ -48,7 +48,9 @@ impl SigningKeyFile {
             .as_slice()
             .try_into()
             .map_err(|_| format!("it is {} bytes and a key is 32", bytes.len()))?;
-        Ok(Self { key: SigningKey::from_bytes(&array) })
+        Ok(Self {
+            key: SigningKey::from_bytes(&array),
+        })
     }
 
     /// Generates a new key from the operating system's randomness.
@@ -58,7 +60,9 @@ impl SigningKeyFile {
     /// The reason, as a sentence, when the system's randomness cannot be read. Reported rather than worked around: a
     /// key from a weak source is one an attacker can forge, and the failure would be silent.
     pub fn generate() -> Result<Self, String> {
-        Ok(Self { key: SigningKey::from_bytes(&os_randomness()?) })
+        Ok(Self {
+            key: SigningKey::from_bytes(&os_randomness()?),
+        })
     }
 
     /// The secret, as the hex this tool reads back.
@@ -117,7 +121,6 @@ fn encode_signature(bytes: &[u8]) -> String {
     base64::engine::general_purpose::STANDARD.encode(bytes)
 }
 
-
 /// Reads randomness from the operating system.
 ///
 /// # Why this goes through `ed25519-dalek`'s own randomness
@@ -157,7 +160,10 @@ pub(crate) fn hex_encode(bytes: &[u8]) -> String {
 /// The reason, as a sentence: an odd length, a character that is not hex, or the byte that is not.
 pub(super) fn hex_decode(text: &str) -> Result<Vec<u8>, String> {
     if !text.len().is_multiple_of(2) {
-        return Err(format!("it has {} characters and hex comes in pairs", text.len()));
+        return Err(format!(
+            "it has {} characters and hex comes in pairs",
+            text.len()
+        ));
     }
     let mut out = Vec::with_capacity(text.len() / 2);
     // `as_chunks` rather than `chunks_exact` plus indexing: the compiler knows each chunk is exactly two bytes, so the
@@ -165,11 +171,16 @@ pub(super) fn hex_decode(text: &str) -> Result<Vec<u8>, String> {
     // the network.
     let (pairs, remainder) = text.as_bytes().as_chunks::<2>();
     if !remainder.is_empty() {
-        return Err(format!("it has {} characters and hex comes in pairs", text.len()));
+        return Err(format!(
+            "it has {} characters and hex comes in pairs",
+            text.len()
+        ));
     }
     for pair in pairs {
-        let high = hex_value(pair[0]).ok_or_else(|| format!("`{}` is not a hex digit", char::from(pair[0])))?;
-        let low = hex_value(pair[1]).ok_or_else(|| format!("`{}` is not a hex digit", char::from(pair[1])))?;
+        let high = hex_value(pair[0])
+            .ok_or_else(|| format!("`{}` is not a hex digit", char::from(pair[0])))?;
+        let low = hex_value(pair[1])
+            .ok_or_else(|| format!("`{}` is not a hex digit", char::from(pair[1])))?;
         out.push((high << 4) | low);
     }
     Ok(out)
@@ -184,5 +195,3 @@ const fn hex_value(byte: u8) -> Option<u8> {
         _ => None,
     }
 }
-
-

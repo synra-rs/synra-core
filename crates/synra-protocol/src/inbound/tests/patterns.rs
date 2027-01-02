@@ -1,5 +1,8 @@
+use super::super::{
+    HandlePattern, HandleSet, HandleSetError, MAX_PATTERN_WILDCARDS, MAX_WILDCARD_RULES,
+    PatternError,
+};
 use crate::event::EventName;
-use super::super::{HandlePattern, PatternError, HandleSet, HandleSetError, MAX_PATTERN_WILDCARDS, MAX_WILDCARD_RULES};
 
 #[test]
 fn package_patterns_keep_publisher_identity_and_have_a_length_bound() {
@@ -185,7 +188,9 @@ fn wildcard_rules_are_bounded() {
         .collect();
     assert!(matches!(
         HandleSet::compile(many),
-        Err(HandleSetError::TooManyWildcards { max: MAX_WILDCARD_RULES })
+        Err(HandleSetError::TooManyWildcards {
+            max: MAX_WILDCARD_RULES
+        })
     ));
 
     let at_limit: Vec<String> = (0..MAX_WILDCARD_RULES)

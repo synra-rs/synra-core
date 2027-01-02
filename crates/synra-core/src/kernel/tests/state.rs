@@ -31,11 +31,20 @@ fn a_device_that_paired_is_in_the_snapshot_and_an_unknown_one_is_not() {
 
     let snapshot = kernel.snapshot().expect("a snapshot");
     assert_eq!(snapshot.devices.len(), 1);
-    assert_eq!(snapshot.sendable().len(), 1, "a device that is not blocked may be sent to");
-    let found = snapshot.device(device).expect("the device that just paired");
+    assert_eq!(
+        snapshot.sendable().len(),
+        1,
+        "a device that is not blocked may be sent to"
+    );
+    let found = snapshot
+        .device(device)
+        .expect("the device that just paired");
     assert_eq!(found.display_name, "Laptop");
     assert_eq!(found.address.as_deref(), Some("10.0.0.4:51000"));
-    assert!(snapshot.device(DeviceId::new()).is_none(), "an unknown id finds nothing");
+    assert!(
+        snapshot.device(DeviceId::new()).is_none(),
+        "an unknown id finds nothing"
+    );
     let _ = std::fs::remove_file(&path);
 }
 
@@ -74,7 +83,10 @@ fn the_debug_form_names_the_device_and_the_role() {
     // The role prints as the *value*, because a bug report is read by whoever wrote the code — and `as_str` is what a
     // log line uses.
     assert!(text.contains("Daemon"), "{text}");
-    assert!(text.contains(&kernel.identity().device_id.to_string()), "{text}");
+    assert!(
+        text.contains(&kernel.identity().device_id.to_string()),
+        "{text}"
+    );
 }
 
 #[test]
@@ -93,12 +105,16 @@ fn a_directory_with_no_reports_is_a_clean_verdict_and_a_plugin_that_acted_is_in_
     // that was removed still has the actions it took.
     let path = temp_path("observe");
     let crashes = path.join("crashes");
-    let config = KernelConfig { crash_log: Some(crashes), ..KernelConfig::headless() };
+    let config = KernelConfig {
+        crash_log: Some(crashes),
+        ..KernelConfig::headless()
+    };
     let kernel = Kernel::open(&path, &config).expect("a kernel");
     assert_eq!(kernel.startup_verdict(), StartupVerdict::Clean);
 
     let plugin = synra_protocol::ids::PluginId::parse("@acme/chat").expect("a plugin id");
-    let capability = synra_capability::Capability::parse("storage:local:write").expect("a capability");
+    let capability =
+        synra_capability::Capability::parse("storage:local:write").expect("a capability");
     kernel.record_action(synra_observe::audit::AuditEntry::new(
         1_700,
         plugin.clone(),
@@ -109,14 +125,19 @@ fn a_directory_with_no_reports_is_a_clean_verdict_and_a_plugin_that_acted_is_in_
     assert_eq!(kernel.audit().len(), 1);
     assert_eq!(kernel.audit_for(&plugin).len(), 1);
     let other = synra_protocol::ids::PluginId::parse("@acme/other").expect("a plugin id");
-    assert!(kernel.audit_for(&other).is_empty(), "the ring is per plugin");
+    assert!(
+        kernel.audit_for(&other).is_empty(),
+        "the ring is per plugin"
+    );
     let _ = std::fs::remove_dir_all(&path);
 }
 
 #[test]
 fn every_error_explains_itself() {
     let errors = [
-        KernelError::Store { detail: "the disk is full".to_owned() },
+        KernelError::Store {
+            detail: "the disk is full".to_owned(),
+        },
         KernelError::AlreadyStarted,
         KernelError::ShutDown,
     ];

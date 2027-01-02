@@ -1,6 +1,11 @@
 //! 一条配对连接只承载一次问答，三种消息都不带 replyTo。
 
-#![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic, clippy::indexing_slicing)]
+#![allow(
+    clippy::unwrap_used,
+    clippy::expect_used,
+    clippy::panic,
+    clippy::indexing_slicing
+)]
 
 use synra_core::messaging::{pair_cancel, pair_request, pair_response};
 use synra_protocol::ids::{DeviceId, TraceId};
@@ -20,14 +25,8 @@ fn a_request(from: DeviceId) -> PairRequest {
 fn the_answer_comes_back_from_the_device_that_was_asked() {
     let asker = DeviceId::new();
     let answerer = DeviceId::new();
-    let request = pair_request(
-        asker,
-        answerer,
-        &a_request(asker),
-        TraceId::new(),
-        1_000,
-    )
-    .expect("a request");
+    let request =
+        pair_request(asker, answerer, &a_request(asker), TraceId::new(), 1_000).expect("a request");
     let answer = pair_response(
         answerer,
         asker,
@@ -51,14 +50,8 @@ fn the_answer_comes_back_from_the_device_that_was_asked() {
 #[test]
 fn the_code_reads_back_as_the_six_digits_it_was_sent_as() {
     let from = DeviceId::new();
-    let envelope = pair_request(
-        from,
-        DeviceId::new(),
-        &a_request(from),
-        TraceId::new(),
-        0,
-    )
-    .expect("a request");
+    let envelope = pair_request(from, DeviceId::new(), &a_request(from), TraceId::new(), 0)
+        .expect("a request");
 
     let sent = serde_json::to_value(&envelope).expect("the request");
     let payload: PairRequest =
@@ -76,8 +69,8 @@ fn the_code_reads_back_as_the_six_digits_it_was_sent_as() {
 
 #[test]
 fn a_withdrawal_carries_nothing() {
-    let envelope = pair_cancel(DeviceId::new(), DeviceId::new(), TraceId::new(), 0)
-        .expect("a withdrawal");
+    let envelope =
+        pair_cancel(DeviceId::new(), DeviceId::new(), TraceId::new(), 0).expect("a withdrawal");
 
     let sent = serde_json::to_value(&envelope).expect("the withdrawal");
     assert!(sent.get("replyTo").is_none());

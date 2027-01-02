@@ -11,7 +11,9 @@ fn notifications_are_rate_limited_by_the_hour() {
     // A notification has no permission to check — it is user-visible, so the risk is being annoying rather than being
     // dangerous. The limit is what it has instead.
     let (recorder, platform) = over_recorder(Desktop::Linux);
-    let policies = Policies::new().with_notifications_per_hour(2).with_notification_interval(Duration::ZERO);
+    let policies = Policies::new()
+        .with_notifications_per_hour(2)
+        .with_notification_interval(Duration::ZERO);
     let platform = platform.with_policies(policies);
 
     platform.notify("one", "b").expect("first");
@@ -22,17 +24,30 @@ fn notifications_are_rate_limited_by_the_hour() {
         Err(PlatformError::RateLimited { .. } | PlatformError::QuotaExceeded { .. }) => {}
         other => panic!("expected a limit, got {other:?}"),
     }
-    assert_eq!(recorder.count(), 2, "the refused notification reached the runner");
+    assert_eq!(
+        recorder.count(),
+        2,
+        "the refused notification reached the runner"
+    );
 }
 
 #[test]
 fn how_many_notifications_are_left_is_a_question_the_interface_asks() {
     let (_, platform) = over_recorder(Desktop::Linux);
-    let policies = Policies::new().with_notifications_per_hour(5).with_notification_interval(Duration::ZERO);
+    let policies = Policies::new()
+        .with_notifications_per_hour(5)
+        .with_notification_interval(Duration::ZERO);
     let platform = platform.with_policies(policies);
     let now = CommandPlatform::now_ms();
-    assert_eq!(platform.notifications_remaining(now), 5, "nothing has been sent yet");
+    assert_eq!(
+        platform.notifications_remaining(now),
+        5,
+        "nothing has been sent yet"
+    );
 
     platform.notify("one", "b").expect("first");
-    assert_eq!(platform.notifications_remaining(CommandPlatform::now_ms()), 4);
+    assert_eq!(
+        platform.notifications_remaining(CommandPlatform::now_ms()),
+        4
+    );
 }

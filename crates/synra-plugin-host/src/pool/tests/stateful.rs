@@ -9,7 +9,10 @@ fn a_stateful_instance_is_bound_to_its_first_conversation() {
     pool.release(handle, 1).expect("releases");
 
     let again = pool.acquire(Some("c1"), 2).expect("acquires");
-    assert_eq!(again, handle, "the conversation did not get its own instance back");
+    assert_eq!(
+        again, handle,
+        "the conversation did not get its own instance back"
+    );
 }
 
 #[test]
@@ -34,7 +37,11 @@ fn a_stateful_pool_at_its_quota_refuses_rather_than_sharing() {
     pool.release(handle, 1).expect("releases");
 
     match pool.acquire(Some("c2"), 2) {
-        Err(PoolRefusal::NoAffinity { conversation, live, limit }) => {
+        Err(PoolRefusal::NoAffinity {
+            conversation,
+            live,
+            limit,
+        }) => {
             assert_eq!(conversation, "c2");
             assert_eq!(live, 1);
             assert_eq!(limit, 1);
@@ -42,12 +49,14 @@ fn a_stateful_pool_at_its_quota_refuses_rather_than_sharing() {
         other => panic!("expected a no-affinity refusal, got {other:?}"),
     }
     // And it does not claim that waiting would help.
-    assert!(!PoolRefusal::NoAffinity {
-        conversation: "c".to_owned(),
-        live: 1,
-        limit: 1
-    }
-    .is_retryable());
+    assert!(
+        !PoolRefusal::NoAffinity {
+            conversation: "c".to_owned(),
+            live: 1,
+            limit: 1
+        }
+        .is_retryable()
+    );
 }
 
 #[test]
@@ -112,5 +121,9 @@ fn a_stateful_instance_is_not_recycled_by_its_call_budget() {
     for at in 1..10 {
         pool.release(handle, at).expect("releases");
     }
-    assert_eq!(pool.live(), 1, "a stateful instance was recycled by its call count");
+    assert_eq!(
+        pool.live(),
+        1,
+        "a stateful instance was recycled by its call count"
+    );
 }

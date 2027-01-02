@@ -64,7 +64,11 @@ impl Verbosity {
         configured: LogLevel,
         now: impl Fn() -> std::time::Instant + Send + Sync + 'static,
     ) -> Self {
-        Self { configured, override_level: Mutex::new(None), now: Clock(Arc::new(now)) }
+        Self {
+            configured,
+            override_level: Mutex::new(None),
+            now: Clock(Arc::new(now)),
+        }
     }
 
     /// The configured level.
@@ -119,8 +123,9 @@ impl Verbosity {
     #[must_use]
     pub fn remaining(&self) -> Option<core::time::Duration> {
         let now = self.now.now();
-        self.override_level.lock().as_ref().and_then(|(_, until)| {
-            until.checked_duration_since(now)
-        })
+        self.override_level
+            .lock()
+            .as_ref()
+            .and_then(|(_, until)| until.checked_duration_since(now))
     }
 }

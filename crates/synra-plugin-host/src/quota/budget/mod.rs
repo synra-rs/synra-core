@@ -7,12 +7,12 @@ use super::limits::{Quota, RateKind};
 
 mod health;
 
+#[cfg(test)]
+pub(crate) use health::in_window;
 pub use health::{
     DEGRADE_AFTER_WINDOWS, FAULT_AFTER_WINDOWS, Health, PERSISTENCE_WINDOW, PERSISTENT_REFUSALS,
     window_number,
 };
-#[cfg(test)]
-pub(crate) use health::in_window;
 
 /// A plugin's runtime budget: its rates, its counters and its health.
 #[derive(Debug)]
@@ -32,7 +32,6 @@ pub struct Budget {
     admitted: parking_lot::Mutex<u64>,
     /// Total calls refused, for the settings screen.
     refused: parking_lot::Mutex<u64>,
-
 }
 
 impl Budget {
@@ -63,8 +62,7 @@ impl Budget {
     pub fn quota(&self) -> Quota {
         if self.health().uses_degraded_quota() {
             self.quota.degraded()
-        }
-        else {
+        } else {
             self.quota.clone()
         }
     }
@@ -149,7 +147,11 @@ impl Budget {
         // A faulted plugin may not consume anything. Checked here as well as at the call site, because a caller that
         // forgot would hand a disabled plugin its budget back.
         if !self.health().is_running() {
-            let refusal = RateLimited { kind: Some(kind), retry_after_ms: u64::MAX, shortfall: 0 };
+            let refusal = RateLimited {
+                kind: Some(kind),
+                retry_after_ms: u64::MAX,
+                shortfall: 0,
+            };
             self.record_refusal(kind, now_ms);
             return Err(refusal);
         }
@@ -158,7 +160,11 @@ impl Budget {
         let Some(bucket) = buckets.get_mut(&kind) else {
             // A kind with no bucket means the quota changed under a live budget. Refusing is the safe answer: the
             // alternative is admitting a call with no limit at all.
-            return Err(RateLimited { kind: Some(kind), retry_after_ms: u64::MAX, shortfall: 0 });
+            return Err(RateLimited {
+                kind: Some(kind),
+                retry_after_ms: u64::MAX,
+                shortfall: 0,
+            });
         };
 
         let outcome = bucket.try_consume(count, now_ms);

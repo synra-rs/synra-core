@@ -38,7 +38,10 @@ pub fn check_enforceable(
     backend: &Backend,
     quota: &crate::quota::Quota,
 ) -> Result<(), BackendError> {
-    match backend.enforcement().first_gap(&CallBudget::from_quota(quota)) {
+    match backend
+        .enforcement()
+        .first_gap(&CallBudget::from_quota(quota))
+    {
         Some(missing) => Err(BackendError::CannotEnforce { missing }),
         None => Ok(()),
     }
@@ -96,11 +99,13 @@ pub use cache::{CACHED_EXTENSION, CacheEntry, CacheError, CacheKey, CompileCache
 pub use executor::{
     EPOCH_PERIOD, Epoch, EpochTicker, ExecutorRefusal, MAX_THREADS, ThreadPool, WasmExecutor,
 };
-pub use scripted::{ScriptError, Scripted, ScriptedArtifact, ScriptedBackend, ScriptedInstance, digest_of};
+pub use scripted::{
+    ScriptError, Scripted, ScriptedArtifact, ScriptedBackend, ScriptedInstance, digest_of,
+};
 pub use session::LinkerSession;
 pub use types::{
-    Backend, BackendError, BackendKind, CallBudget, CallOutcome, CompiledArtifact, Enforcement, HostKind,
-    PluginInstance, WasmBackend, Work,
+    Backend, BackendError, BackendKind, CallBudget, CallOutcome, CompiledArtifact, Enforcement,
+    HostKind, PluginInstance, WasmBackend, Work,
 };
 
 #[cfg(feature = "wasm-runtime")]

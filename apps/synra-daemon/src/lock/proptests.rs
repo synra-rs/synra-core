@@ -1,6 +1,8 @@
 use proptest::prelude::*;
 
-use super::{Claim, HEARTBEAT_STALE_AFTER_MS, LOCK_FORMAT_VERSION, LockError, LockFile, LockOwner, decide};
+use super::{
+    Claim, HEARTBEAT_STALE_AFTER_MS, LOCK_FORMAT_VERSION, LockError, LockFile, LockOwner, decide,
+};
 
 proptest! {
     /// A heartbeat is live exactly when its age is below the threshold, for any pair of readings. The boundary is

@@ -1,7 +1,7 @@
+use super::{budget, granted, plugin, session};
+use crate::test_host::Stub;
 use synra_observe::audit::AuditOutcome;
 use synra_store::sqlite::now_ms;
-use crate::test_host::Stub;
-use super::{budget, granted, plugin, session};
 
 #[test]
 fn the_gate_records_its_four_metrics() {
@@ -62,7 +62,9 @@ fn a_gated_call_records_how_long_it_took() {
     // Labelled by the import, which is what a call is — the same shape `gate_denied_total` carries a capability in — and
     // the recorder's own cardinality guard is what bounds the series a caller could create.
     assert!(
-        snapshot.get("host_call_ms{import=synra:plugin/host#device-list}").is_some(),
+        snapshot
+            .get("host_call_ms{import=synra:plugin/host#device-list}")
+            .is_some(),
         "the duration was not recorded"
     );
 }
@@ -82,15 +84,23 @@ fn a_refusal_tells_a_plugin_what_it_already_holds_in_that_domain() {
     let mut calls = session(&host, &grants, &budget, &mut audit);
 
     let refused = calls
-        .call("synra:plugin/host#storage-set", r#"{"key":"k","value":"v"}"#)
+        .call(
+            "synra:plugin/host#storage-set",
+            r#"{"key":"k","value":"v"}"#,
+        )
         .expect_err("the write capability is not held");
     let details: serde_json::Value =
         serde_json::from_str(refused.details.as_deref().expect("details")).expect("valid JSON");
 
     assert_eq!(details["capability"], "storage:local:write");
-    assert_eq!(details["granted"][0], "storage:local:read", "what the plugin actually holds");
+    assert_eq!(
+        details["granted"][0], "storage:local:read",
+        "what the plugin actually holds"
+    );
     assert!(
-        details["suggestion"].as_str().is_some_and(|text| text.contains("already holds")),
+        details["suggestion"]
+            .as_str()
+            .is_some_and(|text| text.contains("already holds")),
         "and the suggestion notices it: {details}"
     );
 }
@@ -106,7 +116,11 @@ fn every_gated_call_is_audited_against_the_capability_it_needed() {
     let _ = calls.call("synra:plugin/host#storage-get", "known");
     let _ = calls.call("synra:plugin/host#storage-delete", "k");
 
-    assert_eq!(audit.len(), 2, "both calls are recorded, the refused one included");
+    assert_eq!(
+        audit.len(),
+        2,
+        "both calls are recorded, the refused one included"
+    );
     let first = audit.first().expect("a record");
     assert_eq!(first.plugin, plugin());
     assert_eq!(first.capability.to_string(), "storage:local:read");
@@ -125,9 +139,15 @@ fn the_audit_names_the_plugin_that_called_and_never_the_arguments() {
     let mut audit = Vec::new();
     let mut calls = session(&host, &grants, &budget, &mut audit);
 
-    let _ = calls.call("synra:plugin/host#secret-set", r#"{"key":"token","value":"hunter2"}"#);
+    let _ = calls.call(
+        "synra:plugin/host#secret-set",
+        r#"{"key":"token","value":"hunter2"}"#,
+    );
     let rendered = format!("{audit:?}");
-    assert!(!rendered.contains("hunter2"), "the secret is in the audit: {rendered}");
+    assert!(
+        !rendered.contains("hunter2"),
+        "the secret is in the audit: {rendered}"
+    );
     assert!(rendered.contains("@acme/chat"), "{rendered}");
 }
 

@@ -152,7 +152,9 @@ fn a_ticker_advances_the_epoch_shared_with_wasmtime() {
     let tick = next_tick(&epoch);
     let ticker = EpochTicker::start(epoch);
     assert!(ticker.is_running());
-    let observed = tick.recv_timeout(Duration::from_secs(2)).expect("the ticker advances");
+    let observed = tick
+        .recv_timeout(Duration::from_secs(2))
+        .expect("the ticker advances");
 
     assert!(backend.epoch().now() >= observed);
     let artifact = compile(&backend, EMPTY, "@acme/empty");

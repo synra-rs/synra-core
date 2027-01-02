@@ -1,4 +1,6 @@
-use super::super::{DeviceAnnouncement, Discovery, DiscoveryDatagram, DiscoveryQuery, encode_query};
+use super::super::{
+    DeviceAnnouncement, Discovery, DiscoveryDatagram, DiscoveryQuery, encode_query,
+};
 
 use core::net::{IpAddr, Ipv4Addr};
 

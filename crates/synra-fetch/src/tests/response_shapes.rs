@@ -1,6 +1,6 @@
-use synra_core::network::NetworkGuard;
-use crate::{Client, Limits, Request, Response};
 use super::{Server, client, get, raw_server, response};
+use crate::{Client, Limits, Request, Response};
+use synra_core::network::NetworkGuard;
 
 #[test]
 fn a_binary_body_comes_back_unchanged() {
@@ -14,7 +14,10 @@ fn a_binary_body_comes_back_unchanged() {
 
     assert_eq!(response.status, 200);
     assert_eq!(response.url, url);
-    assert_eq!(response.body, bytes, "the bytes were altered on the way back");
+    assert_eq!(
+        response.body, bytes,
+        "the bytes were altered on the way back"
+    );
 }
 
 #[test]
@@ -23,14 +26,24 @@ fn a_request_reaches_the_server_and_the_answer_comes_back() {
     // seen it, and the body has to match what it wrote.
     let server = Server::always(200, "hello");
 
-    let response = client().fetch(&get(&server.url("/greeting"))).expect("fetched");
+    let response = client()
+        .fetch(&get(&server.url("/greeting")))
+        .expect("fetched");
 
     assert_eq!(response.status, 200);
     assert_eq!(response.status_text, "OK", "the reason phrase is missing");
-    assert_eq!(response.url, server.url("/greeting"), "the response names another address");
+    assert_eq!(
+        response.url,
+        server.url("/greeting"),
+        "the response names another address"
+    );
     assert!(!response.redirected, "a direct answer claims a redirect");
     assert_eq!(response.body, "hello");
-    assert_eq!(server.requests(), 1, "the server answered exactly one request");
+    assert_eq!(
+        server.requests(),
+        1,
+        "the server answered exactly one request"
+    );
 }
 
 #[test]
@@ -40,7 +53,9 @@ fn a_status_is_an_answer_rather_than_a_failure() {
     // network is down".
     let server = Server::always(404, "not here");
 
-    let response = client().fetch(&get(&server.url("/missing"))).expect("an answer, not a failure");
+    let response = client()
+        .fetch(&get(&server.url("/missing")))
+        .expect("an answer, not a failure");
 
     assert_eq!(response.status, 404);
     assert_eq!(response.body, "not here");
@@ -56,7 +71,11 @@ fn a_method_that_is_not_a_read_sends_its_body() {
 
     let response = client().fetch(&request).expect("posted");
 
-    assert!(response.body.starts_with("POST /submit"), "{}", response.body);
+    assert!(
+        response.body.starts_with("POST /submit"),
+        "{}",
+        response.body
+    );
 }
 
 #[test]
@@ -80,13 +99,19 @@ fn the_shapes_a_plugin_sends_and_receives_are_the_documented_ones() {
 
     assert_eq!(request.url, "https://api.example.com/v1");
     assert_eq!(request.method, "POST");
-    assert_eq!(request.headers.get("accept").map(String::as_str), Some("application/json"));
+    assert_eq!(
+        request.headers.get("accept").map(String::as_str),
+        Some("application/json")
+    );
     assert_eq!(request.body.as_deref(), Some("{}"));
 
     let response = Response {
         status: 200,
         status_text: "OK".to_owned(),
-        headers: std::collections::BTreeMap::from([("content-type".to_owned(), "application/json".to_owned())]),
+        headers: std::collections::BTreeMap::from([(
+            "content-type".to_owned(),
+            "application/json".to_owned(),
+        )]),
         url: "https://api.example.com/v1".to_owned(),
         redirected: false,
         body: "{}".to_owned(),

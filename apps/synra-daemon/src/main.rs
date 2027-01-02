@@ -10,7 +10,6 @@ use synra_daemon::args::DaemonArgs;
 use synra_daemon::runtime::now_ms;
 use synra_daemon::startup::{begin, release};
 
-
 fn main() -> ExitCode {
     let args = <DaemonArgs as clap::Parser>::parse();
     // ★ A real reading, not zero. The claim's heartbeat is in the same frame, and a reading of zero made every claim
@@ -29,8 +28,7 @@ fn main() -> ExitCode {
 
     let exit = if decision.may_run() {
         synra_daemon::serve::serve(&decision)
-    }
-    else {
+    } else {
         ExitCode::from(decision.exit_code())
     };
 

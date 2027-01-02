@@ -56,7 +56,10 @@ pub(crate) fn guard_host_functions_are_gated(root: &Path) -> Vec<String> {
 
         if gate.starts_with("None") {
             ungated += 1;
-            if !UNGATED_FAMILIES.iter().any(|family| short == *family || short.starts_with(family)) {
+            if !UNGATED_FAMILIES
+                .iter()
+                .any(|family| short == *family || short.starts_with(family))
+            {
                 problems.push(format!(
                     "{short} is ungated and is not a read of the environment; an ungated host call is one every plugin may make"
                 ));

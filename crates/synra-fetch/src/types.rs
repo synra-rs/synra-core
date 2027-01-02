@@ -2,7 +2,6 @@ use std::time::Duration;
 
 use serde::{Deserialize, Serialize};
 
-
 /// The one sentence a plugin sees when a capability is granted but this host cannot honour it.
 ///
 /// A refusal rather than a silent default, because a plugin that assumed a limit it did not get would be one whose

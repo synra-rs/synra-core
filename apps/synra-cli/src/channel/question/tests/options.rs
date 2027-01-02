@@ -19,8 +19,8 @@ fn the_devices_flag_reaches_the_request() {
         }
     );
 
-    let question = question_for(&Command::Devices(devices_args(false)), None, || None)
-        .expect("a question");
+    let question =
+        question_for(&Command::Devices(devices_args(false)), None, || None).expect("a question");
     assert_eq!(
         question.request,
         Request::Devices {

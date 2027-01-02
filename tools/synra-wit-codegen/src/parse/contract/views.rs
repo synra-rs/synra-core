@@ -7,7 +7,9 @@ impl Contract {
     #[must_use]
     pub fn host(&self) -> Option<&Interface> {
         let name = self.host_interface.as_deref()?;
-        self.interfaces.iter().find(|interface| interface.name == name)
+        self.interfaces
+            .iter()
+            .find(|interface| interface.name == name)
     }
 
     /// Every interface a plugin exports.
@@ -18,7 +20,11 @@ impl Contract {
         self.world_names
             .iter()
             .filter(|(_, direction)| *direction == Direction::Export)
-            .filter_map(|(name, _)| self.interfaces.iter().find(|interface| interface.name == *name))
+            .filter_map(|(name, _)| {
+                self.interfaces
+                    .iter()
+                    .find(|interface| interface.name == *name)
+            })
             .collect()
     }
 }

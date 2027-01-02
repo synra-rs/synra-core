@@ -32,7 +32,10 @@ impl PluginId {
             return Err(IdError::Empty);
         }
         if s.len() > MAX_PLUGIN_ID_LEN {
-            return Err(IdError::TooLong { len: s.len(), max: MAX_PLUGIN_ID_LEN });
+            return Err(IdError::TooLong {
+                len: s.len(),
+                max: MAX_PLUGIN_ID_LEN,
+            });
         }
         let rest = s.strip_prefix('@').ok_or(IdError::Unscoped)?;
         let (scope, name) = rest.split_once('/').ok_or(IdError::Unscoped)?;
@@ -113,14 +116,20 @@ fn validate_slug_like(part: &str, base: usize) -> Result<(), IdError> {
     match chars.next() {
         None => return Err(IdError::Empty),
         Some((offset, ch)) if !(ch.is_ascii_lowercase() || ch.is_ascii_digit()) => {
-            return Err(IdError::InvalidCharacter { ch, index: base + offset });
+            return Err(IdError::InvalidCharacter {
+                ch,
+                index: base + offset,
+            });
         }
         Some(_) => {}
     }
 
     for (offset, ch) in chars {
         if !(ch.is_ascii_lowercase() || ch.is_ascii_digit() || ch == '-') {
-            return Err(IdError::InvalidCharacter { ch, index: base + offset });
+            return Err(IdError::InvalidCharacter {
+                ch,
+                index: base + offset,
+            });
         }
     }
     Ok(())
@@ -143,7 +152,10 @@ impl PluginSlug {
             return Err(IdError::Empty);
         }
         if s.len() > MAX_PLUGIN_SLUG_LEN {
-            return Err(IdError::TooLong { len: s.len(), max: MAX_PLUGIN_SLUG_LEN });
+            return Err(IdError::TooLong {
+                len: s.len(),
+                max: MAX_PLUGIN_SLUG_LEN,
+            });
         }
         validate_slug_like(s, 0)?;
         // A trailing hyphen reads as a truncation and is easy to produce by accident when building
@@ -183,5 +195,3 @@ impl From<PluginSlug> for String {
         value.0.to_string()
     }
 }
-
-

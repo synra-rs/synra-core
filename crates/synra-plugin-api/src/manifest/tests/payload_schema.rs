@@ -1,7 +1,7 @@
-use rstest::rstest;
 use super::super::error::ManifestError;
 use super::super::types::{Manifest, ManifestContext};
 use super::{MINIMAL, parse};
+use rstest::rstest;
 
 #[test]
 fn a_payload_schema_must_be_a_top_level_object() {

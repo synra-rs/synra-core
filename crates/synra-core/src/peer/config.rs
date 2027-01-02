@@ -21,7 +21,9 @@ impl Flags {
     /// The settings a real connection uses.
     #[must_use]
     pub const fn production() -> Self {
-        Self { timeout: Some(limits::HELLO_TIMEOUT) }
+        Self {
+            timeout: Some(limits::HELLO_TIMEOUT),
+        }
     }
 
     /// No timeout, for a test that must not depend on the clock.

@@ -96,7 +96,10 @@ impl Parsed {
     ///
     /// [`PlanError`] when the ports or directories are unusable.
     pub fn resolve(args: &DaemonArgs) -> Result<Self, PlanError> {
-        Ok(Self { plan: DaemonPlan::resolve(&args.options())?, dry_run: args.dry_run })
+        Ok(Self {
+            plan: DaemonPlan::resolve(&args.options())?,
+            dry_run: args.dry_run,
+        })
     }
 }
 

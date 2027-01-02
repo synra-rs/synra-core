@@ -12,6 +12,6 @@ fn stateful(limit: u32) -> InstancePool {
     InstancePool::new(InstancePolicy::Stateful, limit)
 }
 
-mod stateless;
-mod stateful;
 mod accounting;
+mod stateful;
+mod stateless;

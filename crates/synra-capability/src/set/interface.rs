@@ -2,11 +2,11 @@
 
 use crate::domain::Domain;
 
+use super::imports::EffectiveCaps;
 use super::imports::ImportSet;
 use super::limits::CapabilitySet;
-use crate::capability::Capability;
-use super::imports::EffectiveCaps;
 use super::limits::SetError;
+use crate::capability::Capability;
 
 /// Why effective capabilities could not be reconciled.
 #[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
@@ -82,7 +82,9 @@ pub fn verify_effective_caps(
     // 2. Every imported interface must be covered by a grant.
     for interface in imports.iter() {
         if !interface_is_covered(granted, interface) {
-            return Err(VerifyError::UncoveredImport { interface: interface.to_owned() });
+            return Err(VerifyError::UncoveredImport {
+                interface: interface.to_owned(),
+            });
         }
     }
 
@@ -92,7 +94,9 @@ pub fn verify_effective_caps(
     let mut effective = CapabilitySet::new();
     for capability in granted.iter() {
         if wanted.contains(capability) {
-            effective.insert(capability.clone()).map_err(VerifyError::Set)?;
+            effective
+                .insert(capability.clone())
+                .map_err(VerifyError::Set)?;
         }
     }
 
@@ -103,14 +107,18 @@ pub fn verify_effective_caps(
         .cloned()
         .collect();
 
-    Ok(EffectiveCaps { granted: effective, unused, uncovered: Vec::new() })
+    Ok(EffectiveCaps {
+        granted: effective,
+        unused,
+        uncovered: Vec::new(),
+    })
 }
 
 /// Whether any granted capability is in the domain an interface provides.
 fn interface_is_covered(granted: &CapabilitySet, interface: &str) -> bool {
-    Domain::ALL.iter().any(|domain| {
-        interface_for_domain(*domain) == interface && granted.domains().has(*domain)
-    })
+    Domain::ALL
+        .iter()
+        .any(|domain| interface_for_domain(*domain) == interface && granted.domains().has(*domain))
 }
 
 /// Whether a module imports the interface for a domain.

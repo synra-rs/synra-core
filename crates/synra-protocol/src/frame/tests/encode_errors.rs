@@ -1,7 +1,7 @@
+use super::super::{ChunkFrame, Frame, FrameBody, FrameEncoder, FrameError, FrameKind};
+use crate::limits::MAX_FRAME_LEN;
 use bytes::{Bytes, BytesMut};
 use rstest::rstest;
-use crate::limits::MAX_FRAME_LEN;
-use super::super::{ChunkFrame, Frame, FrameBody, FrameEncoder, FrameError, FrameKind};
 
 #[rstest]
 #[case(Frame { kind: FrameKind::Ping, flags: 0, body: FrameBody::Envelope(Bytes::from_static(b"{}")) }, "envelope")]
@@ -20,7 +20,10 @@ fn mismatched_body_shapes_cannot_be_encoded(#[case] frame: Frame, #[case] body: 
         Err(FrameError::MissingBody { kind }) => assert_eq!(kind, frame.kind),
         other => panic!("expected a shape error, got {other:?}"),
     }
-    assert!(out.is_empty(), "a failed encode must leave the buffer untouched");
+    assert!(
+        out.is_empty(),
+        "a failed encode must leave the buffer untouched"
+    );
 }
 
 #[test]

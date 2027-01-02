@@ -111,7 +111,10 @@ fn a_probe_result_round_trips_with_camel_case_fields() {
     assert!(json.contains("\"suggestion\""), "{json}");
     // A passing probe omits its suggestion rather than writing null, so a reader never handles both.
     let passing = serde_json::to_string(&ProbeResult::ok("x", "fine")).expect("serialises");
-    assert!(passing.contains("\"suggestion\":null") || !passing.contains("suggestion"), "{passing}");
+    assert!(
+        passing.contains("\"suggestion\":null") || !passing.contains("suggestion"),
+        "{passing}"
+    );
 
     let back: ProbeResult = serde_json::from_str(&json).expect("deserialises");
     assert_eq!(back, result);
@@ -139,5 +142,8 @@ fn a_probe_result_displays_its_status() {
 
 #[test]
 fn a_result_reports_its_name_as_its_title() {
-    assert_eq!(ProbeResult::ok("clock_sanity", "fine").title(), "clock_sanity");
+    assert_eq!(
+        ProbeResult::ok("clock_sanity", "fine").title(),
+        "clock_sanity"
+    );
 }
