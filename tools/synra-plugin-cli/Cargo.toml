@@ -26,21 +26,21 @@ wit-component = "=0.247.0"
 wit-parser = "=0.247.0"
 tempfile = "3"
 
-synra-protocol = { path = "../../crates/synra-protocol", version = "0.3.1" }
-synra-plugin-api = { path = "../../crates/synra-plugin-api", version = "0.3.1" }
-synra-plugin-ui = { path = "../../crates/synra-plugin-ui", version = "0.3.1" }
-synra-store = { path = "../../crates/synra-store", version = "0.3.1" }
+synra-protocol = { path = "../../crates/synra-protocol", version = "0.3.2" }
+synra-plugin-api = { path = "../../crates/synra-plugin-api", version = "0.3.2" }
+synra-plugin-ui = { path = "../../crates/synra-plugin-ui", version = "0.3.2" }
+synra-store = { path = "../../crates/synra-store", version = "0.3.2" }
 toml_edit = "=0.25.17"
 fs2 = "0.4"
 zip = { version = "2", default-features = false, features = ["deflate"] }
-synra-plugin-host = { path = "../../crates/synra-plugin-host", version = "0.3.1" }
+synra-plugin-host = { path = "../../crates/synra-plugin-host", version = "0.3.2" }
 # `publish` checks a tarball with the unpacker the installing side runs, so "the archive is well formed" means what it
 # means at install time.
-synra-registry = { path = "../../crates/synra-registry", version = "0.3.1" }
+synra-registry = { path = "../../crates/synra-registry", version = "0.3.2" }
 # `publish --verify` reads the bucket back through the same network guard the host uses, so a URL the host would refuse is
 # refused here too.
-synra-fetch = { path = "../../crates/synra-fetch", version = "0.3.1" }
-synra-core = { path = "../../crates/synra-core", version = "0.3.1" }
+synra-fetch = { path = "../../crates/synra-fetch", version = "0.3.2" }
+synra-core = { path = "../../crates/synra-core", version = "0.3.2" }
 
 clap = { workspace = true }
 serde.workspace = true

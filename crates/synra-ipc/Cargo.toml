@@ -11,8 +11,8 @@ readme.workspace = true
 authors.workspace = true
 
 [dependencies]
-synra-protocol = { path = "../synra-protocol", version = "0.3.1" }
-synra-capability = { path = "../synra-capability", version = "0.3.1" }
+synra-protocol = { path = "../synra-protocol", version = "0.3.2" }
+synra-capability = { path = "../synra-capability", version = "0.3.2" }
 
 serde.workspace = true
 serde_json.workspace = true
@@ -21,7 +21,7 @@ thiserror.workspace = true
 
 [dev-dependencies]
 proptest.workspace = true
-synra-registry = { path = "../synra-registry", version = "0.3.1" }
+synra-registry = { path = "../synra-registry", version = "0.3.2" }
 
 [lints]
 workspace = true

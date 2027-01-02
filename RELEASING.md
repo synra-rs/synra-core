@@ -6,7 +6,15 @@ cargo install harbor --version '=0.1.4' --locked
 cargo harbor plan
 ```
 
-在干净的 `main` 上运行 `cargo bumpp` 选择版本。核对计划后确认。工具会更新工作区版本和锁文件、签名提交并推送分支与 `v{version}` 标签。只推送分支会运行 [CI](./.github/workflows/ci.yml)，不生成发布包。
+在干净的 `main` 上选择版本。插件测试样例有独立锁文件，先更新两份锁文件，再提交和打标签。
+
+```sh
+cargo bumpp --no-commit --no-tag --no-push
+cargo update --workspace --manifest-path crates/synra-plugin-sdk/tests/guest/Cargo.toml
+cargo build --locked --manifest-path crates/synra-plugin-sdk/tests/guest/Cargo.toml --target wasm32-unknown-unknown --release --target-dir target/sdk-guest
+```
+
+同步 README.md、CRATES.md 和 STABILITY.md 中的当前版本，核对差异和发布计划。签名提交后为同一提交创建签名标签 `v{version}`，将分支与标签一起推送。只推送分支会运行 [CI](./.github/workflows/ci.yml)，不生成发布包。
 
 19 个公开包统一发版。保留默认的非递归模式，让与工作区同版本的本地依赖跟随升级，私有工具的独立版本保持不变。用 `cargo harbor publish --dry-run` 检查发布顺序。
 

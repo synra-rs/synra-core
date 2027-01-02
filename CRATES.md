@@ -20,24 +20,24 @@ through the host.
 
 ```sh
 rustup toolchain install 1.99.1 --profile minimal --component clippy,rustfmt --target wasm32-unknown-unknown
-cargo +1.99.1 install synra-plugin-cli --version '=0.3.1' --locked
+cargo +1.99.1 install synra-plugin-cli --version '=0.3.2' --locked
 synra-plugin new @acme/hello --template native --dir hello
 cd hello
 synra-plugin build
 synra-plugin verify --dir dist
 ```
 
-## Upgrading to 0.3.1
+## Upgrading to 0.3.2
 
 Hosts using `wasm-runtime` should use 0.3.1 or later. The 0.3.0 package looked for
 its WIT file outside the crate when this feature was enabled. Version 0.3.1 reads
 the bundled contract, so a separate source checkout is unnecessary.
 
 Use the same release for the host, CLI and SDK. New projects pin the matching SDK
-automatically. For an existing plugin, update `synra-plugin-sdk` to `=0.3.1`, retain
+automatically. For an existing plugin, update `synra-plugin-sdk` to `=0.3.2`, retain
 any enabled features, refresh the lockfile and rebuild the component. Check the
 manifest permissions for file operations and device actions before installing it.
 
 The Rust libraries target Rust 1.88 or later. See the
-[release policy](https://github.com/synra-rs/synra-core/blob/v0.3.1/STABILITY.md)
+[release policy](https://github.com/synra-rs/synra-core/blob/v0.3.2/STABILITY.md)
 for compatibility across minor releases.

@@ -30,16 +30,16 @@ Synra 的 Rust 内核，为设备协作和插件执行提供通用能力。
 | `synra` 与 `synra-daemon` | 需要无界面宿主和本机控制通道的使用者 |
 | `synra-plugin` 与 `synra-plugin-sdk` | 编写、构建和校验独立插件的作者 |
 
-## 0.3.1 版本
+## 0.3.2 版本
 
-19 个 Cargo 包统一使用 `0.3.1`，包括 HTTP 客户端、两个测试支持库和插件作者 CLI。
-启用 `wasm-runtime` 的宿主请升级到 `0.3.1`。该版本修复了 `0.3.0` 依赖仓库根目录 WIT 文件的构建问题。
-这一版扩展了设备权限检查、插件私有文件操作、导航与布局控件。升级时请同步宿主和 SDK，重新构建插件并检查权限声明。
+19 个 Cargo 包统一使用 `0.3.2`。本次改用 Harbor 按依赖顺序发布，公开 API 与 `0.3.1` 一致。
+启用 `wasm-runtime` 的宿主至少需要 `0.3.1`，该版本修复了 `0.3.0` 依赖仓库根目录 WIT 文件的构建问题。
+升级时请同步宿主和 SDK，重新构建插件并检查权限声明。
 应用和守护进程单独构建，兼容边界见 [STABILITY.md](./STABILITY.md)。
 
 ```sh
 rustup target add wasm32-unknown-unknown --toolchain 1.99.1
-cargo +1.99.1 install synra-plugin-cli --locked --version '=0.3.1'
+cargo +1.99.1 install synra-plugin-cli --locked --version '=0.3.2'
 synra-plugin new @acme/hello --template native --dir hello
 ```
 

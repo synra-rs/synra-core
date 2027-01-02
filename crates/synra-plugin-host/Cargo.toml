@@ -11,10 +11,10 @@ readme.workspace = true
 authors.workspace = true
 
 [dependencies]
-synra-protocol = { path = "../synra-protocol", version = "0.3.1" }
-synra-capability = { path = "../synra-capability", version = "0.3.1" }
-synra-plugin-api = { path = "../synra-plugin-api", version = "0.3.1" }
-synra-observe = { path = "../synra-observe", version = "0.3.1" }
+synra-protocol = { path = "../synra-protocol", version = "0.3.2" }
+synra-capability = { path = "../synra-capability", version = "0.3.2" }
+synra-plugin-api = { path = "../synra-plugin-api", version = "0.3.2" }
+synra-observe = { path = "../synra-observe", version = "0.3.2" }
 
 http = "=1.5.0"
 url = "2.5"
@@ -69,7 +69,7 @@ wit-component = { version = "0.247", features = ["dummy-module"] }
 wit-parser = "0.247"
 proptest.workspace = true
 # The verify pipeline's tests sign a package, which needs a key and the same base64 a signature document carries.
-synra-store = { path = "../synra-store", version = "0.3.1" }
+synra-store = { path = "../synra-store", version = "0.3.2" }
 ed25519-dalek.workspace = true
 base64.workspace = true
 # ★ The text-to-binary assembler, for the tests only.
@@ -85,7 +85,7 @@ wat = "1"
 [build-dependencies]
 # The generator, as a library. The table is regenerated before every build, so a contract change that is not
 # reflected in it cannot produce a binary — see `build.rs`.
-synra-wit-codegen = { path = "../../tools/synra-wit-codegen", version = "0.3.1" }
+synra-wit-codegen = { path = "../../tools/synra-wit-codegen", version = "0.3.2" }
 
 # The build script is where the table is regenerated, and its only way to fail is a panic — see `build.rs`.
 [lints]

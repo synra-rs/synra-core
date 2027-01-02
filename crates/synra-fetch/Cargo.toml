@@ -17,10 +17,10 @@ authors.workspace = true
 # performs no IO; put in `synra-core` it would drag `rustls` and a crypto backend into the dependency graph of a crate that
 # `matrix` cross-compiles for Android. So it is here: a crate the **hosts** depend on, and the kernel does not.
 [dependencies]
-synra-core = { path = "../synra-core", version = "0.3.1" }
-synra-plugin-host = { path = "../synra-plugin-host", version = "0.3.1" }
-synra-capability = { path = "../synra-capability", version = "0.3.1" }
-synra-protocol = { path = "../synra-protocol", version = "0.3.1" }
+synra-core = { path = "../synra-core", version = "0.3.2" }
+synra-plugin-host = { path = "../synra-plugin-host", version = "0.3.2" }
+synra-capability = { path = "../synra-capability", version = "0.3.2" }
+synra-protocol = { path = "../synra-protocol", version = "0.3.2" }
 
 ureq = { version = "3", default-features = false, features = ["rustls", "gzip"] }
 

@@ -1,8 +1,8 @@
 # Development contracts
 
-Current release line: **0.3.1** for libraries and the plugin author CLI.
+Current release line: **0.3.2** for libraries and the plugin author CLI.
 
-The application has never been released. The hosts under apps/ remain unpublished and may be
+The hosts under apps/ remain unpublished and may be
 refactored directly. The libraries below carry crate versions on crates.io; see the release
 section for what those versions do and do not promise.
 
@@ -20,7 +20,7 @@ Application hosts and internal development tools: **Unpublished**.
 
 ## Released crate versions
 
-The 0.3.1 release contains nineteen packages. Publish them together in dependency order.
+The 0.3.2 release contains nineteen packages. Publish them together in dependency order.
 
 `synra-protocol`, `synra-wit-codegen`, `synra-store`, `synra-capability`, `synra-observe`, `synra-net`,
 `synra-plugin-api`, `synra-registry`, `synra-plugin-ui`, `synra-plugin-host`, `synra-plugin-sdk`,
@@ -34,7 +34,7 @@ in dependency order.
 
 `synra-wit-codegen` sits under tools/ but is released because the host's build script depends on it;
 a build dependency must resolve from the registry. The native host uses the published fetch client
-and test fixtures. Install the matching CLI with `cargo install synra-plugin-cli --version '=0.3.1' --locked`.
+and test fixtures. Install the matching CLI with `cargo install synra-plugin-cli --version '=0.3.2' --locked`.
 New projects pin the same SDK version as the CLI. Local paths are confined to this workspace.
 
 A crate that reads the plugin contract carries its own copy of `wit/synra-plugin.wit`, because
