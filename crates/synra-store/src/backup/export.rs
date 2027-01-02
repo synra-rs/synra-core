@@ -6,7 +6,6 @@ use zip::{CompressionMethod, ZipWriter};
 
 use super::{
     BackupError, BackupManifest, BackupSummary, ENTRIES, FORMAT, PluginEntry, SynraDb, VERSION,
-    temp_sibling,
 };
 
 /// Writes a container of `db` to `destination`, which must not exist.
@@ -26,23 +25,36 @@ pub fn export_backup(
         return Err(BackupError::DestinationExists(destination.to_path_buf()));
     }
 
-    // The database copy is written beside the container and removed afterwards: a temporary file in the same directory is
-    // what makes the rename/copy cheap, and the container is the only artifact a user should find afterwards.
-    let kernel = temp_sibling(destination, "kernel");
-    let result = write_container(db, plugins_dir, destination, &kernel, created_ms);
-    let _ = std::fs::remove_file(&kernel);
-    if result.is_err() {
-        // A half-written container is worse than none: the next attempt would find a destination that exists.
-        let _ = std::fs::remove_file(destination);
-    }
-    result
+    let parent = destination
+        .parent()
+        .filter(|p| !p.as_os_str().is_empty())
+        .unwrap_or(Path::new("."));
+    let scratch = tempfile::tempdir_in(parent).map_err(super::io_error)?;
+    let mut archive = tempfile::NamedTempFile::new_in(parent).map_err(super::io_error)?;
+    let summary = write_container(
+        db,
+        plugins_dir,
+        archive.as_file_mut(),
+        &scratch.path().join("kernel.db"),
+        created_ms,
+    )?;
+    // The destination can appear while the snapshot is being written. Only publish a
+    // complete file, and let the temporary owners clean up exclusively their own files.
+    archive.persist_noclobber(destination).map_err(|error| {
+        if error.error.kind() == std::io::ErrorKind::AlreadyExists {
+            BackupError::DestinationExists(destination.to_owned())
+        } else {
+            super::io_error(error.error)
+        }
+    })?;
+    Ok(summary)
 }
 
 /// The bytes of the container: manifest, configuration, plugin list, database.
 fn write_container(
     db: &SynraDb,
     plugins_dir: &Path,
-    destination: &Path,
+    file: &mut std::fs::File,
     kernel: &Path,
     created_ms: i64,
 ) -> Result<BackupSummary, BackupError> {
@@ -84,9 +96,6 @@ fn write_container(
     };
     let config = config_document(db)?;
 
-    let file = std::fs::File::create(destination).map_err(|error| BackupError::Io {
-        detail: error.to_string(),
-    })?;
     let mut zip = ZipWriter::new(file);
     let options = SimpleFileOptions::default().compression_method(CompressionMethod::Deflated);
     zip.start_file("manifest.json", options)?;
@@ -123,15 +132,12 @@ fn write_container(
     std::io::copy(&mut database, &mut zip).map_err(|error| BackupError::Io {
         detail: error.to_string(),
     })?;
-    zip.finish()?;
+    let file = zip.finish()?;
+    file.sync_all().map_err(super::io_error)?;
 
     Ok(BackupSummary {
         plugins: plugins.len(),
-        bytes: std::fs::metadata(destination)
-            .map_err(|error| BackupError::Io {
-                detail: error.to_string(),
-            })?
-            .len(),
+        bytes: file.metadata().map_err(super::io_error)?.len(),
     })
 }
 

@@ -49,6 +49,8 @@ fn an_export_lists_the_four_entries_and_an_import_brings_the_data_back() {
     let scratch = Scratch::new("round-trip");
     let database = scratch.db();
     let archive = scratch.archive();
+    let sibling = scratch.0.join("copy.synrabackup.kernel.tmp");
+    std::fs::write(&sibling, b"unrelated").expect("existing sibling");
     let db = migrated(&database);
     db.set_config("test.key", &serde_json::json!("from the backup"), 1)
         .expect("written");
@@ -75,6 +77,7 @@ fn an_export_lists_the_four_entries_and_an_import_brings_the_data_back() {
     .expect("the source note");
 
     let summary = export_backup(&db, &plugins_dir, &archive, 1_700_000_000_000).expect("exports");
+    assert_eq!(std::fs::read(&sibling).expect("sibling"), b"unrelated");
     assert_eq!(summary.plugins, 1);
     // ★ The reinstall command reads this list without restoring: the import needs the kernel stopped, and reinstalling
     // needs it running, so the two are separate acts over one file.
