@@ -32,6 +32,7 @@ use crate::db::Health;
 use crate::records::RowError;
 
 mod audit;
+pub use audit::AuditCursor;
 mod connection;
 mod devices;
 pub mod files;

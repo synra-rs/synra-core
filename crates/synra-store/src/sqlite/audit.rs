@@ -18,6 +18,9 @@
 //! Any *content*. The design's audit has no field for what a call carried, and that absence is the reason the record is
 //! safe to keep longer than a log: a capability describes **destinations**, never contents.
 
+mod cursor;
+pub use cursor::AuditCursor;
+
 use rusqlite::params;
 
 use crate::records::{AuditRecord, RowError, columns};
@@ -121,16 +124,7 @@ impl SynraDb {
             .prepare(sql)
             .map_err(|error| DbError::Statement { why: error.to_string() })?;
         let rows = statement
-            .query_map(params, |row| {
-                Ok(AuditRecord::from_columns(
-                    row.get::<_, Option<String>>(0)?.as_deref(),
-                    row.get::<_, Option<String>>(1)?.as_deref(),
-                    row.get::<_, Option<String>>(2)?.as_deref(),
-                    row.get::<_, Option<i64>>(3)?,
-                    row.get::<_, Option<i64>>(4)?,
-                    row.get::<_, Option<String>>(5)?.as_deref(),
-                ))
-            })
+            .query_map(params, cursor::read_record)
             .map_err(|error| DbError::Statement { why: error.to_string() })?
             .collect::<Result<Vec<Result<AuditRecord, RowError>>, _>>()
             .map_err(|error| DbError::Statement { why: error.to_string() })?;
